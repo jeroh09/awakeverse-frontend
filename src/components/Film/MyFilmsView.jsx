@@ -26,18 +26,35 @@ const EMBERS = [
   ['68%', 9, -8, 30, .7], ['75%', 14, -5, -26, 1.2], ['83%', 11, -10, 20, .8], ['91%', 15, -2, -20, 1],
   ['23%', 18, -13, 40, .6], ['71%', 17, -14, -36, .6],
 ];
-// Halloween tile ideas — inspiration to read, not buttons (owner: "look only").
-const SEASON_IDEAS = [
-  'A lighthouse keeper hears knocking from below the sea.',
-  'The scarecrow who swapped places with the farmer.',
-  'A vampire’s first night shift at a 24-hour diner.',
-];
+// Season tile ideas — inspiration to read, not buttons (owner: "look only").
+const SEASON_IDEAS = {
+  halloween: [
+    'A lighthouse keeper hears knocking from below the sea.',
+    'The scarecrow who swapped places with the farmer.',
+    'A vampire’s first night shift at a 24-hour diner.',
+  ],
+  christmas: [
+    'A snowman who wants to see summer, just once.',
+    'The night shift at the North Pole’s lost-and-found.',
+    'Two neighbours, one string of lights, a twenty-year feud.',
+  ],
+};
 const IconPumpkin = ({ s = 14 }) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M12 7c-4.6 0-8 2.9-8 6.6S7.4 20 12 20s8-2.7 8-6.4S16.6 7 12 7z" />
     <path d="M12 7c-1.8 0-3 2.9-3 6.6S10.2 20 12 20s3-2.7 3-6.4S13.8 7 12 7z" />
     <path d="M12 7V4.5c0-.6.4-1 1-1h1.5" />
+  </svg>
+);
+
+// A small bell for the Christmas switch (custom glyph, currentColor).
+const IconBell = ({ s = 14 }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 4.2a5.6 5.6 0 0 0-5.6 5.6v4.1L4.6 17h14.8l-1.8-3.1V9.8A5.6 5.6 0 0 0 12 4.2z" />
+    <path d="M10 19.6a2 2 0 0 0 4 0" />
+    <path d="M12 4.2V2.8" />
   </svg>
 );
 
@@ -153,9 +170,11 @@ export default function MyFilmsView({
     onNew({ video_style: style, duration_seconds: duration, aspect_ratio: aspect, ...(genre ? { genre } : {}) });
   };
 
-  // NOCTURNE GLASS — the Halloween season (1 Oct – 2 Nov; the user can switch it off here or
+  // NOCTURNE GLASS — the season (Halloween 1 Oct – 2 Nov, Christmas 1 Dec – 6 Jan; the user
+  // can switch it off here or
   // in a film's top bar — one shared choice). Also marks <body> so the pop-ups go glass.
   const season = useFilmSeason();
+  const SeasonGlyph = season.id === 'christmas' ? IconBell : IconPumpkin;
 
   return (
     <div className={`film-lib fw-nocturne${libView === 'series' ? ' is-series' : ''}`}>
@@ -243,18 +262,18 @@ export default function MyFilmsView({
           ))}
 
           {season.on ? (
-            /* NOCTURNE: in the Halloween season this tile shows three story ideas to read
+            /* NOCTURNE: in the season (Halloween or Christmas) this tile shows three story ideas to read
                (look only — no seed, no new logic). The usual tile returns after 2 Nov, or
                as soon as the user switches the season off. */
             <div className="film-feat-card film-feat-card--list fw-season-card">
               <button type="button" className="fw-season-switch" onClick={season.toggle} aria-pressed
-                      title="Turn the Halloween look off. It switches itself off after 2 November">
-                <IconPumpkin s={12} /> Turn off
+                      title={`Turn the ${season.label} look off. It switches itself off after ${season.ends}`}>
+                <SeasonGlyph s={12} /> Turn off
               </button>
               <div className="film-feat-copy">
-                <h3><IconPumpkin s={16} /> Halloween shorts</h3>
+                <h3><SeasonGlyph s={16} /> {season.label} shorts</h3>
                 <ul className="fw-season-ideas">
-                  {SEASON_IDEAS.map((idea) => <li key={idea}>{idea}</li>)}
+                  {(SEASON_IDEAS[season.id] || []).map((idea) => <li key={idea}>{idea}</li>)}
                 </ul>
                 <p className="fw-season-hint">Pitch one to the writer, or bring your own.</p>
               </div>
@@ -263,8 +282,8 @@ export default function MyFilmsView({
           <div className="film-feat-card film-feat-card--list">
             {season.inWindow && (
               <button type="button" className="fw-season-switch" onClick={season.toggle} aria-pressed={false}
-                      title="Turn the Halloween look back on">
-                <IconPumpkin s={12} /> Halloween
+                      title={`Turn the ${season.label} look back on`}>
+                <SeasonGlyph s={12} /> {season.label}
               </button>
             )}
             <div className="film-feat-copy">

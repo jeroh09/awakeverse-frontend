@@ -37,6 +37,16 @@ const IconPumpkin = ({ s = 14 }) => (
   </svg>
 );
 
+// A small bell for the Christmas switch (custom glyph, currentColor).
+const IconBell = ({ s = 14 }) => (
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 4.2a5.6 5.6 0 0 0-5.6 5.6v4.1L4.6 17h14.8l-1.8-3.1V9.8A5.6 5.6 0 0 0 12 4.2z" />
+    <path d="M10 19.6a2 2 0 0 0 4 0" />
+    <path d="M12 4.2V2.8" />
+  </svg>
+);
+
 export default function FilmWorkspace({
   title = 'Untitled film',
   loading = false,
@@ -191,7 +201,8 @@ export default function FilmWorkspace({
     }
   };
 
-  // NOCTURNE GLASS — the Halloween season (1 Oct – 2 Nov, user can switch it off) and the
+  // NOCTURNE GLASS — the season (Halloween 1 Oct – 2 Nov, Christmas 1 Dec – 6 Jan; the user
+  // can switch it off) and the
   // soft highlight that follows the cursor across a shot card. Both are presentational:
   // the highlight only writes two CSS variables on the hovered card's own style.
   const season = useFilmSeason();
@@ -222,9 +233,10 @@ export default function FilmWorkspace({
         {season.inWindow && (
           <button type="button" className={`fw-season-tg${season.on ? ' is-on' : ''}`} onClick={season.toggle}
                   aria-pressed={season.on}
-                  title={season.on ? 'Turn the Halloween look off. It switches itself off after 2 November'
-                                   : 'Turn the Halloween look back on'}>
-            <IconPumpkin s={14} /><span className="fw-season-lbl">Halloween</span>
+                  title={season.on ? `Turn the ${season.label} look off. It switches itself off after ${season.ends}`
+                                   : `Turn the ${season.label} look back on`}>
+            {season.id === 'christmas' ? <IconBell s={14} /> : <IconPumpkin s={14} />}
+            <span className="fw-season-lbl">{season.label}</span>
           </button>
         )}
         {credits && (

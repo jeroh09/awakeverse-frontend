@@ -123,6 +123,11 @@ body[data-film-ui="nocturne"][data-film-season="halloween"] .backdrop {
   --sn-hex-acc: #FF8A3D; --sn-hex-acc-hi: #FFA766; --sn-hex-acc-deep: #E66E28;
   --sn-ink-1: #FFC79A; --sn-ink-2: #FFD2B0; --sn-on-accent: #1A0B02;
 }
+body[data-film-ui="nocturne"][data-film-season="christmas"] .backdrop{
+  --sn-acc-rgb: 220, 47, 60; --sn-acc-hi-rgb: 242, 92, 102; --sn-acc-soft-rgb: 255, 154, 162; --sn-acc-deep-rgb: 178, 30, 44;
+  --sn-hex-acc: #DC2F3C; --sn-hex-acc-hi: #F25C66; --sn-hex-acc-deep: #B21E2C;
+  --sn-ink-1: #FFB3B8; --sn-ink-2: #FFD0D3; --sn-on-accent: #FFFFFF;
+}
 /* the room dims under a night sky */
 body[data-film-ui="nocturne"] .backdrop {
   background: radial-gradient(1000px 640px at 82% -12%, rgba(40, 46, 110, 0.38), transparent 62%), rgba(4, 4, 10, 0.66);
@@ -130,6 +135,9 @@ body[data-film-ui="nocturne"] .backdrop {
 }
 body[data-film-ui="nocturne"][data-film-season="halloween"] .backdrop {
   background: radial-gradient(1000px 640px at 82% -12%, rgba(70, 30, 100, 0.42), transparent 62%), rgba(4, 4, 10, 0.66);
+}
+body[data-film-ui="nocturne"][data-film-season="christmas"] .backdrop{
+  background: radial-gradient(1000px 640px at 82% -12%, rgba(16, 56, 84, 0.42), transparent 62%), rgba(4, 4, 10, 0.66);
 }
 /* the slab: thick glass, a lit top edge, a deep shadow and a faint glow of the accent */
 body[data-film-ui="nocturne"] .modal {

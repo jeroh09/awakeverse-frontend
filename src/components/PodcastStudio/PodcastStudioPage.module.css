@@ -3503,6 +3503,13 @@ body[data-film-season="halloween"] :global(.studio-nocturne) {
   --indigo: #FF8A3D; --indigo-light: #FFA766;
   --sn-sky: #2A1640;
 }
+body[data-film-season="christmas"] :global(.studio-nocturne){
+  --sn-acc-rgb: 220, 47, 60; --sn-acc-hi-rgb: 242, 92, 102; --sn-acc-soft-rgb: 255, 154, 162; --sn-acc-deep-rgb: 178, 30, 44;
+  --sn-hex-acc: #DC2F3C; --sn-hex-acc-hi: #F25C66; --sn-hex-acc-deep: #B21E2C;
+  --sn-ink-1: #FFB3B8; --sn-ink-2: #FFD0D3; --sn-on-accent: #FFFFFF; --sn-on-accent-soft: rgba(255, 255, 255, 0.22);
+  --indigo: #DC2F3C; --indigo-light: #F25C66;
+  --sn-sky: #0F2A3A;
+}
 /* the host's badges keep indigo even when the season turns the accent pumpkin */
 :global(.studio-nocturne) .badgeHost,
 :global(.studio-nocturne) .avatarSquareBadgeHost { --indigo: #6366F1; --indigo-light: #818CF8; }
@@ -3516,6 +3523,7 @@ body[data-film-season="halloween"] :global(.studio-nocturne) {
   background-size: auto;
 }
 body[data-film-season="halloween"] .page:global(.studio-nocturne) { background-color: #07060C; }
+body[data-film-season="christmas"] .page:global(.studio-nocturne){ background-color: #05080C; }
 :global(.studio-nocturne) .ambient::before { background: radial-gradient(680px 420px at 82% 8%, rgba(110, 90, 220, 0.22), transparent 60%); }
 :global(.studio-nocturne) .ambient::after  { background: radial-gradient(620px 460px at 12% 96%, rgba(96, 56, 170, 0.14), transparent 62%); }
 
@@ -3528,6 +3536,8 @@ body[data-film-season="halloween"] .page:global(.studio-nocturne) { background-c
 .snFog, .snEmbers { display: none; }
 body[data-film-season="halloween"] .snFog,
 body[data-film-season="halloween"] .snEmbers { display: block; }
+body[data-film-season="christmas"] .snFog,
+body[data-film-season="christmas"] .snEmbers{ display: block; }
 .snFog { position: absolute; left: -50%; right: -50%; bottom: -50px; height: 240px;
   background:
     radial-gradient(40% 60% at 20% 70%, rgba(200, 195, 230, 0.12), transparent 70%),
@@ -3730,6 +3740,8 @@ body[data-film-season="halloween"] .snEmbers { display: block; }
   background: rgb(var(--sn-acc-rgb)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.3l2.2 2.2 4.8-4.9' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat; }
 body[data-film-season="halloween"] :global(.studio-nocturne) .envCardWrapSelected .envCard::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.3l2.2 2.2 4.8-4.9' fill='none' stroke='%231A0B02' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+body[data-film-season="christmas"] :global(.studio-nocturne) .envCardWrapSelected .envCard::after{
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.3l2.2 2.2 4.8-4.9' fill='none' stroke='%23FFFFFF' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 
 /* ── Generate · the control room: steps as a light trail ── */
 :global(.studio-nocturne) .progStep { position: relative; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--sn-edge); box-shadow: var(--sn-lip); }
@@ -3976,3 +3988,21 @@ body[data-film-season="halloween"] :global(.studio-nocturne) .envCardWrapSelecte
 @media (prefers-reduced-motion: reduce) {
   .newPodTip { transition: none; }
 }
+
+/* ══ CHRISTMAS (2026-10-20) — 1 December – 6 January: red accent with white ink, snow ══
+   Guest lines turn red at Christmas (owner, 2026-10-20); host lines stay indigo.
+   The colour rules are twins of the Halloween ones above (placed right after each);
+   this block covers what Halloween hard-codes outside its season rules. */
+body[data-film-season="christmas"] :global(.studio-nocturne) { --sn-guest-rgb: 220, 47, 60; }
+body[data-film-season="christmas"] :global(.studio-nocturne) .lineCard[data-speaker="guest"] {
+  --line-tint: rgba(220, 47, 60, 0.07) !important; --line-tint-hover: rgba(220, 47, 60, 0.11) !important; }
+body[data-film-season="christmas"] :global(.studio-nocturne) .lineCard[data-speaker="guest"] .lineDot { background: #F25C66 !important; }
+body[data-film-season="christmas"] :global(.studio-nocturne) .lineCard[data-speaker="guest"] .lineTag { color: #FF9AA2 !important; }
+/* the season switch (a bell), lit red */
+body[data-film-season="christmas"] .snSeasonOn { color: #FF9AA2; border-color: rgba(220, 47, 60, 0.5); background: rgba(220, 47, 60, 0.12);
+  box-shadow: 0 0 14px -4px rgba(220, 47, 60, 0.65); }
+/* snow instead of embers: the same flecks, white, falling (slower) */
+body[data-film-season="christmas"] .snEmbers i { top: -10px; bottom: auto; width: 4px; height: 4px; background: #F5F9FF;
+  box-shadow: 0 0 6px 1px rgba(220, 235, 255, 0.55); animation-name: snSnow; animation-duration: calc(var(--d, 12s) * 1.6); }
+@keyframes snSnow { 0% { transform: translate(0, 0) scale(var(--s, 1)); opacity: 0; } 10% { opacity: 0.95; }
+  100% { transform: translate(var(--dx, 30px), 104vh) scale(var(--s, 1)); opacity: 0.2; } }

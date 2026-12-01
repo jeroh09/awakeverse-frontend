@@ -30,6 +30,7 @@
   --fwl-sky:#1B1F4A;
 }
 body[data-film-season="halloween"] .film-lib.fw-nocturne{ --film-canvas:#07060C; --fwl-sky:#2A1640; }
+body[data-film-season="christmas"] .film-lib.fw-nocturne{ --film-canvas:#05080C; --fwl-sky:#0F2A3A; }
 
 /* ═══ SKY + ATMOSPHERE ═════════════════════════════════════════════════════════════ */
 .film-lib.fw-nocturne{position:relative;
@@ -46,6 +47,8 @@ body[data-film-season="halloween"] .film-lib.fw-nocturne{ --film-canvas:#07060C;
 .film-lib.fw-nocturne .fw-fog,.film-lib.fw-nocturne .fw-embers{display:none;}
 body[data-film-season="halloween"] .film-lib.fw-nocturne .fw-fog,
 body[data-film-season="halloween"] .film-lib.fw-nocturne .fw-embers{display:block;}
+body[data-film-season="christmas"] .film-lib.fw-nocturne .fw-fog,
+body[data-film-season="christmas"] .film-lib.fw-nocturne .fw-embers{display:block;}
 .film-lib.fw-nocturne .fw-fog{position:absolute; left:-50%; right:-50%; bottom:-50px; height:240px;
   background:
     radial-gradient(40% 60% at 20% 70%, rgba(200,195,230,.12), transparent 70%),
@@ -161,20 +164,9 @@ body[data-film-season="halloween"] .film-lib.fw-nocturne .fw-embers{display:bloc
 .film-lib.fw-nocturne .fw-season-card h3{display:flex; align-items:center; gap:8px; color:var(--film-ivory);}
 .film-lib.fw-nocturne .fw-season-card h3 svg{color:#FFB067; flex:0 0 auto;}
 .film-lib.fw-nocturne .fw-season-ideas{list-style:none; margin:4px 0 0; padding:0; display:flex; flex-direction:column; gap:6px;}
-.film-lib.fw-nocturne .fw-season-ideas li{font:italic 400 12.5px/1.38 'Newsreader', Georgia, serif; color:#E8E4F0;
+.film-lib.fw-nocturne .fw-season-ideas li{font:italic 400 13px/1.4 'Newsreader', Georgia, serif; color:#E8E4F0;
   padding-left:12px; border-left:2px solid rgba(255,138,61,.5);}
 .film-lib.fw-nocturne .fw-season-hint{margin:4px 0 0; font-size:11.5px; color:var(--film-t3);}
-/* The tile must never set its row's height: the grid's rows share one height, so a taller
-   tile would make the whole grid taller — on a phone that squeezed the shelves away. The
-   copy is laid over the tile instead (same box as before), and small screens show fewer ideas. */
-.film-lib.fw-nocturne .fw-season-card > .film-feat-copy{position:absolute; inset:0; padding-top:40px; justify-content:center; overflow:hidden;}
-@media (max-width:1600px),(max-height:900px){ .film-lib.fw-nocturne .fw-season-hint{display:none;} }
-@media (max-width:1440px),(max-height:820px){ .film-lib.fw-nocturne .fw-season-ideas li:nth-child(n+3){display:none;} }
-@media (max-width:1180px),(max-height:700px){ .film-lib.fw-nocturne .fw-season-ideas li:nth-child(n+2){display:none;} }
-@media (max-width:900px){
-  .film-lib.fw-nocturne .fw-season-ideas li:nth-child(n+2),.film-lib.fw-nocturne .fw-season-hint{display:none;}
-  .film-lib.fw-nocturne .fw-season-card h3{font-size:14px;}
-}
 /* the season switch on the tile (top right) */
 .film-lib.fw-nocturne .fw-season-switch{position:absolute; top:10px; right:10px; z-index:2; display:inline-flex; align-items:center; gap:5px;
   font:600 11px/1 var(--film-body); color:var(--film-t2); cursor:pointer; padding:5px 9px; border-radius:999px;
@@ -185,3 +177,28 @@ body[data-film-season="halloween"] .film-lib.fw-nocturne .fw-embers{display:bloc
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .film-lib.fw-nocturne .film-feat-card--hero{background:radial-gradient(120% 140% at 15% 15%, var(--fwp-a24), transparent 60%), #12121F;}
 }
+
+/* ══ CHRISTMAS (2026-10-20) — 1 December – 6 January: red accent with white ink, snow ══
+   The colour rules are twins of the Halloween ones above (placed right after each);
+   this block covers what Halloween hard-codes outside its season rules. */
+/* snow instead of embers: the same flecks, white, falling (slower) */
+body[data-film-season="christmas"] .film-lib.fw-nocturne .fw-embers i{top:-10px; bottom:auto; width:4px; height:4px; background:#F5F9FF;
+  box-shadow:0 0 6px 1px rgba(220,235,255,.55); animation-name:fw-snow-lib; animation-duration:calc(var(--d,12s) * 1.6);}
+@keyframes fw-snow-lib{0%{transform:translate(0,0) scale(var(--s,1)); opacity:0} 10%{opacity:.95}
+  100%{transform:translate(var(--dx,30px),104vh) scale(var(--s,1)); opacity:.2}}
+/* a colder mist */
+body[data-film-season="christmas"] .film-lib.fw-nocturne .fw-fog{background:
+    radial-gradient(40% 60% at 20% 70%, rgba(214,228,244,.12), transparent 70%),
+    radial-gradient(35% 55% at 60% 80%, rgba(214,228,244,.09), transparent 70%),
+    radial-gradient(30% 50% at 90% 75%, rgba(214,228,244,.11), transparent 70%);}
+@media (prefers-reduced-motion:reduce){ body[data-film-season="christmas"] .film-lib.fw-nocturne .fw-embers{display:none;} }
+/* the Christmas tile: red glow, a cool frost in the corner */
+body[data-film-season="christmas"] .film-lib.fw-nocturne .fw-season-card{border-color:rgba(220,47,60,.4);
+  background:radial-gradient(90% 80% at 85% 10%, rgba(220,47,60,.22), transparent 60%),
+    radial-gradient(70% 60% at 0% 100%, rgba(140,190,230,.16), transparent 65%),
+    linear-gradient(160deg, rgba(255,255,255,.06), rgba(255,255,255,.015)), rgba(10,14,24,.6);}
+body[data-film-season="christmas"] .film-lib.fw-nocturne .fw-season-card:hover{border-color:rgba(220,47,60,.6); box-shadow:var(--fwp-lip), 0 16px 34px -16px rgba(220,47,60,.5);}
+body[data-film-season="christmas"] .film-lib.fw-nocturne .fw-season-card h3 svg,
+body[data-film-season="christmas"] .film-lib.fw-nocturne .fw-season-switch svg{color:#FF9AA2;}
+body[data-film-season="christmas"] .film-lib.fw-nocturne .fw-season-ideas li{border-left-color:rgba(220,47,60,.55);}
+body[data-film-season="christmas"] .film-lib.fw-nocturne .fw-season-switch:hover{border-color:rgba(220,47,60,.55);}

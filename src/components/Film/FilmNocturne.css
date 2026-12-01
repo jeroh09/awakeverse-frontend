@@ -64,6 +64,19 @@ body[data-film-season="halloween"] .film-workspace.theme-awakeverse.fw-nocturne{
   --fw-on-accent:#1A0B02;     /* dark ink on amber — white on #FF8A3D is unreadable */
   --fw-on-accent-a:rgba(26,11,2,.28);
 }
+body[data-film-season="christmas"] .film-workspace.theme-awakeverse.fw-nocturne{
+  --film-canvas:#05080C;
+  --film-accent:#DC2F3C; --film-accent-hover:#F25C66;
+  --film-glow:rgba(220, 47, 60,.22); --film-glow-strong:rgba(220, 47, 60,.34);
+  --film-ring:rgba(220, 47, 60,.55); --film-glow-sh:0 0 22px -6px rgba(220, 47, 60,.45);
+  --fw-sky:#0F2A3A;
+  --fw-a08:rgba(220, 47, 60,.08); --fw-a14:rgba(220, 47, 60,.14); --fw-a24:rgba(220, 47, 60,.24);
+  --fw-a40:rgba(220, 47, 60,.4);  --fw-a60:rgba(220, 47, 60,.6);
+  --fw-accent-2:#C4B5FD;
+  --fw-ink-soft:#FFD0D3;
+  --fw-on-accent:#FFFFFF;     /* white ink on red (4.65:1) */
+  --fw-on-accent-a:rgba(255, 255, 255, 0.4);
+}
 
 /* ═══ THE SKY + ATMOSPHERE ═════════════════════════════════════════════════════ */
 .film-workspace.fw-nocturne{
@@ -84,6 +97,8 @@ body[data-film-season="halloween"] .film-workspace.theme-awakeverse.fw-nocturne{
 .fw-nocturne .fw-fog,.fw-nocturne .fw-embers{display:none;}
 body[data-film-season="halloween"] .fw-nocturne .fw-fog,
 body[data-film-season="halloween"] .fw-nocturne .fw-embers{display:block;}
+body[data-film-season="christmas"] .fw-nocturne .fw-fog,
+body[data-film-season="christmas"] .fw-nocturne .fw-embers{display:block;}
 .fw-nocturne .fw-fog{position:absolute; left:-50%; right:-50%; bottom:-50px; height:240px;
   background:
     radial-gradient(40% 60% at 20% 70%, rgba(200,195,230,.12), transparent 70%),
@@ -120,8 +135,7 @@ body[data-film-season="halloween"] .fw-nocturne .fw-embers{display:block;}
 .fw-nocturne .fw-season-tg.is-on{color:#FFB067; border-color:rgba(255,138,61,.45); background:rgba(255,138,61,.1);
   box-shadow:0 0 16px -6px rgba(255,138,61,.6);}
 .fw-nocturne .fw-season-tg svg{flex:0 0 auto;}
-/* the switch's word shows on wide screens only — below that it is the pumpkin alone */
-@media (max-width:1199px){ .fw-nocturne .fw-season-lbl{display:none;} .fw-nocturne .fw-season-tg{padding:6px 8px;} }
+@media (max-width:820px){ .fw-nocturne .fw-season-lbl{display:none;} .fw-nocturne .fw-season-tg{padding:6px 8px;} }
 
 /* ═══ PANELS ═══════════════════════════════════════════════════════════════════ */
 /* the storyboard: glass pane. The tint + blur sit on ::before, so the panel itself keeps
@@ -168,12 +182,11 @@ body[data-film-season="halloween"] .fw-nocturne .fw-embers{display:block;}
   background:radial-gradient(240px circle at var(--fw-mx,50%) var(--fw-my,30%), rgba(255,255,255,.07), transparent 60%);}
 .fw-nocturne .film-cell:not(.is-locked):hover::before{opacity:1;}
 /* selected: a slow comet of accent light travels the border */
-/* (the ring sits just inside the border: the card clips anything outside its padding box) */
-.fw-nocturne .film-cell.is-sel{border-color:var(--fw-a40); box-shadow:var(--fw-lip),0 0 30px -8px var(--film-glow-strong);}
-.fw-nocturne .film-cell.is-sel::after{content:''; position:absolute; inset:0; z-index:6; border-radius:inherit; pointer-events:none;
-  background:conic-gradient(from var(--fw-ang), var(--fw-a24) 0deg, var(--film-accent-hover) 50deg,
-    var(--fw-a24) 120deg, var(--fw-a24) 360deg);
-  padding:1.5px; -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+.fw-nocturne .film-cell.is-sel{border-color:transparent; box-shadow:var(--fw-lip),0 0 30px -10px var(--film-glow-strong);}
+.fw-nocturne .film-cell.is-sel::after{content:''; position:absolute; inset:-1px; z-index:6; border-radius:inherit; pointer-events:none;
+  padding:1px; background:conic-gradient(from var(--fw-ang), rgba(255,255,255,.12) 0deg, var(--film-accent) 40deg,
+    rgba(255,255,255,.12) 95deg, rgba(255,255,255,.12) 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite:xor; mask-composite:exclude; animation:fw-spin 6s linear infinite;}
 @keyframes fw-spin{to{--fw-ang:360deg}}
 /* thumbs */
@@ -243,6 +256,7 @@ body[data-film-season="halloween"] .fw-nocturne .fw-embers{display:block;}
   50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 7px 20px -9px var(--film-glow-strong)}}
 .fw-nocturne .film-btn-cost{border-left-color:var(--fw-on-accent-a);}
 body[data-film-season="halloween"] .fw-nocturne .film-btn-cost.is-short{color:#6B1600;}
+body[data-film-season="christmas"] .fw-nocturne .film-btn-cost.is-short{color:#FDE68A;}
 
 /* ═══ BUTTONS ══════════════════════════════════════════════════════════════════ */
 .fw-nocturne .film-btn--primary{color:var(--fw-on-accent); box-shadow:inset 0 1px 0 rgba(255,255,255,.25),var(--film-glow-sh);}
@@ -327,34 +341,20 @@ body[data-film-season="halloween"] .fw-nocturne .film-btn-cost.is-short{color:#6
   .fw-nocturne .film-inputwrap::before{background:rgba(14,14,28,.95);}
 }
 
-/* ═══ LOCKED PREVIEW SHOTS — the film's real frame shape ═══════════════════════
-   The lock panel was fixed at 9:16 (FilmWorkspace.css), so in a 16:9 or 1:1 film the
-   locked cards stood taller than the made ones and pushed their caption out of view.
-   Storyboard.jsx already sets the frame shape on the grid (--film-card-ar), the same
-   value every made shot uses — the lock panel now follows it. CSS only. */
-.fw-nocturne .film-grid .film-lockthumb{aspect-ratio:var(--film-card-ar,9 / 16); border-radius:0;
-  border-bottom-color:var(--fw-edge-hi);}
-.fw-nocturne .film-lockicon{filter:grayscale(35%) drop-shadow(0 0 10px var(--film-glow-strong));}
-
-/* ═══ NARROWER SCREENS — the top bar fits, the title stays visible ═══════════════
-   In the original bar the title squeezed to nothing between ~600 and ~880px wide, and
-   below 600px the whole bar ran off the left edge. Three steps fix it at every width:
-   • ≤1000px  the credits chip's "500 expire in 6d" becomes an amber dot (balance kept).
-   • ≤760px   two rows: the title, the season switch and the credits on the first (the
-              title clear of the app's Home breadcrumb), then My Films | Storyboard |
-              Assistant as one full-width bar; the chip shows the number only. */
-@media (max-width:1000px){
-  .fw-nocturne .film-credits-nudge{display:none;}
-  .fw-nocturne .film-credits-chip:has(.film-credits-nudge)::after{content:''; width:6px; height:6px; border-radius:50%;
-    background:var(--film-warning); box-shadow:0 0 8px var(--film-warning);}
-}
-@media (max-width:760px){
-  .fw-nocturne .film-topbar{flex-wrap:wrap; row-gap:7px; column-gap:6px; padding:6px 10px 8px;}
-  .fw-nocturne .film-title{flex:1 1 0; order:-2; text-align:left; margin-left:var(--film-crumb-space,120px); padding:0 4px;}
-  .fw-nocturne .fw-season-tg{order:-1; padding:6px 7px;}
-  .fw-nocturne .film-credits-chip{order:-1; padding:6px 10px; gap:6px;}
-  .fw-nocturne .film-credits-unit{display:none;}
-  .fw-nocturne .film-toggles{flex:1 1 100%; padding:3px; gap:2px;}
-  .fw-nocturne .film-tg{flex:1 1 auto; justify-content:center; padding:7px 8px; gap:4px; font-size:11.5px;}
-  .fw-nocturne .film-tg-div{flex:0 0 1px;}
-}
+/* ══ CHRISTMAS (2026-10-20) — 1 December – 6 January: red accent with white ink, snow ══
+   The colour rules are twins of the Halloween ones above (placed right after each);
+   this block covers what Halloween hard-codes outside its season rules. */
+/* snow instead of embers: the same flecks, white, falling (slower) */
+body[data-film-season="christmas"] .fw-nocturne .fw-embers i{top:-10px; bottom:auto; width:4px; height:4px; background:#F5F9FF;
+  box-shadow:0 0 6px 1px rgba(220,235,255,.55); animation-name:fw-snow; animation-duration:calc(var(--d,12s) * 1.6);}
+@keyframes fw-snow{0%{transform:translate(0,0) scale(var(--s,1)); opacity:0} 10%{opacity:.95}
+  100%{transform:translate(var(--dx,30px),104vh) scale(var(--s,1)); opacity:.2}}
+/* a colder mist */
+body[data-film-season="christmas"] .fw-nocturne .fw-fog{background:
+    radial-gradient(40% 60% at 20% 70%, rgba(214,228,244,.12), transparent 70%),
+    radial-gradient(35% 55% at 60% 80%, rgba(214,228,244,.09), transparent 70%),
+    radial-gradient(30% 50% at 90% 75%, rgba(214,228,244,.11), transparent 70%);}
+@media (prefers-reduced-motion:reduce){ body[data-film-season="christmas"] .fw-nocturne .fw-embers{display:none;} }
+/* the season switch, lit red */
+body[data-film-season="christmas"] .fw-nocturne .fw-season-tg.is-on{color:#FF9AA2; border-color:rgba(220,47,60,.5); background:rgba(220,47,60,.12);
+  box-shadow:0 0 16px -6px rgba(220,47,60,.65);}

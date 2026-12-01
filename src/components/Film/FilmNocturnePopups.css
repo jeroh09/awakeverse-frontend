@@ -34,6 +34,13 @@ body[data-film-ui="nocturne"][data-film-season="halloween"]{
   --fwp-a40:rgba(255,138,61,.4);  --fwp-a60:rgba(255,138,61,.6);
   --fwp-glow:rgba(255,138,61,.45); --fwp-ink-soft:#FFD2B0; --fwp-sky:rgba(70,30,100,.42);
 }
+body[data-film-ui="nocturne"][data-film-season="christmas"]{
+  --fwp-accent:#DC2F3C; --fwp-accent-hi:#F25C66;
+  --fwp-on-accent:#FFFFFF; --fwp-on-accent-soft:rgba(255, 255, 255, 0.22); --fwp-on-accent-a:rgba(255, 255, 255, 0.4);
+  --fwp-a08:rgba(220, 47, 60,.08); --fwp-a14:rgba(220, 47, 60,.14); --fwp-a24:rgba(220, 47, 60,.24);
+  --fwp-a40:rgba(220, 47, 60,.4);  --fwp-a60:rgba(220, 47, 60,.6);
+  --fwp-glow:rgba(220, 47, 60,.45); --fwp-ink-soft:#FFD0D3; --fwp-sky:rgba(16, 56, 84,.42);
+}
 
 /* ═══ SCRIMS — the room dims under a night sky ═══════════════════════════════════ */
 body[data-film-ui="nocturne"] .nf-scrim,
@@ -178,3 +185,14 @@ body[data-film-ui="nocturne"] .film-modal-scrim .film-btn--soft{color:var(--fwp-
   body[data-film-ui="nocturne"] .nf-modal,body[data-film-ui="nocturne"] .ads-modal,
   body[data-film-ui="nocturne"] .adf-modal{transition:none;}
 }
+
+/* ══ CHRISTMAS (2026-10-20) — 1 December – 6 January: red accent with white ink, snow ══
+   The colour rules are twins of the Halloween ones above (placed right after each);
+   this block covers what Halloween hard-codes outside its season rules. */
+/* Season pick: at Christmas, Folk Tales wears the small tag (a told tale with a turn). NOT preselected. */
+body[data-film-ui="nocturne"][data-film-season="christmas"] .nf-pill[title^="Folk Tales"]::after{
+  content:'Season pick'; margin-left:6px; padding:3px 6px; border-radius:5px;
+  font:700 9.5px/1 var(--film-body, 'Inter', sans-serif); letter-spacing:.06em; text-transform:uppercase;
+  color:#FFB3B8; background:rgba(220,47,60,.2);}
+body[data-film-ui="nocturne"][data-film-season="christmas"] .nf-pill.is-on[title^="Folk Tales"]::after{
+  color:var(--fwp-on-accent); background:rgba(0,0,0,.18);}

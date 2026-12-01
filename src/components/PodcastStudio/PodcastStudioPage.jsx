@@ -61,7 +61,7 @@ import {
   IconChevronRight, IconChevronDown, IconArrowRight, IconPlay, IconStop, IconLoader,
   IconReplay,
 } from './StudioIcons';
-// NOCTURNE GLASS (2026-10-20): the same look and Halloween season as Film. The hook is
+// NOCTURNE GLASS (2026-10-20): the same look and seasons (Halloween, Christmas) as Film. The hook is
 // shared with Film, so one switch (and one saved choice) covers both. Presentational only.
 import useFilmSeason from '../Film/useFilmSeason';
 
@@ -79,6 +79,15 @@ const SnPumpkin = ({ size = 14 }) => (
     <path d="M12 7c-4.6 0-8 2.9-8 6.6S7.4 20 12 20s8-2.7 8-6.4S16.6 7 12 7z" />
     <path d="M12 7c-1.8 0-3 2.9-3 6.6S10.2 20 12 20s3-2.7 3-6.4S13.8 7 12 7z" />
     <path d="M12 7V4.5c0-.6.4-1 1-1h1.5" />
+  </svg>
+);
+
+const SnBell = ({ size = 14 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12 4.2a5.6 5.6 0 0 0-5.6 5.6v4.1L4.6 17h14.8l-1.8-3.1V9.8A5.6 5.6 0 0 0 12 4.2z" />
+    <path d="M10 19.6a2 2 0 0 0 4 0" />
+    <path d="M12 4.2V2.8" />
   </svg>
 );
 
@@ -2262,7 +2271,7 @@ if (context.topic) setTopic(context.topic);
   // is built, else the studio's own preview. One place, passed to all six pop-outs.
   const previewBackdrop = speakers.find(s => s.speakerId === 'user')?.avatarRefUrl || selectedEnv?.previewUrl || null;
 
-  // NOCTURNE GLASS — the Halloween season (1 Oct – 2 Nov, one switch shared with Film).
+  // NOCTURNE GLASS — the season (Halloween 1 Oct – 2 Nov, Christmas 1 Dec – 6 Jan; one switch shared with Film).
   const season = useFilmSeason();
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -2313,9 +2322,9 @@ if (context.topic) setTopic(context.topic);
         {season.inWindow && (
           <button type="button" className={`${styles.snSeason} ${season.on ? styles.snSeasonOn : ''}`}
                   onClick={season.toggle} aria-pressed={season.on}
-                  title={season.on ? 'Turn the Halloween look off (Film too). It switches itself off after 2 November'
-                                   : 'Turn the Halloween look back on'}>
-            <SnPumpkin size={14} />
+                  title={season.on ? `Turn the ${season.label} look off (Film too). It switches itself off after ${season.ends}`
+                                   : `Turn the ${season.label} look back on`}>
+            {season.id === 'christmas' ? <SnBell size={14} /> : <SnPumpkin size={14} />}
           </button>
         )}
       </div>
