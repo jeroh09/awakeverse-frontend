@@ -1,0 +1,235 @@
+/* src/landing/styles/season.css
+   The landing page's Christmas look (2026-12-01): 1 December – 6 January.
+   Loaded by hooks/useLandingSeason.js. EVERY rule here is scoped under
+   body[data-landing-season="christmas"], which the hook sets only during the season —
+   outside it nothing in this file applies and the page is exactly as before.
+
+   • The design system's indigo becomes red #DC2F3C (hover #F25C66). Buttons keep white
+     text (4.65:1 on the red). Most of the page takes its accent from variables.css, so
+     overriding those variables does most of the work; the few places that write indigo
+     out directly get a red twin below.
+   • The stage's four set colours (Chat, Podcast, Film, Earn) are NOT changed: they tell
+     visitors which set is lit.
+   • Snow over the hero, fairy lights on the stage, a gift tag hanging at its far right
+     (December only), a snow cap on the logo's "A", frost on the pillar pictures, lights
+     along the footer. No motion for reduced-motion visitors. */
+
+/* ── the accent ─────────────────────────────────────────────────────────────── */
+body[data-landing-season="christmas"] {
+  --accent-primary: #DC2F3C;
+  --accent-hover: #F25C66;
+  --accent-glow: rgba(220, 47, 60, 0.2);
+  --accent-glow-strong: rgba(220, 47, 60, 0.3);
+  --elevation-02: 0 2px 8px -2px rgba(0, 0, 0, 0.1), 0 4px 12px -4px rgba(220, 47, 60, 0.1);
+  --elevation-03: 0 4px 16px -4px rgba(0, 0, 0, 0.15), 0 8px 24px -8px rgba(220, 47, 60, 0.15);
+  --elevation-04: 0 8px 32px -8px rgba(0, 0, 0, 0.2), 0 16px 48px -12px rgba(220, 47, 60, 0.2);
+  --glow-indigo: 0 0 20px -5px rgba(220, 47, 60, 0.25);
+  --glow-indigo-strong: 0 0 24px -4px rgba(220, 47, 60, 0.35);
+}
+
+/* ── red twins of the indigo written out directly ───────────────────────────── */
+body[data-landing-season="christmas"] .pillar-card:hover {
+  box-shadow: var(--elevation-04), 0 0 40px -10px rgba(220, 47, 60, 0.2);
+}
+body[data-landing-season="christmas"] .pillar-card:hover .pillar-icon { background: rgba(220, 47, 60, 0.2); }
+body[data-landing-season="christmas"] .carousel-wrapper,
+body[data-landing-season="christmas"] .creator-carousel {
+  box-shadow: var(--elevation-02), 0 0 40px -10px rgba(220, 47, 60, 0.3), 0 0 80px -20px rgba(220, 47, 60, 0.2);
+}
+body[data-landing-season="christmas"] .carousel-wrapper:hover,
+body[data-landing-season="christmas"] .creator-carousel:hover {
+  box-shadow: var(--elevation-03), 0 0 60px -10px rgba(220, 47, 60, 0.4), 0 0 100px -20px rgba(220, 47, 60, 0.3);
+  border-color: rgba(220, 47, 60, 0.3);
+}
+body[data-landing-season="christmas"] button:focus-visible,
+body[data-landing-season="christmas"] a:focus-visible,
+body[data-landing-season="christmas"] .pillar-card:focus-visible,
+body[data-landing-season="christmas"] .creator-card:focus-visible {
+  box-shadow: 0 0 0 6px rgba(220, 47, 60, 0.2);
+}
+
+/* StageHero writes its colours in its own <style>; these win over it (more specific). */
+body[data-landing-season="christmas"] .stage-hero {
+  border-color: rgba(220, 47, 60, 0.22);
+  box-shadow: 0 0 0 1px rgba(10, 15, 26, 0.6), 0 0 0 4px rgba(220, 47, 60, 0.22), 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+body[data-landing-season="christmas"] .stage-hero__bar { border-color: rgba(220, 47, 60, 0.4); }
+body[data-landing-season="christmas"] .stage-hero__cur { background: #F25C66; }
+body[data-landing-season="christmas"] .stage-hero__create {
+  background: linear-gradient(135deg, #DC2F3C, #F25C66);
+  box-shadow: 0 2px 14px rgba(220, 47, 60, 0.4);
+}
+body[data-landing-season="christmas"] .stage-hero__create:hover { box-shadow: 0 4px 22px rgba(220, 47, 60, 0.55); }
+
+/* ── snow over the hero ─────────────────────────────────────────────────────── */
+/* Over the stage picture, under the input deck and the buttons (they sit higher). */
+body[data-landing-season="christmas"] .hero-section .season-snow {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
+}
+body[data-landing-season="christmas"] .season-snow i {
+  position: absolute; top: -10px; width: var(--s); height: var(--s); border-radius: 50%;
+  background: #F5F9FF; box-shadow: 0 0 6px 1px rgba(220, 235, 255, 0.5);
+  animation: landingSnow var(--d) linear infinite; animation-delay: var(--dl);
+}
+@keyframes landingSnow {
+  0%   { transform: translate(0, 0); opacity: 0; }
+  8%   { opacity: 0.9; }
+  100% { transform: translate(var(--dx, 30px), 110vh); opacity: 0.15; }
+}
+/* the title, line and buttons stay above the snow (StageHero's deck already sits at z-index 3) */
+body[data-landing-season="christmas"] .hero-content { position: relative; z-index: 3; }
+
+/* ── fairy lights along the top edge of the stage ───────────────────────────── */
+body[data-landing-season="christmas"] .hero-scene .season-lights {
+  position: absolute; left: 1.5%; right: 1.5%; top: -6px; height: 34px; z-index: 4; pointer-events: none;
+}
+body[data-landing-season="christmas"] .season-lights svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+body[data-landing-season="christmas"] .season-lights path { fill: none; stroke: #3E5446; stroke-width: 1.5px; }
+body[data-landing-season="christmas"] .season-bulb {
+  position: absolute; width: 7px; height: 9px; margin-left: -3.5px; border-radius: 50% 50% 45% 45%;
+  background: #FFE9B0; box-shadow: 0 0 10px 2px rgba(255, 233, 176, 0.55);
+  opacity: 0.5; animation: landingTwinkle 12s ease-in-out infinite;
+}
+body[data-landing-season="christmas"] .season-bulb::before {   /* the little cap on the wire */
+  content: ''; position: absolute; left: 1.5px; top: -2px; width: 4px; height: 3px; border-radius: 1px; background: #2c3a30;
+}
+body[data-landing-season="christmas"] .season-bulb.is-red   { background: #FF4D5E; box-shadow: 0 0 10px 2px rgba(255, 77, 94, 0.55); }
+body[data-landing-season="christmas"] .season-bulb.is-white { background: #F5F9FF; box-shadow: 0 0 10px 2px rgba(225, 238, 255, 0.55); }
+/* each group brightens with its set's spotlight (StageHero: 12 s loop, beats at 0/3/6/9 s) */
+body[data-landing-season="christmas"] .season-bulb.g1 { animation-delay: 3s; }
+body[data-landing-season="christmas"] .season-bulb.g2 { animation-delay: 6s; }
+body[data-landing-season="christmas"] .season-bulb.g3 { animation-delay: 9s; }
+/* phones: half the bulbs, so the string doesn't crowd the smaller stage */
+@media (max-width: 600px) {
+  body[data-landing-season="christmas"] .season-bulb:nth-of-type(even) { display: none; }
+}
+@keyframes landingTwinkle { 0% { opacity: 0.5; } 3%, 23% { opacity: 1; } 27%, 100% { opacity: 0.5; } }
+
+/* ── the gift tag (December only) ──────────────────────────────────────────────
+   Hangs from the end of the light string at the far right of the stage. Most of the
+   tag sits in the page margin beside the stage, so it covers only a sliver of the
+   picture: --out is how far it reaches past the stage's right edge (never more than
+   the margin there is, minus a little air). On smaller laptops the tag shrinks; on
+   phones it moves under the stage, right-aligned. */
+body[data-landing-season="christmas"] .hero-scene {
+  --tw: 176px;
+  --out: min(calc(var(--tw) * 0.66), calc((100vw - 100%) / 2 - 18px));
+}
+/* the wire carries on from the last bulb, past the frame, to the tag's hook */
+body[data-landing-season="christmas"] .season-tag-wire {
+  position: absolute; top: -6px; left: 98.5%; height: 24px; z-index: 5; pointer-events: none; overflow: visible;
+  width: max(0px, calc(1.5% + var(--out) - var(--tw) / 2));
+}
+body[data-landing-season="christmas"] .season-tag-wire path { fill: none; stroke: #3E5446; stroke-width: 1.5px; }
+
+body[data-landing-season="christmas"] .season-tag {
+  position: absolute; top: 10px; right: calc(-1 * var(--out)); width: var(--tw); z-index: 6;
+  display: block; text-decoration: none; color: inherit;
+  transform-origin: 50% 0; animation: landingSway 5.5s ease-in-out infinite;
+  filter: drop-shadow(0 14px 16px rgba(0, 0, 0, 0.5)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+@keyframes landingSway { 0%, 100% { transform: rotate(-2.6deg); } 50% { transform: rotate(2deg); } }
+body[data-landing-season="christmas"] .season-tag:focus-visible { outline: 2px solid #F25C66; outline-offset: 5px; border-radius: 8px; box-shadow: none; }
+/* the twine from the hook down through the tag's hole */
+body[data-landing-season="christmas"] .season-tag__string {
+  display: block; width: 1.5px; height: 30px; margin: 0 auto -6px; position: relative; z-index: 2;
+  background: linear-gradient(#cdbd92, #a5946f);
+}
+/* the card: brand ivory, a faint paper grain, notched top corners */
+body[data-landing-season="christmas"] .season-tag__card {
+  position: relative; display: block; padding: 25px 13px 12px; text-align: left;
+  background:
+    repeating-linear-gradient(115deg, rgba(120, 90, 40, 0.028) 0 2px, transparent 2px 6px),
+    linear-gradient(165deg, #FCF9EE 0%, #F5F5DC 55%, #ECE4C6 100%);
+  clip-path: polygon(20% 0, 80% 0, 100% 13%, 100% 100%, 0 100%, 0 13%);
+  border-radius: 0 0 7px 7px;
+  transition: transform var(--transition-base);
+}
+body[data-landing-season="christmas"] .season-tag:hover .season-tag__card { transform: translateY(-2px); }
+/* the punched hole with a gold eyelet */
+body[data-landing-season="christmas"] .season-tag__hole {
+  position: absolute; left: 50%; top: 8px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
+  background: #0d1220; box-shadow: 0 0 0 2.5px #C9A75A, inset 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+body[data-landing-season="christmas"] .season-tag__k {
+  display: block; font: 800 16px/1 var(--font-display); letter-spacing: -0.015em; color: #B21E2C; margin-bottom: 9px; white-space: nowrap;
+}
+body[data-landing-season="christmas"] .season-tag__k small {
+  display: block; margin-bottom: 3px; font: 700 9.5px/1 var(--font-body); letter-spacing: 0.22em; text-transform: uppercase; color: #C2414E;
+}
+body[data-landing-season="christmas"] .season-tag__m {
+  display: block; font: 600 9px/1 var(--font-body); letter-spacing: 0.14em; text-transform: uppercase; color: #8F6A5E; margin-bottom: 7px;
+}
+body[data-landing-season="christmas"] .season-tag__list { display: grid; gap: 6px; }
+body[data-landing-season="christmas"] .season-tag__list > span {
+  display: flex; align-items: center; gap: 7px; font: 600 11.5px/1.2 var(--font-body); color: #3A1C20; white-space: nowrap;
+}
+body[data-landing-season="christmas"] .season-tag__list svg { width: 14px; height: 14px; flex: none; color: #B21E2C; }
+body[data-landing-season="christmas"] .season-tag__go {
+  display: flex; justify-content: space-between; align-items: center; margin-top: 11px; padding-top: 8px;
+  border-top: 1px dashed rgba(122, 18, 29, 0.32); font: 700 10.5px/1 var(--font-body); color: #B21E2C;
+}
+body[data-landing-season="christmas"] .season-tag__go b { font-weight: 700; transition: transform var(--transition-base); }
+body[data-landing-season="christmas"] .season-tag:hover .season-tag__go b { transform: translateX(3px); }
+
+/* smaller laptops: less margin beside the stage, so a smaller tag */
+@media (max-width: 1320px) {
+  body[data-landing-season="christmas"] .hero-scene { --tw: 150px; }
+  body[data-landing-season="christmas"] .season-tag__card { padding: 22px 11px 10px; }
+  body[data-landing-season="christmas"] .season-tag__k { font-size: 13.5px; }
+  body[data-landing-season="christmas"] .season-tag__list > span { font-size: 10.5px; gap: 6px; }
+}
+/* phones and tablets: no margin to hang in, so it sits under the stage, right-aligned,
+   lying on its side with the hole at the left */
+@media (max-width: 768px) {
+  body[data-landing-season="christmas"] .season-tag-wire,
+  body[data-landing-season="christmas"] .season-tag__string { display: none; }
+  body[data-landing-season="christmas"] .season-tag {
+    position: relative; top: auto; right: auto; width: min(330px, 100%); margin: 14px 2px 0 auto;
+    animation: none; transform: rotate(-1.2deg);
+  }
+  body[data-landing-season="christmas"] .season-tag__card {
+    display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; align-items: center; padding: 11px 14px 11px 34px;
+    clip-path: polygon(0 50%, 7% 0, 100% 0, 100% 100%, 7% 100%); border-radius: 0 7px 7px 0;
+  }
+  body[data-landing-season="christmas"] .season-tag__hole { left: 15px; top: 50%; margin: -5px 0 0; }
+  body[data-landing-season="christmas"] .season-tag__k { grid-column: 1; margin: 0; font-size: 16px; }
+  body[data-landing-season="christmas"] .season-tag__m { display: none; }
+  body[data-landing-season="christmas"] .season-tag__list { grid-column: 2; grid-row: 1 / span 2; gap: 4px; }
+  body[data-landing-season="christmas"] .season-tag__list > span { font-size: 11px; }
+  body[data-landing-season="christmas"] .season-tag__go { grid-column: 1; margin: 0; padding: 0; border: 0; justify-content: flex-start; gap: 6px; }
+}
+
+/* ── a snow cap on the logo's "A" ───────────────────────────────────────────── */
+body[data-landing-season="christmas"] .header-logo .logo-a { position: relative; display: inline-block; }
+body[data-landing-season="christmas"] .header-logo .logo-a::before {
+  content: ''; position: absolute; left: 0.24em; right: 0.2em; top: 0.44em; height: 0.12em;
+  background: #fff; border-radius: 60% 70% 30% 30% / 100% 100% 25% 25%;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.5);
+}
+
+/* ── frost in the corner of the pillar pictures ─────────────────────────────── */
+body[data-landing-season="christmas"] .pillar-image-container::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(55% 45% at 0% 0%, rgba(220, 236, 255, 0.28), transparent 70%);
+}
+
+/* ── lights along the top of the footer ─────────────────────────────────────── */
+body[data-landing-season="christmas"] .landing-footer { position: relative; }
+body[data-landing-season="christmas"] .landing-footer::before {
+  content: ''; position: absolute; left: 0; right: 0; top: -7px; height: 16px; pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 55%, #FF4D5E 0 3px, rgba(255, 77, 94, 0.28) 3.6px 6.5px, transparent 7px) 0 0 / 72px 16px repeat-x,
+    radial-gradient(circle at 50% 55%, #FFE9B0 0 3px, rgba(255, 233, 176, 0.28) 3.6px 6.5px, transparent 7px) 24px 0 / 72px 16px repeat-x,
+    radial-gradient(circle at 50% 55%, #F5F9FF 0 3px, rgba(225, 238, 255, 0.28) 3.6px 6.5px, transparent 7px) 48px 0 / 72px 16px repeat-x;
+  animation: landingGlow 4s ease-in-out infinite alternate;
+}
+@keyframes landingGlow { from { opacity: 0.75; } to { opacity: 1; } }
+
+/* ── reduced motion: still lights, no snow ──────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  body[data-landing-season="christmas"] .season-snow { display: none; }
+  body[data-landing-season="christmas"] .season-tag { animation: none; transform: rotate(-1.5deg); }
+  body[data-landing-season="christmas"] .season-bulb,
+  body[data-landing-season="christmas"] .landing-footer::before { animation: none; opacity: 1; }
+}

@@ -31,7 +31,8 @@ export default function Header() {
         <div className="header-container">
 
           {/* Logo */}
-          <Link to="/" className="header-logo">AwakeVerse</Link>
+          {/* the "A" is its own span so it can wear a snow cap at Christmas (styles/season.css) */}
+          <Link to="/" className="header-logo" aria-label="AwakeVerse"><span className="logo-a">A</span>wakeVerse</Link>
 
           {/* Desktop Navigation */}
           <nav className="header-nav desktop-nav">
