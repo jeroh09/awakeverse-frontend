@@ -214,22 +214,28 @@ body[data-landing-season="christmas"] .pillar-image-container::before {
   background: radial-gradient(55% 45% at 0% 0%, rgba(220, 236, 255, 0.28), transparent 70%);
 }
 
-/* ── lights along the top of the footer ─────────────────────────────────────── */
+/* ── lights along the top of the footer ───────────────────────────────────────
+   The same string as on the stage: a pine-green wire swagged in scallops, bulbs with
+   little caps hanging from it (warm white · red · cold white). One 216px tile repeats
+   across the width. Every other bulb's glow pulses slowly (::after), so the string
+   twinkles. CSS only — Footer.jsx is not changed. */
 body[data-landing-season="christmas"] .landing-footer { position: relative; }
-body[data-landing-season="christmas"] .landing-footer::before {
-  content: ''; position: absolute; left: 0; right: 0; top: -7px; height: 16px; pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 55%, #FF4D5E 0 3px, rgba(255, 77, 94, 0.28) 3.6px 6.5px, transparent 7px) 0 0 / 72px 16px repeat-x,
-    radial-gradient(circle at 50% 55%, #FFE9B0 0 3px, rgba(255, 233, 176, 0.28) 3.6px 6.5px, transparent 7px) 24px 0 / 72px 16px repeat-x,
-    radial-gradient(circle at 50% 55%, #F5F9FF 0 3px, rgba(225, 238, 255, 0.28) 3.6px 6.5px, transparent 7px) 48px 0 / 72px 16px repeat-x;
-  animation: landingGlow 4s ease-in-out infinite alternate;
+body[data-landing-season="christmas"] .landing-footer::before,
+body[data-landing-season="christmas"] .landing-footer::after {
+  content: ''; position: absolute; left: 0; right: 0; top: -5px; height: 28px; pointer-events: none;
+  background-repeat: repeat-x; background-size: 216px 28px; background-position: center top;
 }
-@keyframes landingGlow { from { opacity: 0.75; } to { opacity: 1; } }
+body[data-landing-season="christmas"] .landing-footer::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='216' height='28' viewBox='0 0 216 28'%3E%3Ccircle cx='18.0' cy='15.8' r='8' fill='%23FFE9B0' opacity='0.28'/%3E%3Ccircle cx='90.0' cy='15.8' r='8' fill='%23F5F9FF' opacity='0.28'/%3E%3Ccircle cx='162.0' cy='15.8' r='8' fill='%23FF4D5E' opacity='0.28'/%3E%3Cpath d='M0 4 Q36.0 18 72 4 Q108.0 18 144 4 Q180.0 18 216 4' fill='none' stroke='%233E5446' stroke-width='1.5'/%3E%3Crect x='16.0' y='8.8' width='4' height='3' rx='0.8' fill='%232c3a30'/%3E%3Cellipse cx='18.0' cy='15.8' rx='3.5' ry='4.5' fill='%23FFE9B0'/%3E%3Crect x='52.0' y='8.8' width='4' height='3' rx='0.8' fill='%232c3a30'/%3E%3Cellipse cx='54.0' cy='15.8' rx='3.5' ry='4.5' fill='%23FF4D5E'/%3E%3Crect x='88.0' y='8.8' width='4' height='3' rx='0.8' fill='%232c3a30'/%3E%3Cellipse cx='90.0' cy='15.8' rx='3.5' ry='4.5' fill='%23F5F9FF'/%3E%3Crect x='124.0' y='8.8' width='4' height='3' rx='0.8' fill='%232c3a30'/%3E%3Cellipse cx='126.0' cy='15.8' rx='3.5' ry='4.5' fill='%23FFE9B0'/%3E%3Crect x='160.0' y='8.8' width='4' height='3' rx='0.8' fill='%232c3a30'/%3E%3Cellipse cx='162.0' cy='15.8' rx='3.5' ry='4.5' fill='%23FF4D5E'/%3E%3Crect x='196.0' y='8.8' width='4' height='3' rx='0.8' fill='%232c3a30'/%3E%3Cellipse cx='198.0' cy='15.8' rx='3.5' ry='4.5' fill='%23F5F9FF'/%3E%3C/svg%3E"); }
+body[data-landing-season="christmas"] .landing-footer::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='216' height='28' viewBox='0 0 216 28'%3E%3Ccircle cx='54.0' cy='15.8' r='8' fill='%23FF4D5E' opacity='0.28'/%3E%3Ccircle cx='126.0' cy='15.8' r='8' fill='%23FFE9B0' opacity='0.28'/%3E%3Ccircle cx='198.0' cy='15.8' r='8' fill='%23F5F9FF' opacity='0.28'/%3E%3C/svg%3E");
+  animation: landingGlow 2.6s ease-in-out infinite alternate;
+}
+@keyframes landingGlow { from { opacity: 0.15; } to { opacity: 1; } }
 
 /* ── reduced motion: still lights, no snow ──────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   body[data-landing-season="christmas"] .season-snow { display: none; }
   body[data-landing-season="christmas"] .season-tag { animation: none; transform: rotate(-1.5deg); }
   body[data-landing-season="christmas"] .season-bulb,
-  body[data-landing-season="christmas"] .landing-footer::before { animation: none; opacity: 1; }
+  body[data-landing-season="christmas"] .landing-footer::after { animation: none; opacity: 0.7; }
 }
