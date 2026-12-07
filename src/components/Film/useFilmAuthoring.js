@@ -29,6 +29,13 @@
 //                                                            brief stage saved the message into the
 //                                                            brief → opts.onAdState(ad) (the form
 //                                                            on the left updates).
+//   {"type":"edit_intent_problems","problems":[...],"told":[...]}
+//                                                          — ONE ASSISTANT (2026-12-07): `told` = plain
+//                                                            sentences, one per change the assistant
+//                                                            proposed that the server dropped. Kept on
+//                                                            the reply as `notOffered` and shown under
+//                                                            it. `problems` (the log's wording) still
+//                                                            goes to the console only.
 //   {"type":"ad_suggest"}                                   — the film room says this is an advert
 //                                                            request → the reply carries adSuggest
 //                                                            (WritersRoom shows "Start an ad").
@@ -131,6 +138,12 @@ export default function useFilmAuthoring(opts = {}) {
       let streamError = null;
       let scriptMeta = null;   // {duration_seconds, characters, script} — set if script_meta arrives
       let adSuggest = false;   // ADVERTISING MODE: the film room pointed this request to the Ad studio
+      let notOffered = [];     // ONE ASSISTANT: changes the server dropped, in plain words (`told`)
+      // THE ROOM OF THIS REPLY (2026-12-07 fix): the mode line of THIS turn, if one came. The
+      // old code read window.__fw_last_mode, which is only ever set and never cleared — so after
+      // one editor's reply, every later writer's reply (no mode line) was tagged 'edit' and
+      // landed in the other tab until a reload.
+      let turnMode = null;
 
       // eslint-disable-next-line no-constant-condition
       while (true) {
@@ -157,14 +170,19 @@ export default function useFilmAuthoring(opts = {}) {
               script: chunk.script || '',
             };
           } else if (chunk.type === 'mode') {
-            window.__fw_last_mode = chunk.mode;   // per-turn room hint for the reply tag
+            window.__fw_last_mode = chunk.mode;   // kept for anything outside that reads it
+            turnMode = chunk.mode;
+            // pictureFirst / phase: PF_EDIT_ROOM's mode line (a picture-first film; "scene_review"
+            // while its scenes are drawn and not yet shot)
             setEditorMode({ active: chunk.mode === 'editors_room',
-                            filmTitle: chunk.film_title || '' });
+                            filmTitle: chunk.film_title || '',
+                            pictureFirst: !!chunk.picture_first, phase: chunk.phase || null });
           } else if (chunk.type === 'edit_intent') {
             // Server-validated: every intent is executable. One active proposal.
             setEditProposal({ id: Date.now(), intents: chunk.intents || [], applied: {} });
           } else if (chunk.type === 'edit_intent_problems') {
             console.warn('edit intent problems:', chunk.problems);
+            if (Array.isArray(chunk.told)) notOffered = chunk.told.filter(t => typeof t === 'string' && t.trim());
           } else if (chunk.type === 'ad_state') {
             if (chunk.ad && optsRef.current.onAdState) optsRef.current.onAdState(chunk.ad);
           } else if (chunk.type === 'ad_suggest') {
@@ -190,8 +208,9 @@ export default function useFilmAuthoring(opts = {}) {
         // The reply's room follows the MODE LINE when the server sent one
         // (authoritative), else the room the user spoke from.
         setMessages(m => [...m, { role: 'ai',
-          room: (window.__fw_last_mode === 'editors_room') ? 'edit' : room,
-          text: fullText, scriptMeta, ...(adSuggest ? { adSuggest: true } : {}) }]);
+          room: turnMode ? (turnMode === 'editors_room' ? 'edit' : 'write') : room,
+          text: fullText, scriptMeta, ...(adSuggest ? { adSuggest: true } : {}),
+          ...(notOffered.length ? { notOffered } : {}) }]);
         // script_meta only ever arrives after a genuinely complete, tagged
         // script block — a hard signal, so it wins over the text heuristic
         // (which stays as the fallback for adopted/legacy messages that

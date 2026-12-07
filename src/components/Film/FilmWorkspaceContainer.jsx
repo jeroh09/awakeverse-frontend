@@ -763,9 +763,14 @@ export default function FilmWorkspaceContainer({
       started = await job.correctScene(intent.beat_index, {
         mode: intent.mode || (intent.note ? 'fix' : 'redraw'), note: intent.note || '', picture: intent.picture || 'start' });
     } else if (intent.action === 'regenerate' && pf && job.sceneAsk) {
-      // PICTURE-FIRST, a finished film: the card's own fields go to the redo as they are
-      started = await job.sceneAsk(intent.beat_index, {
-        mode: intent.mode, note: intent.note || '', picture: intent.picture, shoot: intent.shoot });
+      // PICTURE-FIRST, a finished film (owner, 7 Dec 15:50): a correction changes the PICTURE ONLY
+      // (shoot: false, whatever the card says), and shooting is THIS scene only (a reshoot of its
+      // beat — never the route's `shoot`, which makes every changed scene). A card with no mode
+      // (the assistant without PF_EDIT_ROOM) is a fix when it has a note, else a new take.
+      const mode = intent.mode || (intent.note ? 'fix' : 'reshoot');
+      started = (mode === 'shoot' || mode === 'reshoot')
+        ? await job.sceneAsk(intent.beat_index, { mode: 'reshoot' })
+        : await job.sceneAsk(intent.beat_index, { mode, note: intent.note || '', picture: intent.picture, shoot: false });
     } else if (intent.action === 'regenerate') {
       setRegenBusyIndex(intent.beat_index);
       started = await job.regenerate(intent.beat_index, intent.note || null,

@@ -138,8 +138,9 @@ function Thumb({ beat, stageState }) {
 }
 
 // PICTURE-FIRST step 3 (finished film): `pfTake` given → the first control is "New take" (a
-// fresh take from the same pictures) instead of today's Regenerate; `pfChip` = a word on the
-// tile when the scene's picture changed after its clip was shot.
+// fresh take of THIS scene from its pictures) instead of today's Regenerate; `pfChip` = a
+// word on the tile when the scene's picture changed after its clip was shot — the control
+// then reads "Shoot" (the same request: this scene's clip, from its pictures as they are now).
 function Cell({ beat, stageState, selected, regenBusy, onSelect, onRegenerate, onDuplicate, onCut,
                onEditLine, onRemoveRecap, pfTake = null, pfChip = null }) {
   const { index, kind, speaker, caption, softened } = beat;
@@ -218,12 +219,13 @@ function Cell({ beat, stageState, selected, regenBusy, onSelect, onRegenerate, o
               className="film-ctrl film-ctrl--regen"
               disabled={regenBusy}
               onClick={() => (pfTake ? pfTake(index) : onRegenerate(index))}
-              title={pfTake ? 'Shoot this scene again from the same pictures — a new take'
+              title={pfTake ? (pfChip ? 'Shoot this scene from its new picture — only this scene is shot'
+                                      : 'Shoot this scene again from the same pictures — a new take')
                      : subLines.length ? 'Make fresh takes of this clip — its lines are re-rendered as separate shots'
                                        : 'Make a fresh take of this shot — same script, new render'}
             >
               {regenBusy ? <span className="film-ctrl-spin" /> : <IconRegenerate s={13} />}
-              {regenBusy ? 'Regenerating…' : pfTake ? 'New take' : 'Regenerate'}
+              {regenBusy ? 'Regenerating…' : pfTake ? (pfChip ? 'Shoot' : 'New take') : 'Regenerate'}
             </button>
             <button className="film-ctrl" onClick={() => onDuplicate(index)} title="Repeat this shot straight after itself"><IconDuplicate s={13} /> Duplicate</button>
             <button className="film-ctrl film-ctrl--cut" onClick={() => onCut(index)} title="Remove this shot from the film — the rest stay as they are"><IconCut s={13} /> Cut</button>
@@ -1008,8 +1010,11 @@ const CORRECTING = { fix: 'Correcting this picture…', redraw: 'Drawing it agai
 // STEP 3 (2026-12-07): on a FINISHED film (`film` given: { beatOf(sceneIndex) → the beat's
 // number or null, onAsk(beatIndex, ask), outOfDate: how many scenes' clips are older than
 // their picture }) the same controls correct the PICTURE ONLY (shoot: false) — the picture
-// is looked at before any clip is made, as at the review. Then "Shoot the changed scenes"
-// makes the clips, and "New take" shoots this scene again from the same pictures.
+// is looked at before any clip is made, as at the review. Then "Shoot this scene" makes
+// THIS scene's clip from its pictures as they are now — one scene at a time, never every
+// changed scene at once (owner, 7 Dec 15:50: "users must shoot only that scene not the entire
+// thing"; the backend's `reshoot` on one beat, checked by the backend window 17:55). "New
+// take" is the same request on a scene whose picture has not changed.
 // STEP 4: a shot with no clip says why (`refusal`), and what was changed to get a clip
 // made (`changed`), in the backend's own plain sentences.
 function SceneViewer({ scenes, beats, index, onIndex, onClose, review, film = null,
@@ -1145,7 +1150,7 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review, film = nu
               {sc.refusal.reason && <p className="film-sv-warn">{sc.refusal.reason}</p>}
               {sc.refusal.tried && <p>{sc.refusal.tried}</p>}
               {sc.refusal.do && <p>{sc.refusal.do}</p>}
-              {film && !inFilm && <small>This shot is not in your film, so it cannot be shot again from here yet.</small>}
+              {film && !inFilm && <small>This shot is not in your film, so it cannot be shot again from here.</small>}
             </div>
           )}
           {changed.length > 0 && (
@@ -1170,11 +1175,12 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review, film = nu
               <p>This scene has a new picture. Its clip in the film still shows the earlier one.</p>
               <div className="film-sv-acts">
                 <button type="button" className="film-btn film-btn--primary film-sv-btn" disabled={!!busy}
-                        onClick={() => { if (!busy) film.onAsk(beatIdx, { mode: 'shoot' }); }}
-                        title="Make the clip of every scene whose picture changed, and put them into the film">
-                  {film.outOfDate > 1 ? `Shoot the ${film.outOfDate} changed scenes` : 'Shoot this scene'}
+                        onClick={() => { if (!busy) film.onAsk(beatIdx, { mode: 'reshoot' }); }}
+                        title="Make this scene's clip from its picture as it is now, and put it into the film — only this scene is shot">
+                  Shoot this scene
                 </button>
               </div>
+              <small>Only this scene is shot.{film.outOfDate > 1 ? ' The other scenes with a new picture wait until you shoot them.' : ''}</small>
             </div>
           )}
           {canCorrect && (
@@ -1204,7 +1210,7 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review, film = nu
                 : 'A note changes this one picture, not the story. One change at a time works best.'}</small>
             </div>
           )}
-          {inFilm && (
+          {inFilm && !sc.clip_out_of_date && (
             <div className="film-sv-block">
               <h4>Shoot it again</h4>
               <div className="film-sv-acts">
@@ -1758,14 +1764,20 @@ export default function Storyboard({
           <div className="film-notice film-pf-strip" role="status">
             <span className="film-notice-ico" aria-hidden="true">!</span>
             <div className="film-notice-txt">
-              <b>{pfOutOfDate.length === 1 ? 'One scene has a new picture.' : `${pfOutOfDate.length} scenes have a new picture.`}</b>
-              <span className="film-notice-sub">{pfOutOfDate.length === 1 ? 'Its clip still shows' : 'Their clips still show'} the earlier one.</span>
+              <b>{pfOutOfDate.length === 1 ? 'One scene has a new picture and is not shot yet.'
+                                           : `${pfOutOfDate.length} scenes have a new picture and are not shot yet.`}</b>
+              <span className="film-notice-sub">
+                {pfOutOfDate.map((s, i) => (
+                  <React.Fragment key={s.index}>
+                    {i > 0 && ' · '}
+                    <button type="button" className="film-pf-link" onClick={() => setViewScene(s.index)}
+                            title="See this scene's new picture, then shoot it — only this scene is shot">Scene {pad(s.index)}</button>
+                  </React.Fragment>
+                ))}
+                {pfOutOfDate.length === 1 ? ' — open it to shoot it.' : ' — open one to shoot it. Each scene is shot by itself.'}
+                {pfOutOfDate.length > 1 && ' Scenes next to each other can share a picture: shoot each one listed, or the join between them may still show the earlier picture.'}
+              </span>
             </div>
-            <button type="button" className="film-btn film-btn--primary film-sv-btn"
-                    onClick={() => onSceneAsk(beatOfScene(pfOutOfDate[0].index), { mode: 'shoot' })}
-                    title="Make the clip of every scene whose picture changed, and put them into the film">
-              {pfOutOfDate.length === 1 ? 'Shoot it' : 'Shoot them'}
-            </button>
           </div>
         )}
         {pfEdit && pfLeftOut.length > 0 && (

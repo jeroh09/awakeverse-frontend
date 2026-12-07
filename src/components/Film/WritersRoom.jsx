@@ -15,11 +15,67 @@
 // shown only when the script is ready and nothing's been built yet.
 
 import React, { useEffect, useRef, useState } from 'react';
-import { IconSend, IconCheck, IconClock, IconChevron } from './filmIcons';
+import { IconSend, IconCheck, IconClock, IconChevron, IconBot } from './filmIcons';
 import AttachButton from './AttachButton';
 import { filmUploadAttachment } from './filmApi';
 import { parseMarkdown } from './filmMarkdown';
 import WhereWeLeftOff from './WhereWeLeftOff';
+
+// ══ ONE ASSISTANT (2026-12-07) ══════════════════════════════════════════════
+// Owner: users expect ONE chat, not a Writers' Room and an Editor's Room to toggle between;
+// "writer's room is the assistant, every discussion is answered by it". With the switch on
+// (and for a film, not an ad — the Ad room is left exactly as it was):
+//   • no tabs: one slim header — "Assistant", where the film is, and what it can do now;
+//   • one thread: every message of both rooms, with a thin divider where the work turned
+//     from the script to the film (the SERVER still picks who answers, from the film's state);
+//   • the assistant's changes as plain-word cards (what it does, what it costs), and a line
+//     for a change that was not offered and why (`notOffered`, from the stream's `told`);
+//   • up to three suggestions above the box, by stage — reviews happen only when asked or
+//     clicked; "Review episode" stays where it was;
+//   • "Change the script": once a film exists the assistant no longer writes scripts unasked —
+//     this turns the next messages to the script ("About the script", removable), which is
+//     what the Writers' Room tab did.
+// false = the two-tab panel, drawn exactly as before.
+export const ONE_ASSISTANT_UI_ON = true;
+
+// Where the film is, and what the assistant can do there. `isEditing` = the server answers
+// (or will answer) as the film's editor.
+function stageOf({ castPhase, isEditing, aboutScript, atScenes, pictureFirst, scriptReady, busyLabel }) {
+  if (aboutScript) return { key: 'script', label: 'Working on the script',
+    can: 'I can rewrite the script with you. Your film stays as it is until you make it again.' };
+  if (castPhase === 'editing') return { key: 'busy', label: 'Changing your film', can: busyLabel || 'One change at a time. I am here when it is done.' };
+  if (atScenes) return { key: 'scenes', label: 'Scenes drawn · not shot',
+    can: isEditing ? 'Ask me about any scene. I can correct a picture or draw it again; nothing is shot until you say so.'
+                   : 'Look at each scene on the left and correct it there. I am here for questions about the story.' };
+  if (isEditing) return { key: 'film', label: 'Film made',
+    can: pictureFirst ? 'Ask me about any shot. I can correct a picture, shoot a scene again, and cut or repeat a shot.'
+                      : 'Ask me about any shot. I can make a shot again, and cut or repeat one.' };
+  if (castPhase === 'cast_ready') return { key: 'cast', label: 'Cast ready', can: 'Check the cast on the left. I can still change the script with you.' };
+  if (castPhase === 'cast_rendering') return { key: 'busy', label: 'Drawing the cast', can: 'I am here while the cast is drawn.' };
+  if (castPhase === 'film_rendering') return { key: 'busy', label: 'Making your film', can: 'I am here while it is made.' };
+  return { key: 'write', label: 'Writing the script',
+    can: scriptReady ? 'I can change your script, and suggest ways to make the story stronger.'
+                     : 'Tell me your idea. I will write the script with you.' };
+}
+
+// A proposed change in plain words: where, what it does, what it costs, the button's word.
+const pad2 = (n) => String(n).padStart(2, '0');
+function changeWords(it, atReview, pictureFirst) {
+  const where = `${atReview ? 'Scene' : 'Shot'} ${pad2(it.beat_index)}`;
+  if (it.action === 'cut') return { where, title: 'Cut this shot', cost: 'It leaves the film. No new clip is made.', apply: 'Cut it' };
+  if (it.action === 'duplicate') return { where, title: 'Repeat this shot', cost: 'It plays twice in a row. No new clip is made.', apply: 'Repeat it' };
+  // a picture-first card with no mode (the assistant without PF_EDIT_ROOM): the container
+  // corrects the picture when there is a note, else takes a new take — say the same here
+  const mode = it.mode || (pictureFirst ? (it.note ? 'fix' : 'reshoot') : null);
+  const end = it.picture === 'end' ? ' · ends on' : '';
+  if (mode === 'fix') return { where: where + end, title: 'Correct the picture', cost: 'Changes this one picture. Nothing is shot.', apply: 'Apply' };
+  if (mode === 'redraw') return { where: where + end, title: 'Draw the picture again', cost: 'Draws this one picture again. Nothing is shot.', apply: 'Apply' };
+  if (mode === 'undo') return { where: where + end, title: 'Undo the last correction', cost: 'Puts the earlier picture back. Nothing is shot.', apply: 'Undo it' };
+  if (mode === 'shoot' || (mode === 'reshoot' && it.what === 'shoot'))
+    return { where, title: 'Shoot this scene', cost: 'Only this scene is shot, from its picture as it is now.', apply: 'Shoot' };
+  if (mode === 'reshoot') return { where, title: 'New take', cost: 'Only this scene is shot again, from the same picture.', apply: 'Shoot' };
+  return { where, title: 'Make this shot again', cost: 'Only this shot is made again.', apply: 'Apply' };
+}
 
 // Clapperboard glyph for the in-chat thinking indicator. Original path data
 // (not from any icon library); kept inline so the feature is self-contained,
@@ -202,7 +258,7 @@ function ScriptMeta({ meta, editable = false, onSaveScript }) {
 }
 
 function Turn({ role, text, attachment, scriptMeta, editable = false, onSaveScript,
-               adSuggest = false, onStartAd = null }) {
+               adSuggest = false, onStartAd = null, who = 'Director', notOffered = null }) {
   if (role === 'me') {
     return (
       <div className="film-msgwrap film-msgwrap--me">
@@ -222,9 +278,16 @@ function Turn({ role, text, attachment, scriptMeta, editable = false, onSaveScri
   }
   return (
     <div className="film-turn-ai">
-      <div className="film-who">Director</div>
+      <div className="film-who">{who}</div>
       <div className="film-flow"><MarkdownBlocks text={text} /></div>
       <ScriptMeta meta={scriptMeta} editable={editable} onSaveScript={onSaveScript} />
+      {notOffered && notOffered.length > 0 && (
+        /* ONE ASSISTANT: a change the assistant proposed and the server dropped, in plain words */
+        <div className="film-one-note" role="status">
+          <b>{notOffered.length === 1 ? 'One change was not offered.' : `${notOffered.length} changes were not offered.`}</b>
+          {notOffered.map((t, i) => <span key={i}> {t}</span>)}
+        </div>
+      )}
       {adSuggest && onStartAd && (
         /* ADVERTISING MODE: the film room says this is an advert request. The user decides. */
         <div className="film-adsuggest">
@@ -324,6 +387,46 @@ function EditCallSheet({ proposal, onApply, onDismiss, busy = false }) {
         );
       })}
       <button type="button" className="fw-sheet-dismiss" onClick={onDismiss} title="Close these suggestions — nothing changes">Dismiss proposal</button>
+    </div>
+  );
+}
+
+/* ── ONE ASSISTANT (2026-12-07): the same proposal as EditCallSheet, in plain words — where,
+   what it does, the note, what it costs. Per-change Apply, as before; nothing happens until
+   one is applied. On a picture-first film the old VISUAL / PRESENT fields are not read by the
+   redo, so they are not shown. ── */
+function ChangeCards({ proposal, onApply, onDismiss, busy = false, atReview = false, pictureFirst = false }) {
+  if (!proposal || !proposal.intents?.length) return null;
+  const open = proposal.intents.some((_, n) => !proposal.applied?.[n]);
+  return (
+    <div className="film-one-cards">
+      {proposal.intents.map((it, n) => {
+        const applied = !!proposal.applied?.[n];
+        const w = changeWords(it, atReview, pictureFirst);
+        return (
+          <div className={`film-one-card${applied ? ' is-applied' : ''}`} key={n}>
+            <span className="film-one-where">{w.where}</span>
+            <span className="film-one-title">{w.title}</span>
+            {it.note ? <div className="film-one-quote">{it.note}</div> : null}
+            {!pictureFirst && it.edited_text
+              ? <div className="film-one-quote"><em>What we see</em>{it.edited_text.replace(/^VISUAL:\s*/i, '')}</div> : null}
+            {!pictureFirst && it.present?.length
+              ? <div className="film-one-in"><em>In the shot</em>{it.present.join(', ')}</div> : null}
+            <span className="film-one-cost">{w.cost}</span>
+            {applied ? (
+              <span className="film-one-done"><IconCheck s={12} /> Applied</span>
+            ) : (
+              <button type="button" className="film-btn film-btn--primary film-one-apply" disabled={busy}
+                      onClick={() => onApply(proposal.id, n, it)}
+                      title={busy ? 'One change at a time — this unlocks when the current change finishes' : w.cost}>
+                {w.apply}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <button type="button" className="film-one-notnow" onClick={onDismiss}
+              title="Close these — nothing changes">{open ? 'Not now' : 'Close'}</button>
     </div>
   );
 }
@@ -483,10 +586,52 @@ export default function WritersRoom({
   // Share the brain, separate the rooms (2026-08-25): each tab displays only
   // its own messages (untagged/adopted history reads as writers'). The server
   // history stays unified — the LLM always sees everything.
-  const roomMessages = messages.filter(m => (m.room || 'write') === (isEditing ? 'edit' : 'write'));
+  // ONE ASSISTANT: one thread (every message), no tabs. Ads keep their own room as it was.
+  const one = ONE_ASSISTANT_UI_ON && !isAd;
+  const roomMessages = one ? messages
+    : messages.filter(m => (m.room || 'write') === (isEditing ? 'edit' : 'write'));
+  const hasFilm = editorAvailable || !!editorMode.active;         // the server answers as the film's editor
+  const aboutScript = one && chatMode === 'write' && hasFilm;     // "Change the script" was chosen
+  const atScenes = castPhase === 'scenes_ready' || castPhase === 'scenes_busy' || editorMode.phase === 'scene_review';
+  const pfFilm = pictureFirst || !!editorMode.pictureFirst;
+  const stage = one ? stageOf({ castPhase, isEditing, aboutScript, atScenes, pictureFirst: pfFilm, scriptReady, busyLabel }) : null;
+  const ask = (msg) => () => onSend(msg, null);
+  const chips = !one ? [] : [
+    ...((stage.key === 'write' && scriptReady) || stage.key === 'cast' || stage.key === 'script' ? [
+      { label: 'Tighten the opening', tip: 'Ask for a faster start', run: ask('Tighten the opening.') },
+      { label: 'Stronger ending', tip: 'Ask for an ending that lands harder', run: ask('Make the ending stronger.') }] : []),
+    ...((stage.key === 'write' && scriptReady) || stage.key === 'cast' ? [
+      { label: 'Tips for the story', tip: 'Ask for three ways to make the story stronger', run: ask('Give me three tips to make this story stronger.') }] : []),
+    ...(stage.key === 'scenes' && isEditing ? [
+      { label: 'Look over the pictures', tip: 'Ask what stands out in the scenes\' pictures', run: ask('Look over the pictures and tell me what you noticed.') },
+      { label: 'What should I fix first?', tip: 'Ask which picture most needs a correction', run: ask('Which picture should I fix first, and why?') }] : []),
+    ...(stage.key === 'film' ? [
+      { label: 'Review the film', tip: 'Ask for a review — it only happens when you ask', run: ask('Review the film for me.') },
+      { label: 'Tips for the story', tip: 'Ask for three ways to make the story stronger', run: ask('Give me three tips to make this story stronger.') }] : []),
+    ...(isEditing && hasFilm && !aboutScript ? [
+      { label: 'Change the script', door: true, tip: 'Work on the script again — your film stays as it is until you make it again',
+        run: () => onSetChatMode('write') }] : []),
+    ...(aboutScript ? [
+      { label: 'Back to the film', door: true, tip: 'Stop working on the script and go back to the film', run: () => onSetChatMode('auto') }] : []),
+  ];
 
   return (
     <div className="film-pcontent">
+      {one ? (
+      <div className="film-phead film-one-head">
+        <div className="film-one-top">
+          <span className="film-one-id"><span className="film-one-ico" aria-hidden="true"><IconBot s={13} /></span>Assistant</span>
+          <span className={`film-one-stage is-${stage.key}`} title="Where your film is"><i />{stage.label}</span>
+          {canReview && (
+            <button type="button" className="film-htab-act" onClick={onReview} disabled={!!(review && review.busy)}
+                    title="Check how fast the episode hooks viewers and whether the ending pulls them into the next one — a report only">
+              Review episode
+            </button>
+          )}
+        </div>
+        <div className="film-one-can">{stage.can}</div>
+      </div>
+      ) : (
       <div className="film-phead">
         <div className="film-htabs">
           {(() => {
@@ -517,8 +662,9 @@ export default function WritersRoom({
             : sub}</span>
         </div>
       </div>
+      )}
 
-      {isEditing && <FilmDigestStrip beats={filmBeats} filmTitle={editorMode.filmTitle} />}
+      {isEditing && !one && <FilmDigestStrip beats={filmBeats} filmTitle={editorMode.filmTitle} />}
 
       <div className="film-chatscroll" ref={scrollRef}>
         {!isEditing && carryProjectId && (
@@ -540,13 +686,20 @@ export default function WritersRoom({
              disappears the moment a real exchange exists. Idempotent across
              tab switches by construction. */
           <div className="film-turn-ai">
-            <div className="film-who">Editor</div>
+            <div className="film-who">{one ? 'Assistant' : 'Editor'}</div>
+            {one ? (
+            <div className="fw-welcome">
+              Your film is made. Ask me about any shot, or tell me what to change. I put each
+              change on a card, and nothing happens until you apply it.
+            </div>
+            ) : (
             <div className="fw-welcome">
               I've screened the film — {filmBeats.length ? `all ${filmBeats.length} beats, ` : ''}every
               line and location is in the FILM STATE above. Tell me what to change:
               tighten a sequence, cut a beat, restage a shot, sharpen a line. I'll
               propose the edit as a card and nothing renders until you apply it.
             </div>
+            )}
           </div>
         )}
         {(() => {
@@ -558,21 +711,43 @@ export default function WritersRoom({
             for (let j = i - 1; j >= 0; j -= 1) if (roomMessages[j].role === 'me') return roomMessages[j].text || '';
             return '';
           };
-          return roomMessages.map((m, i) => (
-            <Turn key={i} role={m.role} text={m.text} attachment={m.attachment} scriptMeta={m.scriptMeta}
+          return roomMessages.map((m, i) => {
+            // ONE ASSISTANT: a thin divider where the work turned from the script to the film (or back)
+            // (a question takes the room of the reply it got: the first question about a film is
+            // sent before the server has said who answers, so its own tag can lag by one turn)
+            const roomAt = (j) => { const x = roomMessages[j], nx = roomMessages[j + 1];
+              return (x.role === 'me' && nx && nx.role !== 'me') ? (nx.room || 'write') : (x.room || 'write'); };
+            const turned = one && i > 0 && roomAt(i - 1) !== roomAt(i);
+            return (
+            <React.Fragment key={i}>
+            {turned && (
+              <div className="film-one-divider" role="separator">
+                <span>{roomAt(i) === 'edit' ? 'Working on the film' : 'Working on the script'}</span>
+              </div>
+            )}
+            <Turn role={m.role} text={m.text} attachment={m.attachment} scriptMeta={m.scriptMeta}
               editable={i === lastScriptIdx && !!onSaveScript}
               onSaveScript={onSaveScript}
               adSuggest={!!m.adSuggest}
-              onStartAd={onStartAd ? () => onStartAd(askedBefore(i)) : null} />
-          ));
+              onStartAd={onStartAd ? () => onStartAd(askedBefore(i)) : null}
+              who={one ? 'Assistant' : undefined}
+              notOffered={one ? m.notOffered : null} />
+            </React.Fragment>
+            );
+          });
         })()}
         {(
           <ReviewCard review={review} onDismiss={onDismissReview}
                       onSend={(msg) => { onDismissReview(); onSend(msg, null); }} />
         )}
+        {one ? (
+          <ChangeCards proposal={editProposal} busy={regenBusy} atReview={atScenes} pictureFirst={pfFilm}
+                       onApply={onApplyEditIntent} onDismiss={onDismissProposal} />
+        ) : (
         <EditCallSheet proposal={editProposal} busy={regenBusy}
                        onApply={onApplyEditIntent}
                        onDismiss={onDismissProposal} />
+        )}
         {(() => {
           // The gap between "sent" and the first streamed token: show the
           // clapperboard + dots. `thinking` (from the hook's authoring.thinking)
@@ -583,8 +758,8 @@ export default function WritersRoom({
           if (isThinking) {
             return (
               <div className="film-turn-ai">
-                <div className="film-who">Director</div>
-                <div className="film-thinking" role="status" aria-label="Director is thinking">
+                <div className="film-who">{one ? 'Assistant' : 'Director'}</div>
+                <div className="film-thinking" role="status" aria-label={one ? 'The assistant is thinking' : 'Director is thinking'}>
                   <span className="film-thinking-cam"><IconClapper s={16} /></span>
                   <span className="film-thinking-dots" aria-hidden="true"><i /><i /><i /></span>
                 </div>
@@ -594,7 +769,7 @@ export default function WritersRoom({
           if (streamingActive) {
             return (
               <div className="film-turn-ai">
-                <div className="film-who">Director</div>
+                <div className="film-who">{one ? 'Assistant' : 'Director'}</div>
                 <div className="film-flow">
                   <span className="film-stream-text">{streamingText}</span>
                   <span className="film-cursor">▍</span>
@@ -772,6 +947,22 @@ export default function WritersRoom({
           </div>
         )}
         {attachNotice && <div className="film-attach-notice">{attachNotice}</div>}
+        {one && chips.length > 0 && !text && !thinking && !streamingActive && (
+          /* ONE ASSISTANT: what you can ask for at this stage — nothing is asked until you click */
+          <div className="film-one-chips">
+            {chips.map(c => (
+              <button key={c.label} type="button" className={`film-one-chip${c.door ? ' is-door' : ''}`}
+                      onClick={c.run} title={c.tip}>{c.label}</button>
+            ))}
+          </div>
+        )}
+        {aboutScript && (
+          <div className="film-one-about">
+            <span>About the script</span>
+            <button type="button" onClick={() => onSetChatMode('auto')} aria-label="Back to the film"
+                    title="Back to the film — the script stays as it is">×</button>
+          </div>
+        )}
         <div className="film-inputwrap">
           <AttachButton
             upload={filmUploadAttachment}
@@ -784,7 +975,8 @@ export default function WritersRoom({
             value={text}
             onChange={(e) => { setText(e.target.value); grow(e.target.value ? e.target : taRef.current); }}
             onKeyDown={onKeyDown}
-            placeholder={isEditing
+            placeholder={one ? (aboutScript ? 'Say what to change in the script…' : 'Ask, or say what to change…')
+              : isEditing
               ? "Tell the editor what to change — a beat, a line, a whole sequence…"
               : isAd ? "Tell me what to change — a line, the hook, the ending…"
               : "Write the next beat, or push back on the last one…"}

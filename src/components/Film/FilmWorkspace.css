@@ -1868,3 +1868,56 @@
 .film-pf-link:hover{color:var(--film-t1);}
 /* in the viewer: a shot with no clip, and a scene whose clip is older than its picture */
 .film-sv-refusal,.film-sv-ood{border-color:rgba(252,211,77,.35);background:rgba(252,211,77,.06);}
+
+/* ── ONE ASSISTANT (2026-12-07): the writer and the editor in one chat ── */
+/* the header: who, where the film is, what it can do now — in place of the two tabs */
+.film-one-head{flex-direction:column;align-items:stretch;gap:5px;}
+/* today's head is centred (the two tabs sit in the middle); the one header reads from the left, full width */
+.film-workspace .film-panel--chat .film-phead.film-one-head{justify-content:flex-start;align-items:stretch;width:100%;box-sizing:border-box;}
+.film-one-top{display:flex;align-items:center;gap:9px;min-width:0;}
+.film-one-id{display:inline-flex;align-items:center;gap:7px;font-family:var(--film-display);font-weight:700;font-size:13px;color:var(--film-t1);}
+.film-one-ico{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;
+  background:var(--film-interactive);color:var(--film-accent-hover);}
+.film-one-stage{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:#C7D2FE;white-space:nowrap;
+  background:rgba(99,102,241,.16);border:1px solid rgba(99,102,241,.4);padding:3px 9px;border-radius:var(--film-r-full);}
+.film-one-stage i{width:6px;height:6px;border-radius:50%;background:var(--film-accent-hover);}
+.film-one-stage.is-film{color:#A7F3D0;background:rgba(16,185,129,.14);border-color:rgba(16,185,129,.4);}
+.film-one-stage.is-film i{background:#34D399;}
+.film-one-stage.is-busy i{animation:film-pulse 1.4s ease-in-out infinite;}
+.film-one-can{font-size:11px;line-height:1.5;color:var(--film-t2);padding-right:10px;}
+/* the thread: where the work turned from the script to the film */
+.film-one-divider{display:flex;align-items:center;gap:10px;font-size:9px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:var(--film-t2);}
+.film-one-divider::before,.film-one-divider::after{content:'';flex:1 1 auto;height:1px;background:var(--film-bd-med);}
+/* a change that was not offered, and why */
+.film-one-note{font-size:10.5px;line-height:1.55;color:var(--film-t1);border:1px solid rgba(245,158,11,.35);
+  background:rgba(245,158,11,.07);border-radius:var(--film-r-md);padding:8px 11px;}
+.film-one-note b{color:#FCD34D;font-weight:600;}
+/* the assistant's changes, in plain words */
+.film-one-cards{display:flex;flex-direction:column;gap:9px;align-items:stretch;}
+.film-one-card{display:flex;flex-direction:column;gap:6px;align-items:flex-start;background:var(--film-surface);
+  border:1px solid rgba(99,102,241,.45);border-radius:var(--film-r-md);padding:11px 12px;}
+.film-one-card.is-applied{border-color:var(--film-bd-med);opacity:.8;}
+.film-one-where{font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--film-accent-hover);}
+.film-one-title{font-size:13px;font-weight:600;color:var(--film-t1);}
+.film-one-quote,.film-one-in{align-self:stretch;font-size:11px;line-height:1.55;color:#E2E8F0;background:var(--film-canvas);
+  border:1px solid var(--film-bd-med);border-radius:var(--film-r-sm);padding:8px 10px;}
+.film-one-quote em,.film-one-in em{display:block;font-style:normal;font-size:9px;font-weight:700;letter-spacing:.8px;
+  text-transform:uppercase;color:var(--film-t2);margin-bottom:2px;}
+.film-one-cost{font-size:10.5px;line-height:1.5;color:var(--film-t2);}
+.film-one-apply{padding:8px 16px;border-radius:var(--film-r-sm);font-size:12px;}
+.film-one-apply:disabled{opacity:.45;cursor:not-allowed;}
+.film-one-done{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:#A7F3D0;}
+.film-one-notnow{align-self:flex-start;appearance:none;background:transparent;border:0;padding:2px 0;font:inherit;font-size:11px;
+  color:var(--film-t2);cursor:pointer;text-decoration:underline;}
+.film-one-notnow:hover{color:var(--film-t1);}
+/* above the box: what can be asked for at this stage; and the subject of the next message */
+.film-one-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;}
+.film-one-chip{appearance:none;font:inherit;font-size:11px;font-weight:500;color:#C7D2FE;background:transparent;cursor:pointer;
+  border:1px solid rgba(99,102,241,.4);border-radius:var(--film-r-full);padding:5px 11px;transition:background-color .15s,color .15s;}
+.film-one-chip:hover{background:rgba(99,102,241,.16);color:var(--film-t1);}
+.film-one-chip.is-door{color:var(--film-t2);border-color:var(--film-bd-strong);border-style:dashed;}
+.film-one-about{display:inline-flex;align-items:center;gap:4px;margin:0 0 8px;font-size:11px;font-weight:600;color:#C7D2FE;
+  background:rgba(99,102,241,.18);border:1px solid rgba(99,102,241,.45);border-radius:var(--film-r-full);padding:2px 4px 2px 10px;}
+.film-one-about button{appearance:none;background:transparent;border:0;color:#C7D2FE;font-size:14px;line-height:1;cursor:pointer;
+  width:22px;height:22px;border-radius:50%;}
+.film-one-about button:hover{background:rgba(99,102,241,.3);color:#fff;}
