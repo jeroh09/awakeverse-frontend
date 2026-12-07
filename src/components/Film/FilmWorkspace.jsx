@@ -69,6 +69,8 @@ export default function FilmWorkspace({
   // made ('drawing' | 'shooting' | 'working'), the job's progress fraction, and the "no"
   // at the scenes' pause. All null for every other film. Forwarded to the storyboard.
   scenes = null, pfMaking = null, rawProgress = 0, onCancelReview = null,
+  // step 2: the scene being corrected at the pause ({index, mode, picture}) and the call that corrects one
+  sceneBusy = null, onCorrectScene = null,
   selectedBeat = null,
   progress = null,
   finalUrl = null,
@@ -309,6 +311,8 @@ export default function FilmWorkspace({
               pfMaking={pfMaking}
               rawProgress={rawProgress}
               onCancelReview={onCancelReview}
+              sceneBusy={sceneBusy}
+              onCorrectScene={onCorrectScene}
               selectedBeat={selectedBeat}
               progress={progress}
               finalUrl={finalUrl}

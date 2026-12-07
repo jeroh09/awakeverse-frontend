@@ -82,10 +82,16 @@ export const filmReassemble = (jobId, beats, captions) =>
 
 // target_source_index (optional): on a MERGED clip, the atomic shot (one line) to
 // re-direct — the backend dissolves the clip and re-renders just that line's shot.
-export const filmRegenerate = (jobId, beat_index, note, edited_text, present, target_source_index) =>
+// PICTURE-FIRST (2026-12-07, step 2): `pf` = what a scene of a picture-first film is asked —
+// { mode: 'fix' | 'redraw' | 'undo' | 'shoot' | 'reshoot', picture: 'start' | 'end' | a name,
+//   shoot: bool }. Each is sent only when given; without `pf` the body is exactly as before.
+export const filmRegenerate = (jobId, beat_index, note, edited_text, present, target_source_index, pf) =>
   api.post(`/film/jobs/${jobId}/regenerate`,
     { beat_index, note: note || null, edited_text: edited_text || null,
       ...(target_source_index != null ? { target_source_index } : {}),
+      ...(pf && typeof pf.mode === 'string' && pf.mode ? { mode: pf.mode } : {}),
+      ...(pf && typeof pf.picture === 'string' && pf.picture ? { picture: pf.picture } : {}),
+      ...(pf && typeof pf.shoot === 'boolean' ? { shoot: pf.shoot } : {}),
       // an empty present list is never a valid instruction — it reads as
       // "cast of nobody" downstream (2026-08-21 narrator-wipe); omit unless
       // there are actual names

@@ -1835,3 +1835,23 @@
   .film-sv-frame{flex:0 0 auto;height:58vh;}
   .film-sv-side{flex:0 0 auto;overflow:visible;}
 }
+
+/* ── STEP 2 (2026-12-07): correcting a scene's picture at the scenes' review ── */
+.film-sv-fix h4 small{font:500 11.5px/1 var(--film-body, inherit);color:var(--film-t2);letter-spacing:0;text-transform:none;}
+.film-sv-note{width:100%;box-sizing:border-box;resize:vertical;min-height:74px;max-height:220px;margin:2px 0 10px;
+  padding:10px 12px;border-radius:var(--film-r-md, 10px);border:1px solid var(--film-bd-med);
+  background:rgba(255,255,255,.04);color:var(--film-t1);font:inherit;font-size:13.5px;line-height:1.5;}
+.film-sv-note::placeholder{color:var(--film-t3, rgba(255,255,255,.38));}
+.film-sv-note:focus{outline:none;border-color:var(--film-accent);box-shadow:0 0 0 2px rgba(99,102,241,.22);}
+.film-sv-note:disabled{opacity:.6;}
+.film-sv-acts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;}
+.film-sv-btn{padding:8px 14px;font-size:12.5px;}
+.film-sv-btn:disabled{opacity:.45;cursor:not-allowed;}
+/* the picture while its correction runs */
+.film-sv-busy{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;background:rgba(8,9,18,.72);color:var(--film-t1);font-size:13.5px;font-weight:600;}
+/* a change that was not applied, said beside the picture it was asked of */
+.film-sv-notice{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:var(--film-r-md, 10px);
+  border:1px solid rgba(252,211,77,.35);background:rgba(252,211,77,.08);color:var(--film-t1);font-size:13px;line-height:1.5;}
+.film-sv-notice > div{flex:1 1 auto;min-width:0;}
+.film-sv-notice span{color:var(--film-t2);}

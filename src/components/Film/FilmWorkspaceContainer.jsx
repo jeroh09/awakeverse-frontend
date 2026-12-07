@@ -791,6 +791,7 @@ export default function FilmWorkspaceContainer({
   // both wrong: no cast is being built, one shot is being remade.
   const castPhase =
       job.editBusy                     ? 'editing'
+    : job.sceneBusy                    ? 'scenes_busy'      // PICTURE-FIRST step 2: one scene is being corrected
     : job.status === 'awaiting_review' ? (job.stage === 'scene_review' ? 'scenes_ready' : 'cast_ready')
     : job.status === 'complete'        ? 'done'
     : job.status === 'processing'      ? ((job.live || (pf && pf.making)) ? 'film_rendering' : 'cast_rendering')
@@ -831,6 +832,8 @@ export default function FilmWorkspaceContainer({
       pfMaking={pf ? pf.making : null}
       rawProgress={pf ? job.rawProgress : 0}
       onCancelReview={pf ? job.cancelReview : null}
+      sceneBusy={pf ? (job.sceneBusy || null) : null}
+      onCorrectScene={pf ? (job.correctScene || null) : null}
       selectedBeat={editing ? editing.index : null}
       progress={job.progress}
       finalUrl={job.outputUrl}

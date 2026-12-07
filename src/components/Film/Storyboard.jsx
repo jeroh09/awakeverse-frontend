@@ -950,8 +950,8 @@ function ScenePicture({ scene }) {
   </>);
 }
 
-function SceneCell({ scene, beat, making, onOpen }) {
-  const st = sceneStatus(scene, making);
+function SceneCell({ scene, beat, making, onOpen, busy = false }) {
+  const st = busy ? { key: 'wait', label: 'Being corrected' } : sceneStatus(scene, making);
   const kind = (beat && beat.kind) || 'pure_visual';
   const speaker = (beat && beat.speaker) || '';
   const caption = (beat && beat.caption) || '';
@@ -991,12 +991,33 @@ function SceneCell({ scene, beat, making, onOpen }) {
 
 // One scene, large: the picture it opens on (and the one it ends on, when it has one), the
 // Director's words for the shot, what the assistant saw, and the user's notes so far.
-function SceneViewer({ scenes, beats, index, onIndex, onClose, review }) {
+// STEP 2 (2026-12-07): at the scenes' review the viewer also CORRECTS the picture it shows
+// (onCorrect given): a note box and Fix it / Draw it again / Undo last correction. The
+// request names the scene and which of its two pictures is on screen. One change at a
+// time: while one runs (`busy`) every control waits. A refused change comes back as
+// `notice` ("Edit not applied: …") and the note stays in the box for another try; an
+// applied one clears it. Nothing here shoots a clip.
+const CORRECTING = { fix: 'Correcting this picture…', redraw: 'Drawing it again…', undo: 'Putting the earlier picture back…' };
+
+function SceneViewer({ scenes, beats, index, onIndex, onClose, review,
+                       onCorrect = null, busy = null, notice = null, onDismissNotice = null }) {
   const drawn = scenes.filter(s => s && s.url);
   const pos = drawn.findIndex(s => s.index === index);
   const sc = pos >= 0 ? drawn[pos] : null;
   const [which, setWhich] = useState('start');
   useEffect(() => { setWhich('start'); }, [index]);
+  // the notes being written, one per picture ("scene:start" / "scene:end"), so walking the
+  // scenes does not lose one. `sentRef` = the key of the correction now running.
+  const [drafts, setDrafts] = useState({});
+  const sentRef = useRef(null);
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (wasBusy.current && !busy) {                        // the correction came back
+      const k = sentRef.current; sentRef.current = null;
+      if (k && !notice) setDrafts(d => { const n = { ...d }; delete n[k]; return n; });   // applied → that note is done
+    }
+    wasBusy.current = !!busy;
+  }, [busy, notice]);
   const go = (d) => { if (pos >= 0 && drawn.length) onIndex(drawn[(pos + d + drawn.length) % drawn.length].index); };
   // Esc closes, the arrow keys walk the scenes. The handler reads the latest go / onClose
   // through a ref, so it is bound once.
@@ -1022,6 +1043,17 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review }) {
   const atEnd = which === 'end' && hasEnd;
   const st = sceneStatus(sc, null);
   const clean = !sc.stale && !big.length && !small.length;
+  const canCorrect = !!(review && onCorrect);
+  const draftKey = `${sc.index}:${atEnd ? 'end' : 'start'}`;
+  const draft = drafts[draftKey] || '';
+  const busyHere = !!(busy && busy.index === sc.index);
+  const send = (mode) => {
+    if (!canCorrect || busy) return;
+    const text = draft.trim();
+    if (mode === 'fix' && !text) return;
+    sentRef.current = draftKey;
+    onCorrect(sc.index, { mode, note: mode === 'undo' ? '' : text, picture: atEnd ? 'end' : 'start' });
+  };
   return (
     <div className="film-sv" role="dialog" aria-label={`Scene ${pad(sc.index)}`}>
       <div className="film-sv-head">
@@ -1039,6 +1071,11 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review }) {
           <div className="film-sv-frame">
             <img src={atEnd ? sc.end_url : sc.url}
                  alt={atEnd ? `Scene ${sc.index}: the picture it ends on` : `Scene ${sc.index}: the picture it opens on`} />
+            {busyHere && (
+              <div className="film-sv-busy" role="status">
+                <div className="film-spin" /><span>{CORRECTING[busy.mode] || CORRECTING.fix}</span>
+              </div>
+            )}
           </div>
           {hasEnd && (
             <div className="film-sv-seg" role="group" aria-label="Which picture of this shot">
@@ -1050,6 +1087,16 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review }) {
           )}
         </div>
         <div className="film-sv-side">
+          {notice && !busy && canCorrect && (
+            <div className="film-sv-notice" role="status">
+              <div><b>Not changed.</b> {notice.slice(notice.indexOf(':') + 1).trim()}
+                <span> This scene is as it was. Your note is still in the box.</span></div>
+              {onDismissNotice && (
+                <button type="button" className="film-notice-x" onClick={onDismissNotice}
+                        aria-label="Dismiss" title="Dismiss">×</button>
+              )}
+            </div>
+          )}
           {beat && (beat.visual || beat.caption) && (
             <div className="film-sv-block">
               <h4>In the script</h4>
@@ -1070,6 +1117,32 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review }) {
             {clean && <p>{sc.verdict ? 'It found nothing wrong in this picture.' : 'This picture was not checked.'}</p>}
             <small>The assistant only informs. You decide.</small>
           </div>
+          {canCorrect && (
+            <div className="film-sv-block film-sv-fix">
+              <h4>Correct this picture{hasEnd && <small> · the one it {atEnd ? 'ends on' : 'opens on'}</small>}</h4>
+              <textarea className="film-sv-note" rows={3} maxLength={600} value={draft} disabled={!!busy}
+                        aria-label="Your note for this picture"
+                        placeholder="What should change? Say what must stay, too — e.g. “Remove the extra cup on the table. Keep the people and the room as they are.”"
+                        onChange={(e) => { const v = e.target.value; setDrafts(d => ({ ...d, [draftKey]: v })); }} />
+              <div className="film-sv-acts">
+                <button type="button" className="film-btn film-btn--primary film-sv-btn" onClick={() => send('fix')}
+                        disabled={!!busy || !draft.trim()}
+                        title={draft.trim() ? 'Change what your note says and keep the rest of the picture'
+                                            : 'Write what to change first'}>Fix it</button>
+                <button type="button" className="film-btn film-btn--ghost film-sv-btn" onClick={() => send('redraw')}
+                        disabled={!!busy}
+                        title="Draw this picture afresh — your note steers it, or leave the box empty">Draw it again</button>
+                {notes.length > 0 && (
+                  <button type="button" className="film-btn film-btn--ghost film-sv-btn" onClick={() => send('undo')}
+                          disabled={!!busy}
+                          title="Put the picture back as it was before your last correction">Undo last correction</button>
+                )}
+              </div>
+              <small>{busy && !busyHere
+                ? `Scene ${pad(busy.index)} is being corrected — one change at a time.`
+                : 'A note changes this one picture, not the story. One change at a time works best.'}</small>
+            </div>
+          )}
           {notes.length > 0 && (
             <div className="film-sv-block">
               <h4>Your notes on this picture</h4>
@@ -1115,6 +1188,8 @@ export default function Storyboard({
   pfMaking = null,                   // 'drawing' | 'shooting' | 'working' while it is being made
   rawProgress = 0,                   // the job's own progress fraction (0–1)
   onCancelReview = null,             // () → the "no" at the scenes' pause
+  sceneBusy = null,                  // step 2: the scene being corrected at the pause — { index, mode, picture }
+  onCorrectScene = null,             // step 2: (sceneIndex, { mode: 'fix'|'redraw'|'undo', note, picture: 'start'|'end' })
   selectedBeat = null,
   progress = null,
   finalUrl = null,
@@ -1361,7 +1436,15 @@ export default function Storyboard({
     // review's; the credits were held when the film was queued, so no cost rides the button.
     const drawnN = pfScenes.filter(s => s.url).length;
     const lookN = pfScenes.filter(sceneNeedsLook).length;
-    dock = confirmCancel ? (<>
+    dock = sceneBusy ? (<>
+      {lead(`Correcting scene ${pad(sceneBusy.index)}…`, 'The other scenes stay as they are')}
+      <div className="film-dock-acts">
+        <button className="film-btn film-btn--primary film-btn--dock" disabled
+                title="One change at a time — you can shoot the film as soon as this picture is back">
+          <IconCheck s={14} /> Shoot the film
+        </button>
+      </div>
+    </>) : confirmCancel ? (<>
       {lead('Cancel this film?', 'The scenes drawn for it are given up')}
       <div className="film-dock-acts">
         <button className="film-btn film-btn--ghost film-btn--dock" onClick={() => setConfirmCancel(false)}
@@ -1613,6 +1696,7 @@ export default function Storyboard({
                 {list.map(sc => (
                   <SceneCell key={`scene-${sc.index}`} scene={sc} making={pfMaking}
                              beat={beats.find(b => b.index === sc.index) || null}
+                             busy={!!(sceneBusy && sceneBusy.index === sc.index)}
                              onOpen={setViewScene} />
                 ))}
               </div>
@@ -1685,6 +1769,8 @@ export default function Storyboard({
 
       {sceneGrid && viewScene != null && (
         <SceneViewer scenes={pfScenes} beats={beats} index={viewScene} review={sceneReview}
+                     onCorrect={sceneReview ? onCorrectScene : null} busy={sceneReview ? sceneBusy : null}
+                     notice={sceneReview ? notice : null} onDismissNotice={onDismissNotice}
                      onIndex={setViewScene} onClose={() => setViewScene(null)} />
       )}
 

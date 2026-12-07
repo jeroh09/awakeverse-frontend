@@ -292,6 +292,8 @@ export default function useFilmJob() {
   const [error, setError]           = useState(null);
   const [blocked, setBlocked]       = useState(null);   // 402 insufficient-credits info
   const [editBusy, setEditBusy]     = useState(null);   // null | label while an edit applies
+  // PICTURE-FIRST step 2: the scene being corrected at the pause — { index, mode, picture } | null
+  const [sceneBusy, setSceneBusy]   = useState(null);
   const [notice, setNotice]         = useState(null);   // "Edit not applied: …" on a complete job
 
   const pollRef = useRef(null);
@@ -348,7 +350,7 @@ export default function useFilmJob() {
         // approve). Stop polling so we don't spin for 45 min on a paused job; the
         // manifest (with manifest.review) is already set above for the review UI.
         if (job.status === 'awaiting_review') {
-          release(); setEditBusy(null);
+          release(); setEditBusy(null); setSceneBusy(null);
           // PICTURE-FIRST: an edit refused at the pause comes back here with its reason
           // ("Edit not applied: …"); until now it was only read on a finished film.
           if (PICTURE_FIRST_UI_ON) setNotice(noticeFrom(job.error_message));
@@ -359,7 +361,7 @@ export default function useFilmJob() {
           if (!(_bm && _bm.review && _bm.review.locations_status === 'building')) stop();
         }
         if (job.status === 'failed' || job.status === 'cancelled') {
-          stop(); release(); setEditBusy(null); setError(job.error_message || 'Render stopped.');
+          stop(); release(); setEditBusy(null); setSceneBusy(null); setError(job.error_message || 'Render stopped.');
         }
       } catch (e) {
         const s = e && e.response && e.response.status;
@@ -530,6 +532,7 @@ export default function useFilmJob() {
     setJobId(render.job_id);
     const s = render.status || 'processing';
     setStatus(s);
+    setSceneBusy(null);                       // a job taken up afresh: no correction of ours is running on it
     // a film opened mid-render / mid-edit stays locked until its poll lands
     lockRef.current = (s === 'processing' || s === 'queued') ? 'Working on this film' : null;
     if (s === 'complete') setNotice(noticeFrom(render.error_message));
@@ -562,6 +565,27 @@ export default function useFilmJob() {
     if (!jobId) return;
     try { await filmCancel(jobId); } catch (_) {}   // poll picks up status=cancelled
   }, [jobId]);
+
+  // PICTURE-FIRST step 2: correct ONE scene's picture at the pause (nothing is shot). The
+  // same route as a regenerate, with what the scene is asked: mode 'fix' (change what the
+  // note says, keep the rest), 'redraw' (draw it again; a note steers it) or 'undo' (take
+  // back the latest correction); picture 'start' | 'end'. The job goes to processing and
+  // comes back to the review with the scenes updated — or, refused, with the reason
+  // ("Edit not applied: …") and the scenes as they were.
+  const correctScene = useCallback(async (sceneIndex, { mode, note, picture } = {}) => {
+    if (!jobId) return false;
+    if (!claim(`Correcting scene ${sceneIndex}`)) return false;
+    setError(null); setNotice(null);
+    setSceneBusy({ index: sceneIndex, mode: mode || 'fix', picture: picture || 'start' });
+    setStatus('processing');
+    try {
+      await filmRegenerate(jobId, sceneIndex, note, null, null, null, { mode: mode || 'fix', picture: picture || 'start' });
+      poll(jobId); return true;
+    } catch (e) {
+      release(); setSceneBusy(null); setStatus('awaiting_review');
+      setNotice(`Edit not applied: ${friendlyError(e)}`); return false;
+    }
+  }, [jobId, poll, claim, release]);
 
   // PICTURE-FIRST: the "no" at a pause. The poll is stopped while a job waits in review,
   // so it is started again here to pick up status=cancelled.
@@ -632,7 +656,7 @@ export default function useFilmJob() {
   const reset = useCallback(() => {
     stop(); lockRef.current = null;
     setJobId(null); setStatus('idle'); setManifest(null); setRawProgress(0);
-    setOutputUrl(null); setError(null); setBlocked(null); setEditBusy(null); setNotice(null); expectedRef.current = 0;
+    setOutputUrl(null); setError(null); setBlocked(null); setEditBusy(null); setSceneBusy(null); setNotice(null); expectedRef.current = 0;
   }, [stop]);
 
   const cells = toCells(manifest, expectedRef.current);
@@ -653,7 +677,7 @@ export default function useFilmJob() {
   const stage = status === 'awaiting_review'
       ? ((pictureFirst && pictureFirst.inReview) ? 'scene_review' : 'plate_review')
     : status === 'complete' ? 'edit'
-    : status === 'processing' ? 'render'
+    : status === 'processing' ? (sceneBusy ? 'scene_review' : 'render')   // a scene being corrected: still the review
     : status === 'failed' ? 'failed' : 'idle';
   // "Plates are building" pill: a plan job still processing, not yet paused.
   const planningPlates = isPlanPhase && status === 'processing';
@@ -688,7 +712,7 @@ export default function useFilmJob() {
     adFinish, adFilmUrl, finishAgain,
     // PICTURE-FIRST: the record's view (null for every other film), the job's own
     // progress fraction, and the "no" at a pause
-    pictureFirst, rawProgress, cancelReview,
+    pictureFirst, rawProgress, cancelReview, sceneBusy, correctScene,
     // true while any job on this film is running — callers check it BEFORE side
     // effects (spinners, "applied" ticks), the lock itself refuses the call anyway
     isLocked: () => !!lockRef.current };
