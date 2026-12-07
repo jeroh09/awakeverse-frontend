@@ -41,6 +41,12 @@ export const epState = (ep) => (ep?.can_finish ? 'preview'
   : (ep?.status === 'rendering' || ep?.render_status === 'processing') ? 'rendering'
   : ep?.status === 'awaiting_review' ? 'review' : 'draft');
 const EP_LABEL = { preview: 'Preview', finished: 'Finished', rendering: 'Rendering', review: 'Cast review', draft: 'Draft' };
+// PICTURE-FIRST (2026-12-07): a film waits twice with the same status — at its cast, then
+// at its scenes. The list says which with `phase` (sent only for a film at its scenes, and
+// only when the backend's PF_SCENE_REVIEW is on); without it every card reads as before.
+const atScenes = (it) => it?.status === 'awaiting_review' && it?.phase === 'scene_review';
+const SCENES_LABEL = 'Scenes ready';
+const SCENES_TIP = 'The scenes are drawn — open to look at them, then shoot the film';
 const EP_TIP = {
   preview: 'A short preview is made — open it to finish the full episode',
   finished: 'Finished — open to watch or edit',
@@ -62,11 +68,11 @@ export function EpisodeTile({ ep, onOpen, onWatch, onDelete, size = 'md' }) {
   return (
     <div className={`fs-tile fs-tile--${size} is-${st}`} role="button" tabIndex={0}
          style={{ '--h': hue, ...(art ? { '--art': `url(${art})` } : {}) }}
-         onClick={() => onOpen && onOpen(ep)} title={EP_TIP[st]}
+         onClick={() => onOpen && onOpen(ep)} title={atScenes(ep) ? SCENES_TIP : EP_TIP[st]}
          onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && onOpen) { e.preventDefault(); onOpen(ep); } }}>
       <div className={`fs-tile-art${art ? '' : ' is-blank'}`} />
       <span className="fs-tile-num">{ep?.episode_ordinal ?? ''}</span>
-      <span className={`fs-tile-st is-${st}`}>{EP_LABEL[st]}</span>
+      <span className={`fs-tile-st is-${st}`}>{atScenes(ep) ? SCENES_LABEL : EP_LABEL[st]}</span>
       {onDelete && (
         <button type="button" className="fs-tile-x" onClick={stop(() => onDelete(ep))}
                 aria-label={`Delete episode ${ep?.episode_ordinal}`} title="Delete this episode (asks first)">×</button>
@@ -137,7 +143,7 @@ function Book({ item, ordinal, isOpen, onToggle, onOpen, onWatch, onPromote, onD
               as a teaser so the shelf shows "Preview" and routes into the workspace
               (where "Finish your film" renders the full 720p film). */}
           <span className={`fs-chip ${item.can_finish ? 'preview' : stKey(item.status)}`}>
-            {item.can_finish ? 'Preview' : stText(item.status)}
+            {item.can_finish ? 'Preview' : atScenes(item) ? SCENES_LABEL : stText(item.status)}
           </span>
           {/* the title stamped on the poster, Netflix-style */}
           <span className="fs-cover-stamp">
@@ -161,6 +167,7 @@ function Book({ item, ordinal, isOpen, onToggle, onOpen, onWatch, onPromote, onD
           <button type="button" className="fs-cbtn play" onClick={stop(() => onOpen(item))}
                   title={item.can_finish ? 'Open the preview — finish the full film from there'
                          : ready ? 'Open in the storyboard'
+                         : atScenes(item) ? SCENES_TIP
                          : item.isAd ? 'Carry on in Ad setup' : 'Carry on in the writers\' room'}>{item.can_finish ? 'Finish film' : ready ? 'Open' : 'Continue'}</button>
           {ready && item.standalone && (
             <button type="button" className="fs-cbtn ghost" onClick={stop(() => onPromote(item))}
