@@ -1855,3 +1855,16 @@
   border:1px solid rgba(252,211,77,.35);background:rgba(252,211,77,.08);color:var(--film-t1);font-size:13px;line-height:1.5;}
 .film-sv-notice > div{flex:1 1 auto;min-width:0;}
 .film-sv-notice span{color:var(--film-t2);}
+
+/* ── STEPS 3 + 4 (2026-12-07): the finished picture-first film ── */
+/* a word on a clip's tile when its scene's picture is newer than the clip */
+.film-pf-chip{position:absolute;right:8px;top:8px;z-index:3;font-size:10.5px;font-weight:700;letter-spacing:.2px;
+  color:#1a1206;background:#FCD34D;padding:4px 9px;border-radius:var(--film-r-full);pointer-events:none;}
+/* the strips above the clips: scenes to shoot again; shots left out of the film */
+.film-pf-strip{align-items:center;}
+.film-pf-strip .film-sv-btn{flex:0 0 auto;}
+.film-pf-link{appearance:none;background:none;border:0;padding:0;margin:0;font:inherit;color:var(--film-accent-hover);
+  text-decoration:underline;cursor:pointer;}
+.film-pf-link:hover{color:var(--film-t1);}
+/* in the viewer: a shot with no clip, and a scene whose clip is older than its picture */
+.film-sv-refusal,.film-sv-ood{border-color:rgba(252,211,77,.35);background:rgba(252,211,77,.06);}

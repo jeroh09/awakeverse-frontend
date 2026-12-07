@@ -587,6 +587,31 @@ export default function useFilmJob() {
     }
   }, [jobId, poll, claim, release]);
 
+  // PICTURE-FIRST step 3: on a FINISHED film, ask something of one scene — the same route,
+  // with the BEAT's number: mode 'fix' | 'redraw' | 'undo' (with shoot:false the picture only
+  // changes; its clip is then out of date), 'shoot' (make every clip whose picture changed
+  // since it was shot) or 'reshoot' (a new take from the same pictures). Reads like any
+  // other edit of a finished film: the busy label, processing, then complete again — with
+  // "Edit not applied: …" when it was refused, and the film as it was.
+  const sceneAsk = useCallback(async (beatIndex, { mode, note, picture, shoot } = {}) => {
+    if (!jobId) return false;
+    const label = mode === 'fix' ? `Correcting the picture of shot ${beatIndex}…`
+      : mode === 'redraw' ? `Drawing the picture of shot ${beatIndex} again…`
+      : mode === 'undo' ? `Putting back the earlier picture of shot ${beatIndex}…`
+      : mode === 'shoot' ? 'Shooting the scenes whose picture changed…'
+      : `Shooting shot ${beatIndex} again…`;
+    if (!claim(label)) return false;
+    setError(null); setNotice(null); setEditBusy(label); setStatus('processing');
+    try {
+      await filmRegenerate(jobId, beatIndex, note || null, null, null, null,
+        { ...(mode ? { mode } : {}), ...(picture ? { picture } : {}), ...(typeof shoot === 'boolean' ? { shoot } : {}) });
+      poll(jobId); return true;
+    } catch (e) {
+      release(); setEditBusy(null); setStatus('complete');
+      setNotice(`Edit not applied: ${friendlyError(e)}`); return false;
+    }
+  }, [jobId, poll, claim, release]);
+
   // PICTURE-FIRST: the "no" at a pause. The poll is stopped while a job waits in review,
   // so it is started again here to pick up status=cancelled.
   const cancelReview = useCallback(async () => {
@@ -712,7 +737,7 @@ export default function useFilmJob() {
     adFinish, adFilmUrl, finishAgain,
     // PICTURE-FIRST: the record's view (null for every other film), the job's own
     // progress fraction, and the "no" at a pause
-    pictureFirst, rawProgress, cancelReview, sceneBusy, correctScene,
+    pictureFirst, rawProgress, cancelReview, sceneBusy, correctScene, sceneAsk,
     // true while any job on this film is running — callers check it BEFORE side
     // effects (spinners, "applied" ticks), the lock itself refuses the call anyway
     isLocked: () => !!lockRef.current };

@@ -71,6 +71,7 @@ export default function FilmWorkspace({
   scenes = null, pfMaking = null, rawProgress = 0, onCancelReview = null,
   // step 2: the scene being corrected at the pause ({index, mode, picture}) and the call that corrects one
   sceneBusy = null, onCorrectScene = null,
+  onSceneAsk = null,       // step 3: (beatIndex, {mode, note, picture, shoot}) on a finished picture-first film
   selectedBeat = null,
   progress = null,
   finalUrl = null,
@@ -313,6 +314,7 @@ export default function FilmWorkspace({
               onCancelReview={onCancelReview}
               sceneBusy={sceneBusy}
               onCorrectScene={onCorrectScene}
+              onSceneAsk={onSceneAsk}
               selectedBeat={selectedBeat}
               progress={progress}
               finalUrl={finalUrl}

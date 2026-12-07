@@ -137,8 +137,11 @@ function Thumb({ beat, stageState }) {
   );
 }
 
+// PICTURE-FIRST step 3 (finished film): `pfTake` given → the first control is "New take" (a
+// fresh take from the same pictures) instead of today's Regenerate; `pfChip` = a word on the
+// tile when the scene's picture changed after its clip was shot.
 function Cell({ beat, stageState, selected, regenBusy, onSelect, onRegenerate, onDuplicate, onCut,
-               onEditLine, onRemoveRecap }) {
+               onEditLine, onRemoveRecap, pfTake = null, pfChip = null }) {
   const { index, kind, speaker, caption, softened } = beat;
   const kindLabel = kind.replace('_', ' ');
   // "PREVIOUSLY ON" (SERIES_RECAP): the recap is cut from the previous episode — it can't
@@ -182,8 +185,10 @@ function Cell({ beat, stageState, selected, regenBusy, onSelect, onRegenerate, o
     );
   }
   return (
-    <article className={`film-cell${selected ? ' is-sel' : ''}`} onClick={() => onSelect(index)}>
+    <article className={`film-cell${selected ? ' is-sel' : ''}`} onClick={() => onSelect(index)}
+             title={pfTake ? 'Click to see this scene\'s picture — correct it, or shoot it again' : undefined}>
       <Thumb beat={beat} stageState={stageState} />
+      {pfChip && <span className="film-pf-chip">{pfChip}</span>}
       <div className="film-cfoot">
         <div className="film-cfoot-row">
           <span className={`film-badge film-badge--${kind}`}>{kindLabel}</span>
@@ -212,12 +217,13 @@ function Cell({ beat, stageState, selected, regenBusy, onSelect, onRegenerate, o
             <button
               className="film-ctrl film-ctrl--regen"
               disabled={regenBusy}
-              onClick={() => onRegenerate(index)}
-              title={subLines.length ? 'Make fresh takes of this clip — its lines are re-rendered as separate shots'
-                                     : 'Make a fresh take of this shot — same script, new render'}
+              onClick={() => (pfTake ? pfTake(index) : onRegenerate(index))}
+              title={pfTake ? 'Shoot this scene again from the same pictures — a new take'
+                     : subLines.length ? 'Make fresh takes of this clip — its lines are re-rendered as separate shots'
+                                       : 'Make a fresh take of this shot — same script, new render'}
             >
               {regenBusy ? <span className="film-ctrl-spin" /> : <IconRegenerate s={13} />}
-              {regenBusy ? 'Regenerating…' : 'Regenerate'}
+              {regenBusy ? 'Regenerating…' : pfTake ? 'New take' : 'Regenerate'}
             </button>
             <button className="film-ctrl" onClick={() => onDuplicate(index)} title="Repeat this shot straight after itself"><IconDuplicate s={13} /> Duplicate</button>
             <button className="film-ctrl film-ctrl--cut" onClick={() => onCut(index)} title="Remove this shot from the film — the rest stay as they are"><IconCut s={13} /> Cut</button>
@@ -999,7 +1005,14 @@ function SceneCell({ scene, beat, making, onOpen, busy = false }) {
 // applied one clears it. Nothing here shoots a clip.
 const CORRECTING = { fix: 'Correcting this picture…', redraw: 'Drawing it again…', undo: 'Putting the earlier picture back…' };
 
-function SceneViewer({ scenes, beats, index, onIndex, onClose, review,
+// STEP 3 (2026-12-07): on a FINISHED film (`film` given: { beatOf(sceneIndex) → the beat's
+// number or null, onAsk(beatIndex, ask), outOfDate: how many scenes' clips are older than
+// their picture }) the same controls correct the PICTURE ONLY (shoot: false) — the picture
+// is looked at before any clip is made, as at the review. Then "Shoot the changed scenes"
+// makes the clips, and "New take" shoots this scene again from the same pictures.
+// STEP 4: a shot with no clip says why (`refusal`), and what was changed to get a clip
+// made (`changed`), in the backend's own plain sentences.
+function SceneViewer({ scenes, beats, index, onIndex, onClose, review, film = null,
                        onCorrect = null, busy = null, notice = null, onDismissNotice = null }) {
   const drawn = scenes.filter(s => s && s.url);
   const pos = drawn.findIndex(s => s.index === index);
@@ -1038,22 +1051,31 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review,
   const beat = (beats || []).find(b => b.index === sc.index) || null;
   const big = sceneBig(sc);
   const small = Array.isArray(sc.small) ? sc.small.filter(Boolean) : [];
-  const notes = sceneNotes(sc);
+  const allNotes = sceneNotes(sc);
   const hasEnd = !!sc.end_url;
   const atEnd = which === 'end' && hasEnd;
   const st = sceneStatus(sc, null);
   const clean = !sc.stale && !big.length && !small.length;
-  const canCorrect = !!(review && onCorrect);
+  // the notes of the picture ON SCREEN (picture_first v1.14 names the picture on each note;
+  // a note without a name, from an older record, is shown for both pictures of the shot)
+  const shownName = atEnd ? sc.end_picture : sc.picture;
+  const notes = allNotes.filter(n => !n.picture || n.picture === shownName);
+  const beatIdx = film ? film.beatOf(sc.index) : null;          // the beat of this scene in the user's cut
+  const inFilm = !!(film && beatIdx != null);
+  const canCorrect = review ? !!onCorrect : !!(inFilm && film.onAsk);
   const draftKey = `${sc.index}:${atEnd ? 'end' : 'start'}`;
   const draft = drafts[draftKey] || '';
-  const busyHere = !!(busy && busy.index === sc.index);
+  const busyHere = !!(busy && (busy.index == null || busy.index === sc.index));
   const send = (mode) => {
     if (!canCorrect || busy) return;
     const text = draft.trim();
     if (mode === 'fix' && !text) return;
     sentRef.current = draftKey;
-    onCorrect(sc.index, { mode, note: mode === 'undo' ? '' : text, picture: atEnd ? 'end' : 'start' });
+    const ask = { mode, note: mode === 'undo' ? '' : text, picture: atEnd ? 'end' : 'start' };
+    if (review) onCorrect(sc.index, ask);
+    else film.onAsk(beatIdx, { ...ask, shoot: false });          // the picture only; the clip waits for "Shoot"
   };
+  const changed = Array.isArray(sc.changed) ? sc.changed.filter(Boolean) : [];
   return (
     <div className="film-sv" role="dialog" aria-label={`Scene ${pad(sc.index)}`}>
       <div className="film-sv-head">
@@ -1073,7 +1095,7 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review,
                  alt={atEnd ? `Scene ${sc.index}: the picture it ends on` : `Scene ${sc.index}: the picture it opens on`} />
             {busyHere && (
               <div className="film-sv-busy" role="status">
-                <div className="film-spin" /><span>{CORRECTING[busy.mode] || CORRECTING.fix}</span>
+                <div className="film-spin" /><span>{busy.label || CORRECTING[busy.mode] || CORRECTING.fix}</span>
               </div>
             )}
           </div>
@@ -1087,10 +1109,10 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review,
           )}
         </div>
         <div className="film-sv-side">
-          {notice && !busy && canCorrect && (
+          {notice && !busy && (canCorrect || film) && (
             <div className="film-sv-notice" role="status">
               <div><b>Not changed.</b> {notice.slice(notice.indexOf(':') + 1).trim()}
-                <span> This scene is as it was. Your note is still in the box.</span></div>
+                <span>{review ? ' This scene is as it was. Your note is still in the box.' : ' Your film is as it was.'}</span></div>
               {onDismissNotice && (
                 <button type="button" className="film-notice-x" onClick={onDismissNotice}
                         aria-label="Dismiss" title="Dismiss">×</button>
@@ -1117,6 +1139,44 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review,
             {clean && <p>{sc.verdict ? 'It found nothing wrong in this picture.' : 'This picture was not checked.'}</p>}
             <small>The assistant only informs. You decide.</small>
           </div>
+          {sc.refusal && (
+            <div className="film-sv-block film-sv-refusal">
+              <h4>No clip for this shot</h4>
+              {sc.refusal.reason && <p className="film-sv-warn">{sc.refusal.reason}</p>}
+              {sc.refusal.tried && <p>{sc.refusal.tried}</p>}
+              {sc.refusal.do && <p>{sc.refusal.do}</p>}
+              {film && !inFilm && <small>This shot is not in your film, so it cannot be shot again from here yet.</small>}
+            </div>
+          )}
+          {changed.length > 0 && (
+            <div className="film-sv-block">
+              <h4>Changed to get this clip made</h4>
+              {changed.map((c, i) => (
+                <p key={`c${i}`}>
+                  {c.said || (c.what === 'line' ? 'A line was spoken in other words.'
+                            : c.what === 'sound' ? 'The clip was made without generated sound.'
+                            : 'The faces in its pictures were repainted.')}
+                  {c.was && c.now && <span className="film-sv-small"><br />Written: “{c.was}”<br />Spoken: “{c.now}”</span>}
+                </p>
+              ))}
+            </div>
+          )}
+          {film && !inFilm && !sc.refusal && (
+            <p className="film-sv-foot">This shot is not in your film (it was cut), so it is only shown here.</p>
+          )}
+          {inFilm && sc.clip_out_of_date && (
+            <div className="film-sv-block film-sv-ood">
+              <h4>Not shot yet</h4>
+              <p>This scene has a new picture. Its clip in the film still shows the earlier one.</p>
+              <div className="film-sv-acts">
+                <button type="button" className="film-btn film-btn--primary film-sv-btn" disabled={!!busy}
+                        onClick={() => { if (!busy) film.onAsk(beatIdx, { mode: 'shoot' }); }}
+                        title="Make the clip of every scene whose picture changed, and put them into the film">
+                  {film.outOfDate > 1 ? `Shoot the ${film.outOfDate} changed scenes` : 'Shoot this scene'}
+                </button>
+              </div>
+            </div>
+          )}
           {canCorrect && (
             <div className="film-sv-block film-sv-fix">
               <h4>Correct this picture{hasEnd && <small> · the one it {atEnd ? 'ends on' : 'opens on'}</small>}</h4>
@@ -1140,7 +1200,19 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review,
               </div>
               <small>{busy && !busyHere
                 ? `Scene ${pad(busy.index)} is being corrected — one change at a time.`
+                : film ? 'A note changes this one picture, not the story. The picture changes first — nothing is shot until you say so.'
                 : 'A note changes this one picture, not the story. One change at a time works best.'}</small>
+            </div>
+          )}
+          {inFilm && (
+            <div className="film-sv-block">
+              <h4>Shoot it again</h4>
+              <div className="film-sv-acts">
+                <button type="button" className="film-btn film-btn--ghost film-sv-btn" disabled={!!busy}
+                        onClick={() => { if (!busy) film.onAsk(beatIdx, { mode: 'reshoot' }); }}
+                        title="A new take of this scene from the same pictures — the picture does not change">New take</button>
+              </div>
+              <small>The same pictures, shot again. Use it when the picture is right and the clip is not.</small>
             </div>
           )}
           {notes.length > 0 && (
@@ -1190,6 +1262,7 @@ export default function Storyboard({
   onCancelReview = null,             // () → the "no" at the scenes' pause
   sceneBusy = null,                  // step 2: the scene being corrected at the pause — { index, mode, picture }
   onCorrectScene = null,             // step 2: (sceneIndex, { mode: 'fix'|'redraw'|'undo', note, picture: 'start'|'end' })
+  onSceneAsk = null,                 // step 3: (beatIndex, { mode, note, picture, shoot }) on a finished picture-first film
   selectedBeat = null,
   progress = null,
   finalUrl = null,
@@ -1233,9 +1306,31 @@ export default function Storyboard({
   // a picture-first film (it carries a record → `scenes` is a list, even an empty one): at the
   // cast review its next step is the drawing of the scenes, and the button says so (owner, 7 Dec)
   const pfFilm = Array.isArray(scenes);
+  // STEP 3: a FINISHED picture-first film. Its tiles are the clips, as today; a click opens
+  // the scene's picture in the viewer instead of today's words editor (a redo does not change
+  // a scene's words). A beat's scene = the Director's shot it was made from.
+  const pfEdit = pfFilm && stageState === 'edit' && !!onSceneAsk;
+  const sceneOfBeat = (b) => {
+    const r = (b && b.raw) || {};
+    const mf = Array.isArray(r.merged_from) ? r.merged_from : [];
+    return r.source_index != null ? r.source_index : (mf.length ? mf[0] : (b ? b.index : null));
+  };
+  const beatOfScene = (sceneIndex) => {
+    const b = beats.find(x => x.kind !== 'recap' && x.status !== 'locked' && sceneOfBeat(x) === sceneIndex);
+    return b ? b.index : null;
+  };
+  const pfCells = pfFilm ? scenes.filter(s => s && s.index != null) : [];
+  const pfSceneOf = (b) => pfCells.find(s => s.index === sceneOfBeat(b)) || null;
+  // scenes in the cut whose picture changed after their clip was shot; shots with no clip
+  const pfOutOfDate = pfEdit ? pfCells.filter(s => s.clip_out_of_date && beatOfScene(s.index) != null) : [];
+  const pfLeftOut = pfEdit ? pfCells.filter(s => s.refusal) : [];
   const sceneGrid = sceneReview || pfLive;
   const pfScenes = Array.isArray(scenes) ? scenes.filter(s => s && s.index != null) : [];
   const [viewScene, setViewScene] = useState(null);       // the scene open in the viewer
+  const openBeatScene = (beatIndex) => {                   // step 3: a finished film's tile → its scene's picture
+    const sc = pfSceneOf(beats.find(x => x.index === beatIndex));
+    if (sc && sc.url) setViewScene(sc.index);
+  };
   const [confirmCancel, setConfirmCancel] = useState(false);
   useEffect(() => { if (!sceneGrid) setViewScene(null); if (!sceneReview) setConfirmCancel(false); },
             [sceneGrid, sceneReview]);
@@ -1556,7 +1651,8 @@ export default function Storyboard({
     </>);
   } else if (stageState === 'edit') {
     dock = (<>
-      {lead(`Your film${totalSecs ? ` · ${totalSecs}s` : ''}`, 'Click any shot to change it')}
+      {lead(`Your film${totalSecs ? ` · ${totalSecs}s` : ''}`,
+            pfEdit ? 'Click a shot to see its picture, correct it or shoot it again' : 'Click any shot to change it')}
       <div className="film-dock-acts">
         {finalUrl && canPromote && (
           <button className="film-btn film-btn--ghost film-btn--dock" onClick={onPromote}
@@ -1656,6 +1752,42 @@ export default function Storyboard({
                     aria-label="Dismiss" title="Dismiss this message">×</button>
           </div>
         )}
+        {/* PICTURE-FIRST, the finished film: scenes whose picture is newer than their clip
+            (step 3), and shots left out of the film with the reason (step 4). */}
+        {pfEdit && !editBusy && pfOutOfDate.length > 0 && (
+          <div className="film-notice film-pf-strip" role="status">
+            <span className="film-notice-ico" aria-hidden="true">!</span>
+            <div className="film-notice-txt">
+              <b>{pfOutOfDate.length === 1 ? 'One scene has a new picture.' : `${pfOutOfDate.length} scenes have a new picture.`}</b>
+              <span className="film-notice-sub">{pfOutOfDate.length === 1 ? 'Its clip still shows' : 'Their clips still show'} the earlier one.</span>
+            </div>
+            <button type="button" className="film-btn film-btn--primary film-sv-btn"
+                    onClick={() => onSceneAsk(beatOfScene(pfOutOfDate[0].index), { mode: 'shoot' })}
+                    title="Make the clip of every scene whose picture changed, and put them into the film">
+              {pfOutOfDate.length === 1 ? 'Shoot it' : 'Shoot them'}
+            </button>
+          </div>
+        )}
+        {pfEdit && pfLeftOut.length > 0 && (
+          <div className="film-notice film-pf-strip" role="status">
+            <span className="film-notice-ico" aria-hidden="true">!</span>
+            <div className="film-notice-txt">
+              <b>{pfLeftOut.length === 1 ? 'One shot is not in your film.' : `${pfLeftOut.length} shots are not in your film.`}</b>
+              <span className="film-notice-sub">
+                {pfLeftOut.map((s, i) => (
+                  <React.Fragment key={s.index}>
+                    {i > 0 && ' · '}
+                    {s.url
+                      ? <button type="button" className="film-pf-link" onClick={() => setViewScene(s.index)}
+                                title="See this shot's picture and why it has no clip">Shot {pad(s.index)}</button>
+                      : <span>Shot {pad(s.index)}</span>}
+                    {s.refusal && s.refusal.reason ? `: ${s.refusal.reason}` : ''}
+                  </React.Fragment>
+                ))}
+              </span>
+            </div>
+          </div>
+        )}
         {/* The old in-stage lifecycle banners ("Making your film…", "Preview — N of M
             shots rendered") moved into the dock, which reads the same castPhase /
             locked-cell count, so the two can never disagree. castPhase === 'editing'
@@ -1722,7 +1854,9 @@ export default function Storyboard({
             const items = (showSlot ? beats.filter(b => b.kind !== 'recap') : beats).map((b, i) => (
               <Cell key={`${b.index}-${b.pos != null ? b.pos : i}`} beat={b} stageState={stageState}
                 selected={selectedBeat === b.index} regenBusy={regenBusyIndex === b.index}
-                onSelect={onSelectBeat}
+                onSelect={pfEdit ? openBeatScene : onSelectBeat}
+                pfTake={pfEdit && b.kind !== 'recap' ? (i) => onSceneAsk(i, { mode: 'reshoot' }) : null}
+                pfChip={pfEdit && (pfSceneOf(b) || {}).clip_out_of_date ? 'New picture — not shot yet' : null}
                 onRegenerate={onRegenerate} onDuplicate={onDuplicate} onCut={onCut}
                 onEditLine={onEditLine}
                 onRemoveRecap={onRecap ? () => onRecap({ on: false }) : null} />
@@ -1767,10 +1901,12 @@ export default function Storyboard({
       <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp"
              style={{ display: 'none' }} onChange={handleFilePicked} />
 
-      {sceneGrid && viewScene != null && (
+      {(sceneGrid || pfEdit) && viewScene != null && (
         <SceneViewer scenes={pfScenes} beats={beats} index={viewScene} review={sceneReview}
-                     onCorrect={sceneReview ? onCorrectScene : null} busy={sceneReview ? sceneBusy : null}
-                     notice={sceneReview ? notice : null} onDismissNotice={onDismissNotice}
+                     film={pfEdit ? { beatOf: beatOfScene, onAsk: onSceneAsk, outOfDate: pfOutOfDate.length } : null}
+                     onCorrect={sceneReview ? onCorrectScene : null}
+                     busy={sceneReview ? sceneBusy : (pfEdit && editBusy ? { label: editBusy } : null)}
+                     notice={(sceneReview || pfEdit) ? notice : null} onDismissNotice={onDismissNotice}
                      onIndex={setViewScene} onClose={() => setViewScene(null)} />
       )}
 

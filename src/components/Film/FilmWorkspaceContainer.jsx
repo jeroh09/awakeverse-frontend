@@ -757,7 +757,16 @@ export default function FilmWorkspaceContainer({
   const onApplyEditIntent = useCallback(async (proposalId, intentIdx, intent) => {
     if (!intent || job.isLocked()) return;
     let started = false;
-    if (intent.action === 'regenerate') {
+    if (intent.action === 'regenerate' && pf && job.stage === 'scene_review' && job.correctScene) {
+      // PICTURE-FIRST, at the scenes' review: the assistant's card corrects the scene's picture
+      // (beat_index is the scene's number; only fix / redraw / undo arrive)
+      started = await job.correctScene(intent.beat_index, {
+        mode: intent.mode || (intent.note ? 'fix' : 'redraw'), note: intent.note || '', picture: intent.picture || 'start' });
+    } else if (intent.action === 'regenerate' && pf && job.sceneAsk) {
+      // PICTURE-FIRST, a finished film: the card's own fields go to the redo as they are
+      started = await job.sceneAsk(intent.beat_index, {
+        mode: intent.mode, note: intent.note || '', picture: intent.picture, shoot: intent.shoot });
+    } else if (intent.action === 'regenerate') {
       setRegenBusyIndex(intent.beat_index);
       started = await job.regenerate(intent.beat_index, intent.note || null,
                      intent.edited_text || null,
@@ -768,7 +777,7 @@ export default function FilmWorkspaceContainer({
       started = await onDuplicate(intent.beat_index);
     }
     if (started) authoring.markIntentApplied(proposalId, intentIdx);
-  }, [job, onCut, onDuplicate, authoring]);
+  }, [job, onCut, onDuplicate, authoring, pf]);
 
   // ── the single-funnel lifecycle (2026-08-26) ──
   // ONE morphing CTA replaces the old competing "Review cast" / "Make the film"
@@ -834,6 +843,7 @@ export default function FilmWorkspaceContainer({
       onCancelReview={pf ? job.cancelReview : null}
       sceneBusy={pf ? (job.sceneBusy || null) : null}
       onCorrectScene={pf ? (job.correctScene || null) : null}
+      onSceneAsk={pf ? (job.sceneAsk || null) : null}
       selectedBeat={editing ? editing.index : null}
       progress={job.progress}
       finalUrl={job.outputUrl}
@@ -843,7 +853,7 @@ export default function FilmWorkspaceContainer({
       busyLabel={job.editBusy}
       recap={isEpisode ? recap : null}
       onRecap={isEpisode ? onRecap : null}
-      onEditLine={onEditLine}
+      onEditLine={pf ? null : onEditLine}   // PICTURE-FIRST: a scene's words are not changed by a redo (step 3)
       carryProjectId={isEpisode ? projectId : null}
       canReview={isEpisode && !reviewOff && !!(authoring.scriptReady || savedScript)}
       onReview={onReview}
