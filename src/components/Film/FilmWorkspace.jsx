@@ -390,6 +390,7 @@ export default function FilmWorkspace({
               renderLocked={adRenderLocked}
               onApproveCast={onApproveCast}
               castPhase={castPhase}
+              pictureFirst={Array.isArray(scenes)}
               busyLabel={busyLabel}
               onSaveScript={onSaveScript}
               isAd={!!ad}
