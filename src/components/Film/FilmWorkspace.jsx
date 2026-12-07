@@ -65,6 +65,10 @@ export default function FilmWorkspace({
   planningCast = false,
   onRedrawCast, onUploadCastPhoto, onApproveCast, onAcceptUploadConsent,
   places = null, placesStatus = null, onRedrawPlace, onRevertPlace,
+  // PICTURE-FIRST (2026-12-06, step 1): the scenes of a picture-first film, what is being
+  // made ('drawing' | 'shooting' | 'working'), the job's progress fraction, and the "no"
+  // at the scenes' pause. All null for every other film. Forwarded to the storyboard.
+  scenes = null, pfMaking = null, rawProgress = 0, onCancelReview = null,
   selectedBeat = null,
   progress = null,
   finalUrl = null,
@@ -301,6 +305,10 @@ export default function FilmWorkspace({
               onRevertPlace={onRevertPlace}
               onAcceptUploadConsent={onAcceptUploadConsent}
               onApproveCast={onApproveCast}
+              scenes={scenes}
+              pfMaking={pfMaking}
+              rawProgress={rawProgress}
+              onCancelReview={onCancelReview}
               selectedBeat={selectedBeat}
               progress={progress}
               finalUrl={finalUrl}

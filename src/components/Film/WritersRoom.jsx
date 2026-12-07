@@ -705,6 +705,9 @@ export default function WritersRoom({
                             tip: 'Drawing your cast — no need to click again' },
           cast_ready:     { label: 'Make the film',       disabled: false, busy: false, onClick: onApproveCast,
                             tip: 'Approve the cast and render the film — this uses credits' },
+          // PICTURE-FIRST (2026-12-06): paused at the scenes — the same approve as the storyboard's button
+          scenes_ready:   { label: 'Shoot the film',      disabled: false, busy: false, onClick: onApproveCast,
+                            tip: 'Approve the scenes and shoot the film from these pictures' },
           film_rendering: { label: 'Making the film…',    disabled: true,  busy: true,  onClick: null,
                             tip: 'Your film is rendering — you can leave this page' },
           // A shot regenerate is NOT a cast build. Wear the live job label so the

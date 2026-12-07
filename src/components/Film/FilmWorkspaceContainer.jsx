@@ -71,6 +71,29 @@ function seedSavedScript(p) {
 const CLIP_LINES_TOGETHER_ON = true;
 const subAsLine = (l) => ({ speaker: l.speaker, text: l.text, kind: l.kind });
 
+// CLIP_EDITS_KEPT (2026-11-01): a joined clip's saved line edits (and its saved picture) are
+// kept in this browser per film job, so a reload or leaving the film doesn't lose them. Only
+// the joined-clip keys ("beat:shot" and "beat:clip") — every other edit stays page-only as
+// before. This browser only (not another device). false = exactly as before (page memory).
+const CLIP_EDITS_KEPT_ON = true;
+const CLIP_EDITS_KEY = (jobId) => `awakeverse.clipEdits.${jobId}`;
+const isClipKey = (k) => /^\d+:(\d+|clip)$/.test(String(k));
+const readClipEdits = (jobId) => {
+  try {
+    const raw = window.localStorage.getItem(CLIP_EDITS_KEY(jobId));
+    const v = raw ? JSON.parse(raw) : null;
+    if (!v || typeof v !== 'object') return {};
+    return Object.fromEntries(Object.entries(v).filter(([k]) => isClipKey(k)));
+  } catch (_) { return {}; }
+};
+const writeClipEdits = (jobId, edits) => {
+  try {
+    const keep = Object.fromEntries(Object.entries(edits || {}).filter(([k]) => isClipKey(k)));
+    if (Object.keys(keep).length) window.localStorage.setItem(CLIP_EDITS_KEY(jobId), JSON.stringify(keep));
+    else window.localStorage.removeItem(CLIP_EDITS_KEY(jobId));
+  } catch (_) { /* private mode / storage full — page memory still holds them */ }
+};
+
 // ADVERTISING MODE (2026-10-18): where a film-room "Start an ad" leaves the user's
 // request (NewFilmModal reads the same key and opens on Advertise; the new ad's room
 // sends it as its first message).
@@ -228,6 +251,24 @@ export default function FilmWorkspaceContainer({
     scriptCountRef.current = scriptMsgCount;
   }, [scriptMsgCount]);
 
+  // CLIP_EDITS_KEPT: bring back this film's saved joined-clip edits when its job opens, and
+  // keep them in step after. `clipEditsJob` = the job whose edits are loaded (so the first
+  // save can't write the previous film's edits under the new job, or wipe the stored ones).
+  const [clipEditsJob, setClipEditsJob] = useState(null);
+  useEffect(() => {
+    if (!CLIP_EDITS_KEPT_ON || !job.jobId) return;
+    const stored = readClipEdits(job.jobId);
+    setEditsByIndex(m => ({
+      ...Object.fromEntries(Object.entries(m).filter(([k]) => !isClipKey(k))),   // another film's clip edits never carry over
+      ...stored,
+    }));
+    setClipEditsJob(job.jobId);
+  }, [job.jobId]);
+  useEffect(() => {
+    if (!CLIP_EDITS_KEPT_ON || !job.jobId || clipEditsJob !== job.jobId) return;
+    writeClipEdits(job.jobId, editsByIndex);
+  }, [editsByIndex, clipEditsJob, job.jobId]);
+
   // Clear the button-level regen spinner once the job's overlay-level busy
   // flag clears (regenerate completed, failed, or was superseded).
   useEffect(() => {
@@ -255,17 +296,20 @@ export default function FilmWorkspaceContainer({
     () => (authoring.shots ? authoring.shots.map(shotToCell) : null),
     [authoring.shots]
   );
+  // PICTURE-FIRST (2026-12-06, step 1): the record's view — null for every other film.
+  const pf = job.pictureFirst || null;
   const stageState =
     job.contentBlock ? 'blocked'                       // photoreal adults-only block — show the card
     : job.editBusy ? 'edit'
     : job.stage === 'edit' ? 'edit'
+    : job.stage === 'scene_review' ? 'scene_review'   // PICTURE-FIRST: paused at the scenes
     : job.stage === 'plate_review' ? 'plate_review'   // paused: Meet the cast
     : job.stage === 'render' ? 'render'
     : reviewCells ? 'review'
     : 'empty';
   const beats =
     stageState === 'review' ? reviewCells
-    : (stageState === 'render' || stageState === 'edit') ? job.cells
+    : (stageState === 'render' || stageState === 'edit' || stageState === 'scene_review') ? job.cells
     : [];
   // CLIP_LINES_TOGETHER: what the storyboard shows — a joined clip's line rows carry the
   // words saved for them (not yet rendered). Handlers keep reading `beats` (the film as made).
@@ -286,6 +330,32 @@ export default function FilmWorkspaceContainer({
       return touched ? { ...b, subLines } : b;
     });
   }, [beats, editsByIndex, stageState]);
+  // …and drop a kept edit once the film already says it (the clip was regenerated with it) or
+  // its clip/line is gone (cut, re-made) — so an old saved line is never sent again later.
+  // A refused or failed regenerate leaves the film unchanged, so the edits stay for a retry.
+  useEffect(() => {
+    if (!CLIP_EDITS_KEPT_ON || stageState !== 'edit' || job.editBusy || !beats.length) return;
+    setEditsByIndex((m) => {
+      let changed = false;
+      const next = {};
+      Object.entries(m).forEach(([k, v]) => {
+        if (!isClipKey(k)) { next[k] = v; return; }
+        const [bi, part] = k.split(':');
+        const b = beats.find(x => String(x.index) === bi);
+        const subs = (b && b.subLines) || [];
+        let keep = subs.length >= 2;
+        if (keep && part === 'clip') {
+          keep = ((v && v.visual) || '').trim() !== ((b.visual) || '').trim();
+        } else if (keep) {
+          const l = subs.find(s => String(s.sourceIndex) === part);
+          const ln = v && Array.isArray(v.lines) && v.lines.length === 1 ? v.lines[0] : null;
+          keep = !!l && !(ln && (ln.text || '').trim() === l.text && (ln.speaker || '') === (l.speaker || ''));
+        }
+        if (keep) next[k] = v; else changed = true;
+      });
+      return changed ? next : m;
+    });
+  }, [beats, stageState, job.editBusy]);
 
   // One line of a merged clip → the editor's state. Off: exactly the old line editor (the
   // line's own shot picture and cast). On: the clip's ONE picture and cast (the joined take).
@@ -721,9 +791,9 @@ export default function FilmWorkspaceContainer({
   // both wrong: no cast is being built, one shot is being remade.
   const castPhase =
       job.editBusy                     ? 'editing'
-    : job.status === 'awaiting_review' ? 'cast_ready'
+    : job.status === 'awaiting_review' ? (job.stage === 'scene_review' ? 'scenes_ready' : 'cast_ready')
     : job.status === 'complete'        ? 'done'
-    : job.status === 'processing'      ? (job.live ? 'film_rendering' : 'cast_rendering')
+    : job.status === 'processing'      ? ((job.live || (pf && pf.making)) ? 'film_rendering' : 'cast_rendering')
     : castKickoff                      ? 'cast_rendering'   // click→finalize gap
     : 'idle';   // idle | failed → entry (failed offers a retry)
 
@@ -757,6 +827,10 @@ export default function FilmWorkspaceContainer({
       onUploadCastPhoto={onUploadCastPhoto}
       onAcceptUploadConsent={onAcceptUploadConsent}
       onApproveCast={onApproveCast}
+      scenes={pf ? pf.scenes : null}
+      pfMaking={pf ? pf.making : null}
+      rawProgress={pf ? job.rawProgress : 0}
+      onCancelReview={pf ? job.cancelReview : null}
       selectedBeat={editing ? editing.index : null}
       progress={job.progress}
       finalUrl={job.outputUrl}

@@ -1737,3 +1737,77 @@
   .film-recap-drawer{grid-template-columns:minmax(0,1fr);}
   .film-recap-drawer::before{display:none;}
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PICTURE-FIRST (2026-12-06, step 1) — the scenes of a picture-first film.
+   Every class below is NEW (.film-scene*, .film-sv*, .film-btn--stop),
+   so appending this block changes nothing for a film that never renders them.
+   Colours come from the --film-* tokens, so the glass look and the season follow.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* the scene grid is THREE across, as today's grid (owner, 6 Dec 23:16: "if it is too small, then
+   return to three"). .film-grid--pf only names it: it sets no columns of its own. */
+
+/* a scene's picture fills the thumb, like a clip does */
+.film-thumb--scene{background:var(--film-canvas);}
+.film-thumb--scene.is-wait{border-bottom:1px dashed var(--film-bd-med);}
+.film-scene-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:0;}
+.film-scene-end{position:absolute;top:7px;right:8px;z-index:2;font-size:9px;font-weight:700;letter-spacing:.3px;
+  color:#fff;background:rgba(0,0,0,.5);padding:2px 7px;border-radius:var(--film-r-full);backdrop-filter:blur(4px);}
+.film-scene .film-cfoot-row{flex-wrap:wrap;row-gap:5px;}
+
+/* the scene's state in a word */
+.film-scene-pill{display:inline-flex;align-items:center;font-size:9.5px;font-weight:700;letter-spacing:.2px;
+  padding:2px 7px;border-radius:var(--film-r-full);white-space:nowrap;border:1px solid transparent;}
+.film-scene-pill.is-ok{color:#a7f3d0;background:rgba(16,185,129,.16);}
+.film-scene-pill.is-look{color:#fcd34d;background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.3);}
+.film-scene-pill.is-stale{color:#fcd34d;background:rgba(245,158,11,.06);border:1px dashed rgba(245,158,11,.45);}
+.film-scene-pill.is-note{color:#c7cbff;background:rgba(129,140,248,.16);}
+.film-scene-pill.is-wait{color:var(--film-t2);background:rgba(148,163,184,.12);}
+.film-scene-find{font-size:11.5px;line-height:1.4;color:#FCD34D;display:-webkit-box;-webkit-line-clamp:3;
+  -webkit-box-orient:vertical;overflow:hidden;}
+.film-scene-none{margin:18px 4px;font-size:13px;color:var(--film-t2);}
+
+/* "Cancel the film" — the one button here that gives something up */
+.film-btn--stop{color:#fca5a5;border-color:rgba(239,68,68,.45);}
+.film-btn--stop:hover{color:#fff;border-color:var(--film-error);}
+
+/* ── the scene viewer: one scene, large. It covers the storyboard panel the way the film
+   player does (.film-panel--stage is its positioning parent). Opaque, so no blur is needed. */
+.film-sv{position:absolute;inset:0;z-index:38;display:flex;flex-direction:column;min-height:0;
+  background:rgba(8,9,18,.97);color:var(--film-t1);}
+.film-sv-head{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:8px 12px;min-width:0;
+  border-bottom:1px solid var(--film-bd-subtle);}
+.film-sv-title{font-family:var(--film-display);font-weight:700;font-size:14px;white-space:nowrap;}
+.film-sv-title small{font-family:var(--film-body);font-weight:500;font-size:12px;color:var(--film-t2);}
+.film-sv-place{font-size:12px;color:var(--film-t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.film-sv-grow{flex:1 1 auto;}
+.film-sbtn.film-sv-nav{width:34px;height:30px;padding:0;font-size:17px;line-height:1;}
+.film-sv-body{flex:1 1 auto;min-height:0;display:flex;gap:14px;padding:14px;}
+.film-sv-pic{flex:1 1 52%;min-width:0;min-height:0;display:flex;flex-direction:column;gap:9px;align-items:center;}
+.film-sv-frame{position:relative;flex:1 1 auto;min-height:0;width:100%;}
+.film-sv-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;}
+.film-sv-seg{flex:0 0 auto;display:inline-flex;gap:2px;padding:3px;background:var(--film-canvas);
+  border:1px solid var(--film-bd-med);border-radius:var(--film-r-full);}
+.film-sv-seg button{font:600 12px/1 var(--film-body);color:var(--film-t2);background:transparent;border:0;
+  padding:7px 14px;border-radius:var(--film-r-full);cursor:pointer;transition:all .16s;}
+.film-sv-seg button:hover{color:var(--film-t1);}
+.film-sv-seg button.is-on{background:var(--film-accent);color:var(--fw-on-accent,#fff);}
+.film-sv-side{flex:1 1 48%;min-width:0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;
+  padding-right:4px;scrollbar-width:thin;}
+.film-sv-block{background:var(--film-interactive);border:1px solid var(--film-bd-subtle);
+  border-radius:var(--film-r-md);padding:10px 12px;display:flex;flex-direction:column;gap:6px;}
+.film-sv-block h4{margin:0;font-family:var(--film-display);font-weight:700;font-size:12.5px;color:var(--film-t1);}
+.film-sv-block p{margin:0;font-size:13px;line-height:1.5;color:var(--film-t1);}
+.film-sv-block p .film-spk{color:var(--fw-accent-2,var(--film-accent-hover));font-weight:600;}
+.film-sv-block small{font-size:11.5px;color:var(--film-t2);}
+.film-sv-bh{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.film-sv-block p.film-sv-warn{color:#FCD34D;}
+.film-sv-block p.film-sv-small{color:var(--film-t2);}
+.film-sv-foot{margin:0;font-size:12px;color:var(--film-t2);}
+@media (max-width:640px){
+  .film-sv-body{flex-direction:column;overflow-y:auto;}
+  .film-sv-pic{flex:0 0 auto;width:100%;}
+  .film-sv-frame{flex:0 0 auto;height:58vh;}
+  .film-sv-side{flex:0 0 auto;overflow:visible;}
+}

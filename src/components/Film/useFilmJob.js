@@ -69,6 +69,66 @@ const NOTICE_PREFIXES = ['Edit not applied:', 'Previously on:'];
 const noticeFrom = (msg) => (typeof msg === 'string'
   && NOTICE_PREFIXES.some(p => msg.startsWith(p))) ? msg : null;
 
+// PICTURE-FIRST (2026-12-06, front end step 1) — version 2.0 of the film path.
+// A picture-first film carries a RECORD in its manifest (picture_first.job_record):
+// `picture_first` while it is being made or after it failed, `source.picture_first` while
+// it waits in the scenes' review and once it is finished. No record = today's film: every
+// line below then gives what it gave before. false = this file exactly as before.
+const PICTURE_FIRST_UI_ON = true;
+
+// What a screen needs from the record, or null for a film that has none.
+//   inReview  the job waits at the pause after the pictures (phase 'scene_review')
+//   making    'drawing'  the scenes are being drawn (the record's stage is 'plan')
+//             'shooting' they are drawn and the clips are being shot (stage 'pictures' — or
+//                        'plan' with every scene's picture already there: a film opened again
+//                        from its record reports its plan first, picture_first.py 1900)
+//             'working'  the job left the pause and its live manifest has not landed yet
+//             null       nothing is being made
+//   scenes    one cell per Director's shot, in order (picture_first.scene_cells)
+const allDrawn = (scenes) => Array.isArray(scenes) && scenes.length > 0 && scenes.every(s => s && s.url);
+
+export function pictureFirstOf(manifest, status) {
+  if (!PICTURE_FIRST_UI_ON || !manifest || typeof manifest !== 'object') return null;
+  const src = (manifest.source && typeof manifest.source === 'object') ? manifest.source : {};
+  const rec = (manifest.picture_first && typeof manifest.picture_first === 'object') ? manifest.picture_first
+    : (src.picture_first && typeof src.picture_first === 'object') ? src.picture_first : null;
+  if (!rec) return null;
+  const atPause = manifest.phase === 'scene_review';
+  const inReview = status === 'awaiting_review' && atPause;
+  const reviewScenes = manifest.review && Array.isArray(manifest.review.scenes) ? manifest.review.scenes : null;
+  const scenes = (atPause && reviewScenes) ? reviewScenes : (Array.isArray(rec.scenes) ? rec.scenes : []);
+  let making = null;
+  if (status === 'processing') {
+    if (manifest.live) making = (rec.stage === 'pictures' || allDrawn(scenes)) ? 'shooting' : 'drawing';
+    else if (atPause) making = 'working';
+  }
+  const extra = (rec.plan_extra && typeof rec.plan_extra === 'object') ? rec.plan_extra : {};
+  return { stage: rec.stage || null, inReview, making, scenes,
+    lineRisks: Array.isArray(extra.line_risks) ? extra.line_risks : [],
+    error: rec.error || null };
+}
+
+// THE GAP WITH NO RECORD (2026-12-06, step 1b). When the worker takes an approved job it
+// first writes the live spine {plan, beats: [], live: true, total} — with NO record
+// (content_jobs 2018); the record is back only when a stage has ended (assemble_film
+// _record → push_beats). For those seconds the job looks like today's film, so the scene
+// grid gave way to today's "Rendering…" grid and then came back. The last record seen for
+// THIS job is kept for exactly that case: the job is processing, its live manifest has no
+// record and no clip yet. A first clip in a manifest with no record means today's path is
+// making the film (the backend switch was turned off between the review and the yes): the
+// kept record is let go. `kept` = { jobId, view } (view = a pictureFirstOf result).
+export function pictureFirstKept(kept, jobId, manifest, status) {
+  if (!PICTURE_FIRST_UI_ON || !kept || !kept.view || kept.jobId == null || kept.jobId !== jobId) return null;
+  if (status !== 'processing' || !manifest || typeof manifest !== 'object' || !manifest.live) return null;
+  if (Array.isArray(manifest.beats) && manifest.beats.length) return null;
+  const v = kept.view;
+  // seen last at the pause, or already past it → the film is being shot; seen last at the
+  // cast review (a plan with no scene drawn) → its scenes are being drawn
+  const shooting = v.inReview || v.making === 'working' || v.making === 'shooting' || allDrawn(v.scenes);
+  return { stage: v.stage, inReview: false, making: shooting ? 'shooting' : 'drawing',
+    scenes: v.scenes, lineRisks: v.lineRisks, error: null };
+}
+
 // manifest → storyboard cells. The backend pushes { plan:[shot skeletons],
 // beats:[rendered-so-far w/ clip_url], live, total } the MOMENT the director
 // finishes — so we build the card grid from `plan` immediately (shot info, no
@@ -287,6 +347,9 @@ export default function useFilmJob() {
         // manifest (with manifest.review) is already set above for the review UI.
         if (job.status === 'awaiting_review') {
           release(); setEditBusy(null);
+          // PICTURE-FIRST: an edit refused at the pause comes back here with its reason
+          // ("Edit not applied: …"); until now it was only read on a finished film.
+          if (PICTURE_FIRST_UI_ON) setNotice(noticeFrom(job.error_message));
           // LOCATION_REVIEW: the places are painted right after the cast — keep polling
           // until they land, then stop as before.
           const _bm = job.beats_manifest && (typeof job.beats_manifest === 'string'
@@ -454,6 +517,7 @@ export default function useFilmJob() {
     if (!jobId) return;
     if (!claim('Making the film')) return;
     setError(null); setStatus('processing');
+    if (PICTURE_FIRST_UI_ON) setNotice(null);   // the approval clears a refused edit's reason
     try { await filmApproveRender(jobId); poll(jobId); }
     catch (e) { release(); setError(friendlyError(e)); }
   }, [jobId, poll, claim, release]);
@@ -467,6 +531,7 @@ export default function useFilmJob() {
     // a film opened mid-render / mid-edit stays locked until its poll lands
     lockRef.current = (s === 'processing' || s === 'queued') ? 'Working on this film' : null;
     if (s === 'complete') setNotice(noticeFrom(render.error_message));
+    if (PICTURE_FIRST_UI_ON && s === 'awaiting_review') setNotice(noticeFrom(render.error_message));
     if (render.output_url) setOutputUrl(render.output_url);
     if (render.beats_manifest) {
       try {
@@ -495,6 +560,16 @@ export default function useFilmJob() {
     if (!jobId) return;
     try { await filmCancel(jobId); } catch (_) {}   // poll picks up status=cancelled
   }, [jobId]);
+
+  // PICTURE-FIRST: the "no" at a pause. The poll is stopped while a job waits in review,
+  // so it is started again here to pick up status=cancelled.
+  const cancelReview = useCallback(async () => {
+    if (!jobId) return false;
+    if (!claim('Cancelling the film')) return false;
+    setError(null);
+    try { await filmCancel(jobId); poll(jobId); return true; }
+    catch (e) { release(); setError(friendlyError(e)); return false; }
+  }, [jobId, poll, claim, release]);
 
   const reassemble = useCallback(async (editedBeats, captions) => {
     if (!jobId) return false;
@@ -564,7 +639,17 @@ export default function useFilmJob() {
   // pill (planningPlates); once it reaches awaiting_review, stage is 'plate_review'.
   const phase = (manifest && manifest.phase) || null;
   const isPlanPhase = phase === 'plate_review';   // set by the backend's plan job
-  const stage = status === 'awaiting_review' ? 'plate_review'
+  const pfSeen = pictureFirstOf(manifest, status);
+  // the last record seen for this job (written after the paint, read on the next one)
+  const pfKeptRef = useRef(null);
+  useEffect(() => {
+    const seen = pictureFirstOf(manifest, status);
+    if (seen && jobId != null) pfKeptRef.current = { jobId, view: seen };
+    else if (jobId == null) pfKeptRef.current = null;
+  }, [manifest, status, jobId]);
+  const pictureFirst = pfSeen || pictureFirstKept(pfKeptRef.current, jobId, manifest, status);
+  const stage = status === 'awaiting_review'
+      ? ((pictureFirst && pictureFirst.inReview) ? 'scene_review' : 'plate_review')
     : status === 'complete' ? 'edit'
     : status === 'processing' ? 'render'
     : status === 'failed' ? 'failed' : 'idle';
@@ -599,6 +684,9 @@ export default function useFilmJob() {
     generate, plan, regeneratePlate, uploadCharacterImage, approveRender, finish,
     cancel, reassemble, regenerate, recap, adopt, reset,
     adFinish, adFilmUrl, finishAgain,
+    // PICTURE-FIRST: the record's view (null for every other film), the job's own
+    // progress fraction, and the "no" at a pause
+    pictureFirst, rawProgress, cancelReview,
     // true while any job on this film is running — callers check it BEFORE side
     // effects (spinners, "applied" ticks), the lock itself refuses the call anyway
     isLocked: () => !!lockRef.current };
