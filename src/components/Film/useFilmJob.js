@@ -99,7 +99,9 @@ export function pictureFirstOf(manifest, status) {
   const scenes = (atPause && reviewScenes) ? reviewScenes : (Array.isArray(rec.scenes) ? rec.scenes : []);
   let making = null;
   if (status === 'processing') {
-    if (manifest.live) making = (rec.stage === 'pictures' || allDrawn(scenes)) ? 'shooting' : 'drawing';
+    // rec.drawing = the backend's mark on a record handed over WHILE the pictures are drawn
+    // (one per picture, when the backend sends them): still drawing, even at the last one
+    if (manifest.live) making = (rec.stage === 'pictures' || (!rec.drawing && allDrawn(scenes))) ? 'shooting' : 'drawing';
     else if (atPause) making = 'working';
   }
   const extra = (rec.plan_extra && typeof rec.plan_extra === 'object') ? rec.plan_extra : {};

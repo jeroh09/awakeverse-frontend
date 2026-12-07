@@ -32,7 +32,7 @@
 //   Overlays .... film player (Play film), edit-busy scrim, consent modal.
 //   PICTURE-FIRST (2026-12-06, step 1; only for a film that carries a picture-first record):
 //     Stage chain . scene_review → the scene grid, three across as today's (SceneCell: the picture, its
-//                   checker state, the Director's words); a click opens SceneViewer (look only).
+//                   assistant's remark, the Director's words); a click opens SceneViewer (look only).
 //                   render + pfMaking → the same grid while the scenes are drawn / shot.
 //     Dock ........ scene_review → Cancel (asks first, onCancelReview) / Shoot the film
 //                   (onApproveCast); pfMaking → Live bar from the job's own progress (no
@@ -41,7 +41,7 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import {
   IconPlay, IconRegenerate, IconCut, IconDuplicate, IconGrip, IconStop,
-  IconSoftened, IconVisual, IconCheck, IconUpload, KIND_ICON, IconSeries, IconClock,
+  IconSoftened, IconVisual, IconCheck, IconUpload, KIND_ICON, IconSeries, IconClock, IconBot,
 } from './filmIcons';
 import './AdStoryboard.css';
 import AdFinish, { endCardLabel, aiLabelLabel, adFinishState } from './AdFinish';
@@ -913,8 +913,9 @@ const sceneNeedsLook = (sc) => !!(sc && sc.url && (sc.stale || sceneBig(sc).leng
   || sc.verdict === 'FAIL' || sc.verdict === 'REFUSED'));
 const STALE_LINE = 'Built on a picture corrected since. It still shows the old scene.';
 
-// One scene's state in a word, and the finding to show under it. The checker informs; it
-// never blocks — a flagged scene can still be approved.
+// One scene's state in a word, and the remark to show under it. The picture checker is "the
+// assistant" on screen (owner, 7 Dec). It informs; it never blocks — a flagged scene can
+// still be approved.
 function sceneStatus(sc, making) {
   if (!sc || !sc.url) return { key: 'wait', label: making === 'drawing' ? 'Being drawn' : 'Not drawn' };
   const big = sceneBig(sc);
@@ -929,6 +930,26 @@ function sceneStatus(sc, making) {
   return { key: 'wait', label: 'Not checked' };
 }
 
+// The tile's picture: the small copy when the backend made one (thumb_url), else the picture
+// itself — which is a large file, so the tile says "Loading…" until it is in (it used to be
+// blank meanwhile; owner, 7 Dec).
+function ScenePicture({ scene }) {
+  const src = scene.thumb_url || scene.url;
+  const [state, setState] = useState('loading');           // loading | in | failed
+  useEffect(() => { setState('loading'); }, [src]);
+  const ref = useRef(null);
+  useEffect(() => { const i = ref.current; if (i && i.complete && i.naturalWidth > 0) setState('in'); }, [src]);
+  return (<>
+    <img ref={ref} className={`film-scene-img${state === 'in' ? ' is-in' : ''}`} src={src} alt={`Scene ${scene.index}`}
+         loading="lazy" onLoad={() => setState('in')} onError={() => setState('failed')} />
+    {state !== 'in' && (
+      <span className={`film-scene-load${state === 'failed' ? ' is-failed' : ''}`}>
+        {state === 'failed' ? 'Picture did not load — click to view' : 'Loading the picture…'}
+      </span>
+    )}
+  </>);
+}
+
 function SceneCell({ scene, beat, making, onOpen }) {
   const st = sceneStatus(scene, making);
   const kind = (beat && beat.kind) || 'pure_visual';
@@ -940,11 +961,12 @@ function SceneCell({ scene, beat, making, onOpen }) {
     <article className={`film-cell film-scene${canOpen ? '' : ' is-locked'}`}
              onClick={open} role={canOpen ? 'button' : undefined} tabIndex={canOpen ? 0 : undefined}
              onKeyDown={canOpen ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } : undefined}
-             title={canOpen ? 'Open this scene to look at it large' : undefined}>
+             title={canOpen ? 'Click to view this scene' : undefined}>
       <div className={`film-thumb film-thumb--scene${scene.url ? '' : ' is-wait'}`}>
         {scene.url
-          ? <img className="film-scene-img" src={scene.url} alt={`Scene ${scene.index}`} loading="lazy" />
+          ? <ScenePicture scene={scene} />
           : <IconVisual s={20} />}
+        {canOpen && <span className="film-scene-view" aria-hidden="true">Click to view</span>}
         <span className="film-n">{pad(scene.index)}</span>
         {scene.url && scene.end_url && (
           <span className="film-scene-end" title="This shot ends on a picture of its own">+ end picture</span>
@@ -961,14 +983,14 @@ function SceneCell({ scene, beat, making, onOpen }) {
             {speaker ? <><span className="film-spk">{speaker}:</span> “{caption}”</> : caption}
           </div>
         )}
-        {st.find && <div className="film-scene-find">{st.find}</div>}
+        {st.find && <div className="film-scene-find"><IconBot s={13} /><span>{st.find}</span></div>}
       </div>
     </article>
   );
 }
 
 // One scene, large: the picture it opens on (and the one it ends on, when it has one), the
-// Director's words for the shot, what the checker saw, and the user's notes so far.
+// Director's words for the shot, what the assistant saw, and the user's notes so far.
 function SceneViewer({ scenes, beats, index, onIndex, onClose, review }) {
   const drawn = scenes.filter(s => s && s.url);
   const pos = drawn.findIndex(s => s.index === index);
@@ -1039,14 +1061,14 @@ function SceneViewer({ scenes, beats, index, onIndex, onClose, review }) {
           )}
           <div className="film-sv-block">
             <div className="film-sv-bh">
-              <h4>What the checker saw</h4>
+              <h4 className="film-sv-bot"><span className="film-sv-botmark"><IconBot s={14} /></span>What the assistant saw</h4>
               <span className={`film-scene-pill is-${st.key}`}>{st.label}</span>
             </div>
             {sc.stale && <p className="film-sv-warn">{STALE_LINE}</p>}
             {big.map((t, i) => <p key={`b${i}`} className="film-sv-warn">{t}</p>)}
             {small.map((t, i) => <p key={`s${i}`} className="film-sv-small">Smaller: {t}</p>)}
             {clean && <p>{sc.verdict ? 'It found nothing wrong in this picture.' : 'This picture was not checked.'}</p>}
-            <small>The checker only informs. You decide.</small>
+            <small>The assistant only informs. You decide.</small>
           </div>
           {notes.length > 0 && (
             <div className="film-sv-block">
@@ -1089,7 +1111,7 @@ export default function Storyboard({
   onAcceptUploadConsent = () => {},
   onApproveCast = () => {},
   // PICTURE-FIRST (step 1) — all null / 0 for a film with no picture-first record
-  scenes = null,                     // one cell per Director's shot (picture, checker state, notes)
+  scenes = null,                     // one cell per Director's shot (picture, the assistant's remark, notes)
   pfMaking = null,                   // 'drawing' | 'shooting' | 'working' while it is being made
   rawProgress = 0,                   // the job's own progress fraction (0–1)
   onCancelReview = null,             // () → the "no" at the scenes' pause
@@ -1360,16 +1382,33 @@ export default function Storyboard({
       </div>
     </>);
   } else if (pfLive) {
-    // PICTURE-FIRST: being made. The clips arrive together at the end, so there is no
-    // "N of M" to show — the bar is the job's own progress.
-    const pfPct = Math.max(2, Math.min(100, Math.round((Number(rawProgress) || 0) * 100)));
-    const mk = pfMaking === 'drawing' ? ['Drawing your scenes', 'next, you check them before anything is shot']
+    // PICTURE-FIRST: being made — with a percentage (owner, 7 Dec: "not just 'live'").
+    // The job's own progress (assemble_film._progress) is, by stage:
+    //   below 0.15       the plan is being made (no count to show yet)
+    //   0.15 → 0.40      the pictures, one step per picture drawn — a TRUE percentage
+    //   0.42 → 0.82      the clips: a clock that assumes 15 minutes, not a count of clips —
+    //                    shown as "about N%", never above 95 while it is still shooting
+    const p = Number(rawProgress) || 0;
+    const drawnN = pfScenes.filter(s => s.url).length;
+    let pfPct = null, pctText = '';
+    if (pfMaking === 'drawing' && p >= 0.15) {
+      pfPct = Math.max(0, Math.min(100, Math.round(((p - 0.15) / 0.25) * 100)));
+      pctText = `${pfPct}%`;
+    } else if (pfMaking === 'shooting' && p >= 0.42) {
+      pfPct = Math.max(1, Math.min(95, Math.round(((p - 0.42) / 0.40) * 100)));
+      pctText = `about ${pfPct}%`;
+    }
+    const mk = pfMaking === 'drawing'
+        ? [p < 0.15 ? 'Planning your scenes' : 'Drawing your scenes',
+           (drawnN > 0 && drawnN < pfScenes.length ? `${drawnN} of ${pfScenes.length} drawn · ` : '')
+             + 'next, you check them before anything is shot']
       : pfMaking === 'shooting' ? ['Shooting your scenes', 'the clips arrive together, at the end']
       : ['Working on your scenes', 'one moment'];
     dock = (<>
       <div className="film-dock-prog" title="You can leave this page — it keeps going">
         <span className="film-live">Live</span>
-        <div className="film-prog-bar"><i style={{ width: `${pfPct}%` }} /></div>
+        <div className="film-prog-bar"><i style={{ width: `${pfPct == null ? 3 : Math.max(3, pfPct)}%` }} /></div>
+        {pctText && <span className="film-dock-pct">{pctText}</span>}
         <span className="film-dock-proglbl">
           <b>{mk[0]}</b><span className="film-dock-hint"> · {mk[1]}</span>
         </span>

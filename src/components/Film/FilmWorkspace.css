@@ -1751,7 +1751,24 @@
 /* a scene's picture fills the thumb, like a clip does */
 .film-thumb--scene{background:var(--film-canvas);}
 .film-thumb--scene.is-wait{border-bottom:1px dashed var(--film-bd-med);}
-.film-scene-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:0;}
+.film-scene-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:0;
+  opacity:0;transition:opacity .25s ease;}
+.film-scene-img.is-in{opacity:1;}
+/* until the picture is in: a moving sheen and a word, never a blank tile (owner, 7 Dec) */
+.film-scene-load{position:absolute;inset:0;z-index:1;display:grid;place-items:center;text-align:center;padding:0 12px;
+  font-size:11.5px;font-weight:600;color:var(--film-t2);
+  background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.06) 50%,transparent 70%) 0 0/220% 100%;
+  animation:film-scene-sheen 1.6s linear infinite;}
+.film-scene-load.is-failed{animation:none;background:none;color:#fcd34d;}
+@keyframes film-scene-sheen{from{background-position:120% 0;}to{background-position:-120% 0;}}
+@media (prefers-reduced-motion:reduce){ .film-scene-load{animation:none;} }
+/* hover: what a click does */
+.film-scene-view{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:3;pointer-events:none;
+  font-size:11px;font-weight:700;letter-spacing:.2px;color:#fff;background:rgba(0,0,0,.62);padding:5px 11px;
+  border-radius:var(--film-r-full);white-space:nowrap;opacity:0;transition:opacity .15s ease;}
+.film-scene:hover .film-scene-view,.film-scene:focus-visible .film-scene-view{opacity:1;}
+/* the seconds sit in the corner of a scene's picture, not on its middle */
+.film-thumb--scene .film-dur{position:absolute;right:8px;bottom:7px;top:auto;left:auto;}
 .film-scene-end{position:absolute;top:7px;right:8px;z-index:2;font-size:9px;font-weight:700;letter-spacing:.3px;
   color:#fff;background:rgba(0,0,0,.5);padding:2px 7px;border-radius:var(--film-r-full);backdrop-filter:blur(4px);}
 .film-scene .film-cfoot-row{flex-wrap:wrap;row-gap:5px;}
@@ -1764,8 +1781,9 @@
 .film-scene-pill.is-stale{color:#fcd34d;background:rgba(245,158,11,.06);border:1px dashed rgba(245,158,11,.45);}
 .film-scene-pill.is-note{color:#c7cbff;background:rgba(129,140,248,.16);}
 .film-scene-pill.is-wait{color:var(--film-t2);background:rgba(148,163,184,.12);}
-.film-scene-find{font-size:11.5px;line-height:1.4;color:#FCD34D;display:-webkit-box;-webkit-line-clamp:3;
-  -webkit-box-orient:vertical;overflow:hidden;}
+.film-scene-find{font-size:11.5px;line-height:1.4;color:#FCD34D;display:flex;gap:6px;align-items:flex-start;}
+.film-scene-find svg{flex:0 0 auto;margin-top:2px;}
+.film-scene-find span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
 .film-scene-none{margin:18px 4px;font-size:13px;color:var(--film-t2);}
 
 /* "Cancel the film" — the one button here that gives something up */
@@ -1775,7 +1793,13 @@
 /* ── the scene viewer: one scene, large. It covers the storyboard panel the way the film
    player does (.film-panel--stage is its positioning parent). Opaque, so no blur is needed. */
 .film-sv{position:absolute;inset:0;z-index:38;display:flex;flex-direction:column;min-height:0;
-  background:rgba(8,9,18,.97);color:var(--film-t1);}
+  background:#080912;color:var(--film-t1);}   /* solid: the grid behind must not show through (owner's screenshot, 7 Dec) */
+/* the assistant's mark beside its remarks */
+.film-sv-bot{display:inline-flex;align-items:center;gap:7px;}
+.film-sv-botmark{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;flex:0 0 auto;
+  color:var(--film-accent-hover);background:var(--film-interactive);border:1px solid var(--film-bd-med);}
+/* the percentage beside the bar while a picture-first film is being made */
+.film-dock-pct{flex:0 0 auto;font:700 12px/1 var(--film-display);color:var(--film-t1);font-variant-numeric:tabular-nums;}
 .film-sv-head{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:8px 12px;min-width:0;
   border-bottom:1px solid var(--film-bd-subtle);}
 .film-sv-title{font-family:var(--film-display);font-weight:700;font-size:14px;white-space:nowrap;}
