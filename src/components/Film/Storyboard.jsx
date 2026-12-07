@@ -1155,6 +1155,9 @@ export default function Storyboard({
   // PICTURE-FIRST (step 1): the scene grid shows at the pause and while the film is made.
   const sceneReview = stageState === 'scene_review';
   const pfLive = stageState === 'render' && !!pfMaking;
+  // a picture-first film (it carries a record → `scenes` is a list, even an empty one): at the
+  // cast review its next step is the drawing of the scenes, and the button says so (owner, 7 Dec)
+  const pfFilm = Array.isArray(scenes);
   const sceneGrid = sceneReview || pfLive;
   const pfScenes = Array.isArray(scenes) ? scenes.filter(s => s && s.index != null) : [];
   const [viewScene, setViewScene] = useState(null);       // the scene open in the viewer
@@ -1428,10 +1431,11 @@ export default function Storyboard({
       {short && shortBy
         ? lead(`You need ${fmt(shortBy)} more credits`, 'Your cast stays as it is while you top up', facesEl)
         : lead(placesStatus === 'building' ? `${ready} · painting the places…` : ready,
-               'Change any look before you make it', facesEl)}
+               pfFilm ? 'Change any look before the scenes are drawn' : 'Change any look before you make it', facesEl)}
       <button className="film-btn film-btn--primary film-btn--dock film-btn--cost" onClick={onApproveCast}
-              title="Approve the cast and places and start making the film — this uses credits">
-        <IconCheck s={14} /> Make the film{costTag}
+              title={pfFilm ? 'Approve the cast and draw the scenes — this uses credits'
+                            : 'Approve the cast and places and start making the film — this uses credits'}>
+        <IconCheck s={14} /> {pfFilm ? 'Draw the scenes' : 'Make the film'}{costTag}
       </button>
     </>);
   } else if (stageState === 'review') {

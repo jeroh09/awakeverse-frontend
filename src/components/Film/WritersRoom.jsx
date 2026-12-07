@@ -409,6 +409,7 @@ export default function WritersRoom({
   scriptReady = false,
   showBuildBar = false,
   onBuildFilm = () => {},           // retired from the funnel bar (kept for contract)
+  pictureFirst = false,             // a picture-first film: at the cast review the next step is "Draw the scenes"
   onReviewCast = () => {},
   renderLocked = null,               // Advertising Mode: why an ad can't start its cast review yet (greys the CTA)
   onApproveCast = () => {},
@@ -703,8 +704,12 @@ export default function WritersRoom({
                             tip: renderLocked || 'Plan the shots and draw the cast so you can check them before the film is made' },
           cast_rendering: { label: 'Reviewing the cast…', disabled: true,  busy: true,  onClick: null,
                             tip: 'Drawing your cast — no need to click again' },
-          cast_ready:     { label: 'Make the film',       disabled: false, busy: false, onClick: onApproveCast,
-                            tip: 'Approve the cast and render the film — this uses credits' },
+          // PICTURE-FIRST (2026-12-07): the cast approved, the scenes are drawn next — the button says so
+          cast_ready:     pictureFirst
+                          ? { label: 'Draw the scenes',   disabled: false, busy: false, onClick: onApproveCast,
+                              tip: 'Approve the cast and draw the scenes — this uses credits' }
+                          : { label: 'Make the film',     disabled: false, busy: false, onClick: onApproveCast,
+                              tip: 'Approve the cast and render the film — this uses credits' },
           // PICTURE-FIRST (2026-12-06): paused at the scenes — the same approve as the storyboard's button
           scenes_ready:   { label: 'Shoot the film',      disabled: false, busy: false, onClick: onApproveCast,
                             tip: 'Approve the scenes and shoot the film from these pictures' },
