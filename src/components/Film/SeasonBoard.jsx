@@ -28,6 +28,12 @@ const ST = {
   preview:  { l: 'Preview',  tip: 'A preview is made — open it to finish the full episode' },
   finished: { l: 'Finished', tip: 'Finished — open to watch or edit' },
 };
+// PICTURE-FIRST (2026-12-07): an episode whose scenes are drawn and wait for the user's yes.
+// The board's own states (planned / written / preview / finished) have no word for it —
+// the plan route calls it "written". The episode from the series list says so (`phase`,
+// sent only when the backend's PF_SCENE_REVIEW is on); without it every card is as before.
+const atScenes = (ep) => ep?.status === 'awaiting_review' && ep?.phase === 'scene_review';
+const SCENES = { l: 'Scenes ready', tip: 'The scenes are drawn — open to look at them, then shoot the film' };
 const THREAD_HUES = [239, 160, 38, 330, 195, 275, 12, 95];
 const hueOf = (s = '') => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 360; };
 
@@ -62,8 +68,10 @@ function SeasonCard({ card, status, episode, threads, editing, busy, isNext, can
   const tname = (id) => (threads.find((t) => t.id === id) || {}).name || id;
   const thue = (id) => THREAD_HUES[Math.max(0, threads.findIndex((t) => t.id === id)) % THREAD_HUES.length];
   const skeleton = !(card.logline || '').trim();
+  const scenes = atScenes(episode);
   const action =
-      st === 'finished' ? { l: 'Open', tip: 'Open this episode in the storyboard', fn: () => onOpen(episode) }
+      scenes            ? { l: 'Continue', tip: SCENES.tip, fn: () => onOpen(episode) }
+    : st === 'finished' ? { l: 'Open', tip: 'Open this episode in the storyboard', fn: () => onOpen(episode) }
     : st === 'preview'  ? { l: 'Finish', tip: 'Open the preview — finish the full episode from there', fn: () => onOpen(episode), cta: true }
     : st === 'written'  ? { l: 'Continue', tip: 'Carry on writing this episode', fn: () => onOpen(episode) }
     : { l: 'Start', tip: 'Open the writers’ room for this episode with this card as its guide — writing is free', fn: () => onStart(card), cta: isNext };
@@ -125,7 +133,7 @@ function SeasonCard({ card, status, episode, threads, editing, busy, isNext, can
             <p className="fs-sb-pull" title="What should make viewers want the next episode">{card.pull || card.pull_hint}</p>
           )}
           <div className="fs-sb-foot">
-            <span className={`fs-sb-st is-${st}`} title={ST[st].tip}>{ST[st].l}</span>
+            <span className={`fs-sb-st is-${st}`} title={scenes ? SCENES.tip : ST[st].tip}>{scenes ? SCENES.l : ST[st].l}</span>
             <button type="button" className="fs-sb-mini" disabled={busy} onClick={() => onEdit(card)}
                     title="Edit this card — title, what happens, the pull, how it starts">Edit</button>
             <span className="fs-sb-grow" />
