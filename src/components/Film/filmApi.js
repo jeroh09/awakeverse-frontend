@@ -67,9 +67,19 @@ export const filmFinalize = (session_id) =>
   api.post('/film/assistant/finalize', { session_id }, { timeout: LLM_TIMEOUT }).then(r => r.data);
 
 // ── job (generate + poll + edit) ──
+// CAN REVIEW SCENES (2026-12-08). This front end can show a picture-first film's scenes'
+// review, and says so on the three requests that send a film to be drawn: generate (the
+// one-pass film), approve (the cast review's yes) and finish (a preview → the full film).
+// With the server's PF_SCENE_REVIEW_OPT_IN on, a film stops at its scenes only for an app
+// that says this; an app that says nothing (the released phone builds) gets its film drawn
+// and shot straight through. A server without that switch ignores the field.
+// false = the three requests exactly as before.
+const CAN_REVIEW_SCENES = true;
+const canReview = CAN_REVIEW_SCENES ? { can_review_scenes: true } : null;
+
 export const filmGenerate = ({ script, title, duration_seconds, video_style, aspect_ratio, intro, outro_theme, film_project_id }) =>
   api.post('/film/generate',
-    { script, title, duration_seconds, video_style, aspect_ratio, intro, outro_theme, film_project_id },
+    { script, title, duration_seconds, video_style, aspect_ratio, intro, outro_theme, film_project_id, ...(canReview || {}) },
     { timeout: QUEUE_TIMEOUT }).then(r => r.data);
 
 export const filmGetJob   = (jobId) =>
@@ -123,7 +133,7 @@ export const filmRegeneratePlate = (jobId, name, description) =>
 // Approve the reviewed plan → starts the full render (Phase 3). Returns 202; the
 // job flips to processing and the normal render poll takes over.
 export const filmApproveRender = (jobId) =>
-  api.post(`/film/jobs/${jobId}/approve`, null, { timeout: QUEUE_TIMEOUT }).then(r => r.data);
+  api.post(`/film/jobs/${jobId}/approve`, canReview, { timeout: QUEUE_TIMEOUT }).then(r => r.data);
 
 // ── image-to-film (internal; consent-gated) ──
 // Record acceptance of the image-upload agreement. REQUIRED before any upload —
@@ -181,7 +191,7 @@ export const filmGetProject = (projectId) =>
 // { needed, available, short_by, title, message } shape creditsBlocked() reads,
 // so the caller shows the top-up card instead of a generic error.
 export const filmFinishProject = (projectId) =>
-  api.post(`/film/projects/${projectId}/finish`, null, { timeout: QUEUE_TIMEOUT }).then(r => r.data);
+  api.post(`/film/projects/${projectId}/finish`, canReview, { timeout: QUEUE_TIMEOUT }).then(r => r.data);
 
 export const filmDeleteProject = (projectId) =>
   api.delete(`/film/projects/${projectId}`, { timeout: QUEUE_TIMEOUT }).then(r => r.data);
