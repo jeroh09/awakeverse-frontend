@@ -34,7 +34,9 @@ export const filmMessage  = (session_id, message, target_duration) =>
 // Returns the raw Response so the caller (useFilmAuthoring) reads
 // response.body as a stream of NDJSON lines — see film_routes.py's
 // /assistant/message docstring for the line shapes.
-export const filmMessageStream = async (session_id, message, target_duration, mode) => {
+// about_scene (2026-12-08, ABOUT SCENE): the scene whose picture the user has open — sent BESIDE the
+// message, never inside it; the server tells the assistant for this turn only and does not save it.
+export const filmMessageStream = async (session_id, message, target_duration, mode, about_scene) => {
   const API_BASE = environment.API_BASE_URL;
   const csrf = document.cookie.match(/(?:^|;\s*)av_csrf=([^;]+)/)?.[1] || '';
   const response = await fetch(`${API_BASE}/api/film/assistant/message`, {
@@ -45,7 +47,8 @@ export const filmMessageStream = async (session_id, message, target_duration, mo
     },
     credentials: 'include',
     body: JSON.stringify({ session_id, message, ...(target_duration ? { target_duration } : {}),
-                           ...(mode ? { mode } : {}) }),   // 'edit'|'write'; omitted -> server 'auto'
+                           ...(mode ? { mode } : {}),      // 'edit'|'write'; omitted -> server 'auto'
+                           ...(Number.isInteger(about_scene) && about_scene > 0 ? { about_scene } : {}) }),
   });
 
   if (!response.ok) {

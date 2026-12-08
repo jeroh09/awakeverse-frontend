@@ -90,7 +90,10 @@ export default function useFilmAuthoring(opts = {}) {
     lengthRef.current = Number.isFinite(n) && n > 0 ? n : null;
   }, []);
 
-  const _send = useCallback(async (text, sid, attachment = null) => {
+  // about (2026-12-08, ABOUT SCENE): { scene } — the scene whose picture the user has open. It
+  // rides beside the message to the server and is shown as a small tag on the user's own message
+  // for this visit; the saved message is the words as typed.
+  const _send = useCallback(async (text, sid, attachment = null, about = null) => {
     setError(null);
     // The displayed message shows the user's note + a file chip (attachment),
     // NOT the raw extracted script. The director, however, receives the full
@@ -102,9 +105,10 @@ export default function useFilmAuthoring(opts = {}) {
     // state — on a full reload, adopted history has no tags and folds into
     // the writers' view; the editor's transcript starts clean again.
     const room = (chatMode === 'edit' || (chatMode === 'auto' && editorMode.active)) ? 'edit' : 'write';
+    const aboutScene = about && Number.isInteger(about.scene) && about.scene > 0 ? about.scene : null;
     setMessages(m => [...m, { role: 'me', room, text, attachment: attachment ? {
       filename: attachment.filename, url: attachment.url, file_type: attachment.file_type,
-    } : null }]);
+    } : null, ...(aboutScene ? { about: { scene: aboutScene } } : {}) }]);
     setBusy(true);
     setThinking(true);
     setEditProposal(null);   // a new turn supersedes any unapplied proposal
@@ -122,7 +126,8 @@ export default function useFilmAuthoring(opts = {}) {
     try {
       const pendingLength = lengthRef.current;
       const response = await filmMessageStream(sid, directorText, pendingLength || undefined,
-                                               chatMode === 'auto' ? undefined : chatMode);
+                                               chatMode === 'auto' ? undefined : chatMode,
+                                               aboutScene || undefined);
       // Accepted (a bad length or session fails before the stream starts) → the
       // project now holds it. Keep a newer pick made while this was in flight.
       if (pendingLength && lengthRef.current === pendingLength) lengthRef.current = null;
@@ -250,10 +255,10 @@ export default function useFilmAuthoring(opts = {}) {
     finally { setBusy(false); }
   }, [_send]);
 
-  const send = useCallback((text, attachment = null) => {
+  const send = useCallback((text, attachment = null, about = null) => {
     const sid = sidRef.current;
     if (!sid) { setError('Start a film first.'); return; }
-    return _send(text, sid, attachment);
+    return _send(text, sid, attachment, about);
   }, [_send]);
 
   // Adopt an externally-created/restored session (from POST /projects or GET

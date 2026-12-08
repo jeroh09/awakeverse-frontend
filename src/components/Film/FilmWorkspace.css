@@ -1921,3 +1921,8 @@
 .film-one-about button{appearance:none;background:transparent;border:0;color:#C7D2FE;font-size:14px;line-height:1;cursor:pointer;
   width:22px;height:22px;border-radius:50%;}
 .film-one-about button:hover{background:rgba(99,102,241,.3);color:#fff;}
+/* ABOUT SCENE (2026-12-08): on the user's own message, the scene whose picture was open */
+/* (the user's bubble is set in an italic serif with !important further up, as its "You" label is
+   exempted there; this tag is exempted the same way) */
+.film-workspace .film-msg--me .film-one-tag{display:block;font-family:var(--film-body) !important;font-style:normal !important;
+  font-size:8.5px;font-weight:600;letter-spacing:.6px;color:#A5B4FC;margin:0 0 4px;}

@@ -258,12 +258,16 @@ function ScriptMeta({ meta, editable = false, onSaveScript }) {
 }
 
 function Turn({ role, text, attachment, scriptMeta, editable = false, onSaveScript,
-               adSuggest = false, onStartAd = null, who = 'Director', notOffered = null }) {
+               adSuggest = false, onStartAd = null, who = 'Director', notOffered = null, about = null }) {
   if (role === 'me') {
     return (
       <div className="film-msgwrap film-msgwrap--me">
         <div className="film-msg film-msg--me">
           <div className="film-who">You</div>
+          {about && about.scene != null && (
+            /* ABOUT SCENE: the scene whose picture was open when this was sent */
+            <span className="film-one-tag">About scene {pad2(about.scene)}</span>
+          )}
           {attachment && (
             <a className="film-msg-attach" href={attachment.url || undefined}
                target="_blank" rel="noopener noreferrer">
@@ -525,6 +529,9 @@ export default function WritersRoom({
   isAd = false,                      // this film is an ad → the room is the "Ad room"
   skipReview = false,                // photoreal advert: no cast to check → the CTA makes the advert (onReviewCast = make)
   onStartAd = null,                  // (text) → open a new ad carrying the user's request
+  // ABOUT SCENE (2026-12-08): the scene whose picture is open in the storyboard (null = none)
+  aboutScene = null,
+  onClearAboutScene = () => {},
   canReview = false,                 // "Review episode" button (EPISODE_REVIEW) — episodes with a script
   onReview = () => {},
   review = null,                     // {busy} | {data} | {error}
@@ -552,7 +559,9 @@ export default function WritersRoom({
     const t = text.trim();
     // Allow sending an attachment with no note (the file is the message).
     if (!t && !pendingAttachment) return;
-    onSend(t, pendingAttachment || null);
+    // ABOUT SCENE: the scene on screen goes BESIDE the message (never into its words)
+    if (showAbout) onSend(t, pendingAttachment || null, { scene: aboutScene });
+    else onSend(t, pendingAttachment || null);
     setText('');
     setPendingAttachment(null);
     setAttachNotice(null);
@@ -595,6 +604,8 @@ export default function WritersRoom({
   const atScenes = castPhase === 'scenes_ready' || castPhase === 'scenes_busy' || editorMode.phase === 'scene_review';
   const pfFilm = pictureFirst || !!editorMode.pictureFirst;
   const stage = one ? stageOf({ castPhase, isEditing, aboutScript, atScenes, pictureFirst: pfFilm, scriptReady, busyLabel }) : null;
+  // ABOUT SCENE: the mark on the box while a scene's picture is open (and the chat is not on the script)
+  const showAbout = one && aboutScene != null && !aboutScript && (isEditing || atScenes);
   const ask = (msg) => () => onSend(msg, null);
   const chips = !one ? [] : [
     ...((stage.key === 'write' && scriptReady) || stage.key === 'cast' || stage.key === 'script' ? [
@@ -731,7 +742,8 @@ export default function WritersRoom({
               adSuggest={!!m.adSuggest}
               onStartAd={onStartAd ? () => onStartAd(askedBefore(i)) : null}
               who={one ? 'Assistant' : undefined}
-              notOffered={one ? m.notOffered : null} />
+              notOffered={one ? m.notOffered : null}
+              about={one ? m.about : null} />
             </React.Fragment>
             );
           });
@@ -963,6 +975,13 @@ export default function WritersRoom({
                     title="Back to the film — the script stays as it is">×</button>
           </div>
         )}
+        {showAbout && (
+          <div className="film-one-about">
+            <span>About scene {pad2(aboutScene)}</span>
+            <button type="button" onClick={onClearAboutScene} aria-label={`Take "About scene ${pad2(aboutScene)}" off`}
+                    title="Take this off — your next message is about the whole film. What was said about this scene stays in the chat.">×</button>
+          </div>
+        )}
         <div className="film-inputwrap">
           <AttachButton
             upload={filmUploadAttachment}
@@ -975,7 +994,9 @@ export default function WritersRoom({
             value={text}
             onChange={(e) => { setText(e.target.value); grow(e.target.value ? e.target : taRef.current); }}
             onKeyDown={onKeyDown}
-            placeholder={one ? (aboutScript ? 'Say what to change in the script…' : 'Ask, or say what to change…')
+            placeholder={one ? (aboutScript ? 'Say what to change in the script…'
+                                : showAbout ? `Ask about scene ${pad2(aboutScene)}, or say what to change in it…`
+                                : 'Ask, or say what to change…')
               : isEditing
               ? "Tell the editor what to change — a beat, a line, a whole sequence…"
               : isAd ? "Tell me what to change — a line, the hook, the ending…"

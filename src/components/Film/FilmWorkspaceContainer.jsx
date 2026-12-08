@@ -157,6 +157,12 @@ export default function FilmWorkspaceContainer({
   // the stage overlay) so a click registers visibly the instant it's pressed.
   // Fixes handover §2a: "Regenerate button shows no state".
   const [regenBusyIndex, setRegenBusyIndex] = useState(null);
+  // ABOUT SCENE (2026-12-08): the scene whose picture is open in the storyboard, for the chat's
+  // box ("About scene 03"). `off` = the user took the mark off with ×; opening another scene, or
+  // this one again, brings it back. Nothing said about the scene is lost: this is only the mark.
+  const [about, setAbout] = useState({ scene: null, off: false });
+  const onViewScene = useCallback((n) => setAbout(a => (a.scene === n ? a : { scene: n, off: false })), []);
+  const onClearAboutScene = useCallback(() => setAbout(a => ({ ...a, off: true })), []);
   // Series awareness: seriesId stays `undefined` for a fresh session (we can't
   // know yet) and is set from GET /projects on resume. `null` = confirmed
   // standalone → promotable once rendered; a number = an episode → not promotable.
@@ -849,6 +855,9 @@ export default function FilmWorkspaceContainer({
       sceneBusy={pf ? (job.sceneBusy || null) : null}
       onCorrectScene={pf ? (job.correctScene || null) : null}
       onSceneAsk={pf ? (job.sceneAsk || null) : null}
+      onViewScene={pf ? onViewScene : null}
+      aboutScene={pf && !about.off ? about.scene : null}
+      onClearAboutScene={pf ? onClearAboutScene : null}
       selectedBeat={editing ? editing.index : null}
       progress={job.progress}
       finalUrl={job.outputUrl}

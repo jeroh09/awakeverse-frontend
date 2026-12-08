@@ -72,6 +72,8 @@ export default function FilmWorkspace({
   // step 2: the scene being corrected at the pause ({index, mode, picture}) and the call that corrects one
   sceneBusy = null, onCorrectScene = null,
   onSceneAsk = null,       // step 3: (beatIndex, {mode, note, picture, shoot}) on a finished picture-first film
+  // ABOUT SCENE: the storyboard says which scene's picture is open; the chat's box shows it
+  onViewScene = null, aboutScene = null, onClearAboutScene = () => {},
   selectedBeat = null,
   progress = null,
   finalUrl = null,
@@ -315,6 +317,7 @@ export default function FilmWorkspace({
               sceneBusy={sceneBusy}
               onCorrectScene={onCorrectScene}
               onSceneAsk={onSceneAsk}
+              onViewScene={onViewScene}
               selectedBeat={selectedBeat}
               progress={progress}
               finalUrl={finalUrl}
@@ -379,6 +382,8 @@ export default function FilmWorkspace({
               onReview={onReview}
               review={review}
               onDismissReview={onDismissReview}
+              aboutScene={aboutScene}
+              onClearAboutScene={onClearAboutScene}
               onSend={onSend}
               editorAvailable={editorAvailable}
               filmBeats={beats}

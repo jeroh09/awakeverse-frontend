@@ -1269,6 +1269,7 @@ export default function Storyboard({
   sceneBusy = null,                  // step 2: the scene being corrected at the pause — { index, mode, picture }
   onCorrectScene = null,             // step 2: (sceneIndex, { mode: 'fix'|'redraw'|'undo', note, picture: 'start'|'end' })
   onSceneAsk = null,                 // step 3: (beatIndex, { mode, note, picture, shoot }) on a finished picture-first film
+  onViewScene = null,                // ABOUT SCENE: (sceneIndex | null) — which scene's picture is open, for the chat's box
   selectedBeat = null,
   progress = null,
   finalUrl = null,
@@ -1340,6 +1341,16 @@ export default function Storyboard({
   const [confirmCancel, setConfirmCancel] = useState(false);
   useEffect(() => { if (!sceneGrid) setViewScene(null); if (!sceneReview) setConfirmCancel(false); },
             [sceneGrid, sceneReview]);
+  // ABOUT SCENE (2026-12-08): tell the chat which scene's picture is open, so its box can say
+  // "About scene 03" and the assistant is told. Told again when another scene is opened (or the
+  // arrows move to one), and null when the picture is closed or this storyboard leaves.
+  // The latest callback is read through a ref, so a parent that hands over a new function on
+  // every render cannot start a loop (told → parent re-renders → new function → told again).
+  const shownScene = (sceneGrid || pfEdit) && viewScene != null ? viewScene : null;
+  const onViewSceneRef = useRef(onViewScene);
+  onViewSceneRef.current = onViewScene;
+  useEffect(() => { const tell = onViewSceneRef.current; if (tell) tell(shownScene); }, [shownScene]);
+  useEffect(() => () => { const tell = onViewSceneRef.current; if (tell) tell(null); }, []);
   const total = beats.length;
   const totalSecs = beats.reduce((a, b) => a + (b.seconds || 0), 0);
 
