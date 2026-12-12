@@ -1926,3 +1926,11 @@
    exempted there; this tag is exempted the same way) */
 .film-workspace .film-msg--me .film-one-tag{display:block;font-family:var(--film-body) !important;font-style:normal !important;
   font-size:8.5px;font-weight:600;letter-spacing:.6px;color:#A5B4FC;margin:0 0 4px;}
+
+/* ── PF_LIVE_CLIPS (2026-12-12): a scene's clip on its tile while the film is shot ──
+   Every class here is new. The clip lies over the scene's picture, unseen until it is played; the
+   play button sits on the picture, above the "Click to view" word. */
+.film-scene-vid{opacity:0;pointer-events:none;background:#000;}
+.film-scene-vid.is-on{opacity:1;pointer-events:auto;z-index:4;}
+.film-thumb .film-scene-play{z-index:3;}
+.film-scene-pill.is-shot{color:#a7f3d0;background:rgba(16,185,129,.16);}

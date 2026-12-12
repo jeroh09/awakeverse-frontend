@@ -85,6 +85,8 @@ const PICTURE_FIRST_UI_ON = true;
 //             'working'  the job left the pause and its live manifest has not landed yet
 //             null       nothing is being made
 //   scenes    one cell per Director's shot, in order (picture_first.scene_cells)
+//   shooting  PF_LIVE_CLIPS (2026-12-12): { done, total, finishing? } while the clips are handed on one by
+//             one (picture_first.clip_record) — null when the backend does not hand them on, or not yet
 const allDrawn = (scenes) => Array.isArray(scenes) && scenes.length > 0 && scenes.every(s => s && s.url);
 
 export function pictureFirstOf(manifest, status) {
@@ -107,6 +109,7 @@ export function pictureFirstOf(manifest, status) {
   const extra = (rec.plan_extra && typeof rec.plan_extra === 'object') ? rec.plan_extra : {};
   return { stage: rec.stage || null, inReview, making, scenes,
     lineRisks: Array.isArray(extra.line_risks) ? extra.line_risks : [],
+    shooting: (making === 'shooting' && rec.shooting && typeof rec.shooting === 'object') ? rec.shooting : null,
     error: rec.error || null };
 }
 
@@ -128,7 +131,7 @@ export function pictureFirstKept(kept, jobId, manifest, status) {
   // cast review (a plan with no scene drawn) → its scenes are being drawn
   const shooting = v.inReview || v.making === 'working' || v.making === 'shooting' || allDrawn(v.scenes);
   return { stage: v.stage, inReview: false, making: shooting ? 'shooting' : 'drawing',
-    scenes: v.scenes, lineRisks: v.lineRisks, error: null };
+    scenes: v.scenes, lineRisks: v.lineRisks, shooting: null, error: null };
 }
 
 // manifest → storyboard cells. The backend pushes { plan:[shot skeletons],
@@ -723,7 +726,9 @@ export default function useFilmJob() {
   const contentBlock = (manifest && manifest.block) || null;
   const total = Math.max(expectedRef.current, cells.length);
   const done = cells.filter(c => c.status === 'done').length || Math.round(rawProgress * total);
-  const progress = { done, total, etaText: etaText(done, total) };
+  // PF_LIVE_CLIPS: the record's own count of scenes shot rides the progress the storyboard already gets
+  const pfShooting = (pictureFirst && pictureFirst.shooting) || null;
+  const progress = { done, total, etaText: etaText(done, total), ...(pfShooting ? { shooting: pfShooting } : {}) };
   const jobTitle = (manifest && manifest.source && manifest.source.title) || null;
   const adFinish = (manifest && manifest.ad_finish) || null;
   const adFilmUrl = (manifest && manifest.ad_film_url) || null;

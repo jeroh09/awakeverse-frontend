@@ -37,6 +37,12 @@
 //     Dock ........ scene_review → Cancel (asks first, onCancelReview) / Shoot the film
 //                   (onApproveCast); pfMaking → Live bar from the job's own progress (no
 //                   "N of M": the clips arrive together) + Stop (onStop).
+//   PF_LIVE_CLIPS (2026-12-12; backend switch PF_LIVE_CLIPS, picture_first v1.17): while a picture-first
+//     film is shot, each scene's clip arrives the moment it is made (the live `beats`).
+//     Stage chain . the scene tile plays its clip (SceneClip: a play button on the picture; the
+//                   picture stays the tile's face) and says "Shot".
+//     Dock ........ "N of M shot"; when all are in: "Putting your film together", or at 1080
+//                   "Finishing your film at 1080".
 
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import {
@@ -49,6 +55,11 @@ import AdFinish, { endCardLabel, aiLabelLabel, adFinishState } from './AdFinish'
 const IconRedraw = IconRegenerate;
 
 const pad = n => String(n).padStart(2, '0');
+
+// PF_LIVE_CLIPS (2026-12-12): show a scene's clip on its tile while the film is still being shot, and
+// count the scenes shot in the dock. It only acts when clips do arrive early (the backend's
+// PF_LIVE_CLIPS); until one has, the dock makes no promise either way. false = this file as before.
+const PF_LIVE_CLIPS_UI_ON = true;
 
 // Friendly style labels. Backend "stylized_real" and "realistic" are the same
 // thing and both read as "Realistic" in the UX.
@@ -958,7 +969,39 @@ function ScenePicture({ scene }) {
   </>);
 }
 
-function SceneCell({ scene, beat, making, onOpen, busy = false }) {
+// PF_LIVE_CLIPS: a scene's clip on its tile. The picture stays the tile's face (it is what the clip
+// opens on); a play button sits on it, and the clip is fetched only when it is pressed. A click
+// anywhere else on the tile still opens the scene's picture.
+function SceneClip({ clip, index }) {
+  const ref = useRef(null);
+  const [state, setState] = useState('idle');             // idle | loading | playing
+  useEffect(() => { setState('idle'); }, [clip.url]);
+  const stay = (e) => e.stopPropagation();                // the tile's own click / keys open the picture
+  const play = (e) => {
+    e.stopPropagation();
+    const v = ref.current;
+    if (!v || state !== 'idle') return;
+    setState('loading');
+    try { if (v.currentTime > 0) v.currentTime = 0; } catch (_) {}
+    let p = null;
+    try { p = v.play(); } catch (_) { setState('idle'); return; }
+    if (p && typeof p.then === 'function') p.then(() => setState('playing')).catch(() => setState('idle'));
+    else setState('playing');
+  };
+  return (<>
+    <video ref={ref} className={`film-thumb-vid film-scene-vid${state === 'playing' ? ' is-on' : ''}`} src={clip.url}
+           playsInline preload="none" controls={state === 'playing'} onClick={stay} onKeyDown={stay}
+           onEnded={() => setState('idle')} />
+    {state !== 'playing' && (
+      <button type="button" className="film-play film-scene-play" onClick={play} onKeyDown={stay}
+              aria-label={`Play the clip of scene ${index}`} title="Play this scene's clip">
+        {state === 'loading' ? <span className="film-spin film-spin--sm" /> : <IconPlay s={16} />}
+      </button>
+    )}
+  </>);
+}
+
+function SceneCell({ scene, beat, making, onOpen, busy = false, clip = null }) {
   const st = busy ? { key: 'wait', label: 'Being corrected' } : sceneStatus(scene, making);
   const kind = (beat && beat.kind) || 'pure_visual';
   const speaker = (beat && beat.speaker) || '';
@@ -974,6 +1017,7 @@ function SceneCell({ scene, beat, making, onOpen, busy = false }) {
         {scene.url
           ? <ScenePicture scene={scene} />
           : <IconVisual s={20} />}
+        {clip && scene.url && <SceneClip clip={clip} index={scene.index} />}
         {canOpen && <span className="film-scene-view" aria-hidden="true">Click to view</span>}
         <span className="film-n">{pad(scene.index)}</span>
         {scene.url && scene.end_url && (
@@ -985,6 +1029,7 @@ function SceneCell({ scene, beat, making, onOpen, busy = false }) {
         <div className="film-cfoot-row">
           <span className={`film-badge film-badge--${kind}`}>{kind.replace('_', ' ')}</span>
           <span className={`film-scene-pill is-${st.key}`}>{st.label}</span>
+          {clip && <span className="film-scene-pill is-shot" title="This scene's clip is made">Shot</span>}
         </div>
         {caption && (
           <div className="film-cap">
@@ -1333,6 +1378,22 @@ export default function Storyboard({
   const pfLeftOut = pfEdit ? pfCells.filter(s => s.refusal) : [];
   const sceneGrid = sceneReview || pfLive;
   const pfScenes = Array.isArray(scenes) ? scenes.filter(s => s && s.index != null) : [];
+  // PF_LIVE_CLIPS: while the film is shot, a scene's clip is in the live beats under the scene's own
+  // number — or under the first scene of a clip made for several (the beat's merged_from).
+  const pfShootingNow = PF_LIVE_CLIPS_UI_ON && pfLive && pfMaking === 'shooting';
+  const liveClipOf = (sc) => {
+    if (!pfShootingNow || !sc || sc.index == null) return null;
+    const b = beats.find(x => x.index === sc.index && x.clipUrl)
+      || beats.find(x => x.clipUrl && x.raw && Array.isArray(x.raw.merged_from) && x.raw.merged_from.includes(sc.index));
+    return b ? { url: b.clipUrl, seconds: b.seconds } : null;
+  };
+  const liveToShoot = pfShootingNow ? pfScenes.filter(s => s.url).length : 0;
+  const liveShot = pfShootingNow ? pfScenes.filter(s => s.url && liveClipOf(s)).length : 0;
+  const liveInfo = (pfShootingNow && progress && progress.shooting) || null;   // the record's own count
+  const liveOn = liveShot > 0 || !!liveInfo;              // clips do arrive one by one for this film
+  const liveAllIn = liveOn && ((liveToShoot > 0 && liveShot >= liveToShoot) || !!(liveInfo && liveInfo.finishing)
+    || !!(liveInfo && liveInfo.total > 0 && liveInfo.done >= liveInfo.total));
+  const liveFinishing = liveAllIn && liveInfo && liveInfo.finishing ? String(liveInfo.finishing).replace(/p$/i, '') : null;
   const [viewScene, setViewScene] = useState(null);       // the scene open in the viewer
   const openBeatScene = (beatIndex) => {                   // step 3: a finished film's tile → its scene's picture
     const sc = pfSceneOf(beats.find(x => x.index === beatIndex));
@@ -1433,7 +1494,10 @@ export default function Storyboard({
 
   const sub =
     sceneReview ? `${pfScenes.length} scenes · check before anything is shot`
-    : pfLive ? (pfMaking === 'drawing' ? 'drawing the scenes…' : pfMaking === 'shooting' ? 'shooting the scenes…' : 'working on the scenes…')
+    : pfLive ? (pfMaking === 'drawing' ? 'drawing the scenes…'
+                : liveAllIn ? (liveFinishing ? `finishing the film at ${liveFinishing}…` : 'putting the film together…')
+                : liveOn ? `${liveShot} of ${liveToShoot} scenes shot`
+                : pfMaking === 'shooting' ? 'shooting the scenes…' : 'working on the scenes…')
     : stageState === 'plate_review' ? `${castList.length} characters · check before making the film`
     : stageState === 'review' ? `${total} shots · ~${totalSecs}s · not made yet`
     : stageState === 'render' ? (planningCast ? 'sketching the cast…' : `${(progress && progress.done) || 0}/${(progress && progress.total) || total} rendered`)
@@ -1480,6 +1544,7 @@ export default function Storyboard({
     : drawingCast ? { label: 'Drawing the cast', tone: 'live' }
     : sceneReview ? { label: 'Scene review', tone: 'live' }
     : pfLive ? { label: pfMaking === 'drawing' ? 'Drawing the scenes'
+                        : liveAllIn ? 'Finishing the film'
                         : pfMaking === 'shooting' ? 'Shooting the scenes' : 'Working on the scenes', tone: 'busy' }
     : stageState === 'plate_review' ? { label: 'Cast review', tone: 'live' }
     : stageState === 'review' || adPlanOn ? { label: 'Plan', tone: 'idle' }
@@ -1596,11 +1661,22 @@ export default function Storyboard({
       pfPct = Math.max(1, Math.min(95, Math.round(((p - 0.42) / 0.40) * 100)));
       pctText = `about ${pfPct}%`;
     }
+    // PF_LIVE_CLIPS: once clips arrive one by one, the bar counts scenes — a true figure, not the clock.
+    if (liveOn) {
+      pfPct = liveToShoot ? Math.max(0, Math.min(100, Math.round((liveShot / liveToShoot) * 100))) : null;
+      pctText = liveAllIn ? '' : (pfPct == null ? '' : `${pfPct}%`);
+      if (liveAllIn) pfPct = 100;
+    }
+    const allShot = liveToShoot === 1 ? 'the scene is shot' : `all ${liveToShoot} scenes are shot`;
     const mk = pfMaking === 'drawing'
         ? [p < 0.15 ? 'Planning your scenes' : 'Drawing your scenes',
            (drawnN > 0 && drawnN < pfScenes.length ? `${drawnN} of ${pfScenes.length} drawn · ` : '')
              + 'next, you check them before anything is shot']
-      : pfMaking === 'shooting' ? ['Shooting your scenes', 'the clips arrive together, at the end']
+      : liveAllIn ? (liveFinishing ? [`Finishing your film at ${liveFinishing}`, `${allShot} · this part takes a while`]
+                                   : ['Putting your film together', allShot])
+      : liveOn ? ['Shooting your scenes', `${liveShot} of ${liveToShoot} shot · each clip appears on its scene as it is made`]
+      : pfMaking === 'shooting' ? ['Shooting your scenes', PF_LIVE_CLIPS_UI_ON ? 'you can leave this page — it keeps going'
+                                                                               : 'the clips arrive together, at the end']
       : ['Working on your scenes', 'one moment'];
     dock = (<>
       <div className="film-dock-prog" title="You can leave this page — it keeps going">
@@ -1613,7 +1689,8 @@ export default function Storyboard({
       </div>
       {pfMaking !== 'working' && (
         <button className="film-btn film-btn--ghost film-btn--dock" onClick={onStop}
-                title={pfMaking === 'shooting' ? 'Stop — it takes effect once the clips now being shot are back'
+                title={liveAllIn ? 'Stop — every scene is shot; it takes effect once the film is put together'
+                       : pfMaking === 'shooting' ? 'Stop — it takes effect once the clips now being shot are back'
                                                : 'Stop making this film'}>
           <IconStop s={13} /> Stop
         </button>
@@ -1852,6 +1929,7 @@ export default function Storyboard({
                   <SceneCell key={`scene-${sc.index}`} scene={sc} making={pfMaking}
                              beat={beats.find(b => b.index === sc.index) || null}
                              busy={!!(sceneBusy && sceneBusy.index === sc.index)}
+                             clip={liveClipOf(sc)}
                              onOpen={setViewScene} />
                 ))}
               </div>
