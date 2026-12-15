@@ -1,0 +1,231 @@
+// src/components/Ads/adsApi.js
+// Every route of the Ads API contract v1 (claude/ADS_API_CONTRACT_v1_2026-12-14), on the app's
+// shared axios instance, so the CSRF header (av_csrf → X-CSRF-Token), the cookie credentials and
+// the one-time token refresh all apply, as for films (filmApi.js). The chat streams NDJSON, which
+// axios can't hand back in the browser, so adsChatStream() is a raw fetch with the CSRF header
+// taken from the cookie by hand: the filmMessageStream pattern.
+//
+// ADS_FIXTURES_ON (development on localhost only, adsConfig.js): every call answers from
+// adsFixtures.js (loaded only then) and never reaches the server. A route the samples don't cover
+// yet answers like a route that isn't live: 409 not_ready.
+//
+// Written against the contract as of 15 Dec (backend step 7c and step 8). Where a server from
+// before step 7c leaves a new field out (next_cursor, door_media, look_labels, preview_url,
+// save_url, a word's key), the screens fall back without it.
+//
+// Calls that change an advert answer { ad } (the whole advert), or 202 { ad, job } when they start
+// a job. Errors are axios errors; adsError(e) turns them into one plain sentence.
+
+import api from '../../api';
+import environment from '../../config/environment';
+import { ADS_FIXTURES_ON } from './adsConfig';
+
+const LLM_TIMEOUT = 125000;    // a model call on the server (the story door's check, the brief, the chat)
+const IDEA_TIMEOUT = 250000;   // three concepts or a script: one model call plus a repair or retry
+const QUEUE_TIMEOUT = 30000;   // calls that only start a job (202) or save a field
+
+const data = (r) => r.data;
+// In a production build this is a constant false, so the bundler leaves the samples file out entirely.
+const fx = (name, ...args) => (process.env.NODE_ENV === 'production'
+  ? Promise.reject(new Error('The sample adverts are not in a production build.'))
+  : import('./adsFixtures').then((F) => F.call(name, ...args)));
+const pick = (live, name, ...args) => (ADS_FIXTURES_ON ? fx(name, ...args) : live());
+
+// ── 1. feature and lists ──
+export const adsAvailable = () => pick(() => api.get('/ads/available').then(data), 'available');
+// One page of the list, newest first: { ads: [AdCard], next_cursor, has_more }. Pass the last
+// answer's next_cursor exactly as it came. Without limit: the whole list (up to 200).
+export const adsList = ({ limit, cursor } = {}) => {
+  const params = {};
+  if (limit) params.limit = limit;
+  if (cursor) params.cursor = cursor;
+  return pick(() => api.get('/ads', { params }).then(data), 'list', params);
+};
+
+// ── 2. one advert ──
+// body: { door: 'idea'|'story'|'picture', title?, length?, ratio?, look?, script?, brand_kit_id? }
+// (script: story door only; brand_kit_id left out = the account's default kit, null = no kit)
+export const adsCreate = (body) => pick(() => api.post('/ads', body, { timeout: LLM_TIMEOUT }).then(data), 'create', body);
+export const adsGet = (id) => pick(() => api.get(`/ads/${id}`).then(data), 'get', id);
+// any of { title, length, ratio, look }; 409 locked once shooting has begun
+export const adsPatch = (id, body) => pick(() => api.patch(`/ads/${id}`, body, { timeout: QUEUE_TIMEOUT }).then(data), 'patch', id, body);
+export const adsDelete = (id) => pick(() => api.delete(`/ads/${id}`, { timeout: QUEUE_TIMEOUT }).then(() => true), 'remove', id);
+
+// ── 3. uploads (multipart; the user's own rights confirmed) ──
+export const adsUpload = (id, file, role) => {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('role', role);
+  form.append('rights', '1');
+  return pick(() => api.post(`/ads/${id}/uploads`, form,
+    { timeout: LLM_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }).then(data), 'notYet');
+};
+export const adsDeleteUpload = (id, uid) => pick(() => api.delete(`/ads/${id}/uploads/${uid}`, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+// check a failed or refused picture again → 202 { ad }
+export const adsCheckUpload = (id, uid) => pick(() => api.post(`/ads/${id}/uploads/${uid}/check`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+// "animate my picture": one of the user's checked pictures becomes scene n's picture
+export const adsSceneFromUpload = (id, n, uploadId) => pick(() => api.post(`/ads/${id}/scenes/${n}/picture`, { upload_id: uploadId }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+
+// ── 4. the idea door: the Ad room (same bodies as the old /api/film/projects/<id>/ad/… routes) ──
+export const adsLenses = () => pick(() => api.get('/ads/lenses').then(data), 'notYet');
+export const adsSaveBrief = (id, brief) => pick(() => api.put(`/ads/${id}/brief`, { brief }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsBriefAssist = (id, text) => pick(() => api.post(`/ads/${id}/brief/assist`, { text }, { timeout: LLM_TIMEOUT }).then(data), 'notYet');
+export const adsSaveLenses = (id, { keys = [], custom = '' } = {}) => pick(() => api.put(`/ads/${id}/lenses`, { keys, custom }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsConcepts = (id, { note, replace } = {}) => pick(() => api.post(`/ads/${id}/concepts`,
+  { ...(note ? { note } : {}), ...(Number.isInteger(replace) ? { replace } : {}) }, { timeout: IDEA_TIMEOUT }).then(data), 'notYet');
+export const adsChoose = (id, index) => pick(() => api.post(`/ads/${id}/choose`, { index }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsWriteScript = (id, note) => pick(() => api.post(`/ads/${id}/script`, note ? { note } : {}, { timeout: IDEA_TIMEOUT }).then(data), 'notYet');
+
+// ── 5. the chat ──
+export const adsChatHistory = (id) => pick(() => api.get(`/ads/${id}/chat`).then(data), 'notYet');
+export const adsChatStream = async (id, message, aboutScene = null) => {
+  if (ADS_FIXTURES_ON) return fx('notYet');
+  const csrf = document.cookie.match(/(?:^|;\s*)av_csrf=([^;]+)/)?.[1] || '';
+  const response = await fetch(`${environment.API_BASE_URL}/api/ads/${id}/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': decodeURIComponent(csrf) },
+    credentials: 'include',
+    body: JSON.stringify({ message, about_scene: Number.isInteger(aboutScene) && aboutScene > 0 ? aboutScene : null }),
+  });
+  if (!response.ok) {
+    let body = {};
+    try { body = await response.json(); } catch (_) { /* not JSON */ }
+    const err = new Error(`HTTP ${response.status}`);
+    err.response = { status: response.status, data: body };   // the axios shape, so adsError() reads it
+    throw err;
+  }
+  return response;   // the caller reads response.body as NDJSON lines
+};
+export const adsApplyCard = (id, cardId) => pick(() => api.post(`/ads/${id}/cards/${cardId}/apply`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsDismissCard = (id, cardId) => pick(() => api.post(`/ads/${id}/cards/${cardId}/dismiss`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+
+// ── 6. script, cast, people, words ──
+export const adsSaveScript = (id, script) => pick(() => api.put(`/ads/${id}/script`, { script }, { timeout: LLM_TIMEOUT }).then(data), 'notYet');
+export const adsAddCast = (id, person) => pick(() => api.post(`/ads/${id}/cast`, person, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsPatchCast = (id, key, body) => pick(() => api.patch(`/ads/${id}/cast/${key}`, body, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsDeleteCast = (id, key) => pick(() => api.delete(`/ads/${id}/cast/${key}`, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsSetPeople = (id, mode) => pick(() => api.put(`/ads/${id}/people`, { mode }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+// a word is patched by its stable key (backend question 2); a server from before step 7c has no
+// keys, and then its position is sent instead
+export const adsPatchWord = (id, keyOrIndex, where) => pick(() => api.patch(`/ads/${id}/words/${encodeURIComponent(keyOrIndex)}`, { where }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsAddWord = (id, text, where) => pick(() => api.post(`/ads/${id}/words`, { text, where }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+
+// ── 7. scenes ──
+export const adsPlanScenes = (id) => pick(() => api.post(`/ads/${id}/scenes/plan`, null, { timeout: LLM_TIMEOUT }).then(data), 'notYet');
+export const adsDrawScenes = (id) => pick(() => api.post(`/ads/${id}/scenes/draw`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsApproveScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/approve`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsUnapproveScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/unapprove`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsFixScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scenes/${n}/fix`, { note }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsRedrawScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scenes/${n}/redraw`, note ? { note } : {}, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsUndoScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/undo`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsEstimate = (id) => pick(() => api.get(`/ads/${id}/estimate`).then(data), 'notYet');
+
+// ── 8–9. shoot, and redo one scene ──
+export const adsShoot = (id) => pick(() => api.post(`/ads/${id}/shoot`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsReshoot = (id, n, confirmNewPeople = false) => pick(() => api.post(`/ads/${id}/scenes/${n}/reshoot`,
+  confirmNewPeople ? { confirm_new_people: true } : {}, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+
+// ── 12. Stop: whatever is being made (backend question 4). Filming stops after the clip being filmed
+// now (job stays processing with "Stopping after the clip being filmed now." until then); drawing,
+// a new take and a finish stop at once. 409 nothing_running when nothing is being made.
+export const adsCancelJob = (id) => pick(() => api.post(`/ads/${id}/job/cancel`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'cancel', id);
+
+// ── 11. brand kits: saved on the account (20 at most, one the default). A new advert copies the
+// default kit when it is made; from then on its copy is its own, so changing a kit never touches
+// adverts already made. 503 brand_kits_unavailable until the server's table is made.
+export const adsBrandKits = () => pick(() => api.get('/ads/brand-kits').then(data), 'kits');               // { kits, max }
+// body: { name, from_ad?, is_default?, …any field PATCH takes } → 201 { kit }; 409 too_many past the max
+export const adsCreateKit = (body) => pick(() => api.post('/ads/brand-kits', body, { timeout: QUEUE_TIMEOUT }).then(data), 'kitCreate', body);
+export const adsGetKit = (kid) => pick(() => api.get(`/ads/brand-kits/${kid}`).then(data), 'kitGet', kid);
+// any of { name, brand_color, accent_color (null clears), words {offer, cta, url}, finish {end_card,
+// ai_label, captions, show_name}, narrator_voice, branding, product_id, is_default: true } → { kit }
+export const adsPatchKit = (kid, body) => pick(() => api.patch(`/ads/brand-kits/${kid}`, body, { timeout: QUEUE_TIMEOUT }).then(data), 'kitPatch', kid, body);
+export const adsDeleteKit = (kid) => pick(() => api.delete(`/ads/brand-kits/${kid}`, { timeout: QUEUE_TIMEOUT }).then(data), 'kitDelete', kid);
+// PNG, JPEG or WebP, 5 MB at most, the user's own (rights=1) → { kit }
+export const adsKitLogo = (kid, file) => {
+  const form = new FormData();
+  form.append('logo', file);
+  form.append('rights', '1');
+  return pick(() => api.post(`/ads/brand-kits/${kid}/logo`, form, { timeout: LLM_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }).then(data), 'kitLogo', kid, file);
+};
+export const adsDeleteKitLogo = (kid) => pick(() => api.delete(`/ads/brand-kits/${kid}/logo`, { timeout: QUEUE_TIMEOUT }).then(data), 'kitLogoDelete', kid);
+// Keep a picture from an advert: { ad_id, source: 'product'|'scene'|'upload', n? (scene number or
+// upload id), role?: 'product'|'place', name? } → 201 { kit, picture_id }. 24 pictures at most.
+export const adsAddKitPicture = (kid, body) => pick(() => api.post(`/ads/brand-kits/${kid}/pictures`, body, { timeout: LLM_TIMEOUT }).then(data), 'kitPicture', kid, body);
+export const adsRenameKitPicture = (kid, pid, name) => pick(() => api.patch(`/ads/brand-kits/${kid}/pictures/${pid}`, { name }, { timeout: QUEUE_TIMEOUT }).then(data), 'kitPictureRename', kid, pid, name);
+export const adsDeleteKitPicture = (kid, pid) => pick(() => api.delete(`/ads/brand-kits/${kid}/pictures/${pid}`, { timeout: QUEUE_TIMEOUT }).then(data), 'kitPictureDelete', kid, pid);
+
+// ── 11. this advert's brand kit: copy a kit in (kit_id) or leave it (null) → { ad, told } ──
+export const adsSetBrand = (id, kitId) => pick(() => api.put(`/ads/${id}/brand`, { kit_id: kitId }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+
+// ── 10. finish and package ──
+export const adsSaveFinish = (id, choices) => pick(() => api.put(`/ads/${id}/finish`, choices, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsSavePackage = (id, choices) => pick(() => api.put(`/ads/${id}/package`, choices, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');   // { cut_6s?, other_shape? }
+export const adsSaveLogo = (id, file) => {
+  const form = new FormData();
+  form.append('logo', file);
+  form.append('rights', '1');
+  return pick(() => api.post(`/ads/${id}/logo`, form, { timeout: LLM_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }).then(data), 'notYet');
+};
+export const adsDeleteLogo = (id) => pick(() => api.delete(`/ads/${id}/logo`, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsRunFinish = (id) => pick(() => api.post(`/ads/${id}/finish/run`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+// Downloads (backend question 9). version: advert | cut_6s | other_shape | film.
+// adsDownload → { url, filename, save_url }: url is the public CDN file (play or link it);
+// save_url is a signed link, valid for an hour, that saves the file under filename.
+export const adsDownload = (id, version) => pick(() => api.get(`/ads/${id}/download`, { params: { version } }).then(data), 'download', id, version);
+// Save one version: open save_url directly (no fetch, no blob). A server from before step 7c gives
+// no save_url, and then the file itself is opened. `open` is for tests.
+export async function adsSaveFile(id, version, open = (u) => window.location.assign(u)) {
+  const r = await adsDownload(id, version);
+  const target = (r && (r.save_url || r.url)) || null;
+  if (target) open(target);
+  return r;
+}
+// A plain link that saves the file: the API redirects to save_url (a top-level link carries the cookie).
+export const adsDownloadLink = (id, version) => `${environment.API_BASE_URL}/api/ads/${id}/download?version=${encodeURIComponent(version)}&go=1`;
+
+// ── errors in plain words ──
+const BY_CODE = {
+  not_found: 'That advert could not be found.',
+  locked: 'The length, frame and look are fixed once shooting has begun.',
+  not_ready: 'That part isn’t ready yet.',
+  ads_render_off: 'Making adverts is switched off for now. Please try again later.',
+  insufficient_credits: 'You need more credits for this.',
+  people_new: 'This scene’s people will look different now: the 24 hours to keep them have passed.',
+  nothing_running: 'Nothing is being made just now.',
+  busy: 'Something is being made for this advert. Wait for it to finish, or stop it.',
+  refused: 'That can’t be made as asked.',
+  brand_kits_unavailable: 'Brand kits aren’t ready on the server yet. Adverts still work without one.',
+  too_many: 'That’s the most there can be.',
+  bad_color: 'That colour isn’t one we can use. Use a colour like #1F3A2E.',
+  bad_name: 'Give it a name.',
+  rights_required: 'Please confirm the picture is yours to use.',
+  bad_image: 'That file isn’t a picture we can use. Use a PNG, JPEG or WebP.',
+  too_large: 'That file is too big.',
+  storage_failed: 'The file couldn’t be stored just now. Please try again.',
+};
+export function adsError(e, fallback = 'Something went wrong. Please try again.') {
+  const status = e && e.response && e.response.status;
+  const body = (e && e.response && e.response.data) || {};
+  if (e && e.code === 'ECONNABORTED') return 'That took longer than expected. It may still be working, so give it a moment.';
+  if (typeof body.error === 'string' && body.error.trim() && body.code) return body.error;   // the server's own sentence
+  if (body.code && BY_CODE[body.code]) return BY_CODE[body.code];
+  if (status === 401 || status === 403) return 'Your session has ended. Please refresh the page and try again.';
+  if (status === 404) return BY_CODE.not_found;
+  if (status === 429) return 'The service is busy. Try again in a moment.';
+  if (/network|timeout/i.test(String(e && e.message))) return 'The connection dropped. Please try again.';
+  return fallback;
+}
+
+// A 402 (only Shoot gives one) carries { error, code, needed, available, short_by, title, message,
+// action: "top_up" } (backend question 5). `error` is our plain sentence, `code` the machine code.
+export function adsCreditsBlocked(e) {
+  const status = e && e.response && e.response.status;
+  const body = (e && e.response && e.response.data) || {};
+  if (status !== 402 && body.code !== 'insufficient_credits') return { blocked: false };
+  return {
+    blocked: true, needed: body.needed, available: body.available, shortBy: body.short_by,
+    title: body.title || 'Not enough credits', message: body.message || body.error || BY_CODE.insufficient_credits,
+    action: body.action || 'top_up',
+  };
+}

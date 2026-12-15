@@ -4,6 +4,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import api from '../api';
+import { ADS_UI_ON } from '../components/Ads/adsConfig';
 
 const AppViewContext = createContext();
 
@@ -15,7 +16,9 @@ export const VIEW_STATES = {
   STORY_MODE: 'story_mode',  // NEW
   VERSE_STUDIO: 'verse_studio',  // 🔹 Workspace / Verse Studio tab
   PODCAST_STUDIO: 'podcast_studio',  // 🎙️ Podcast Studio
-  FILM: 'film'  // 🎬 Film — own top-level mode (free-form film workspace)
+  FILM: 'film',  // 🎬 Film — own top-level mode (free-form film workspace)
+  // Ads — the Ad studio, its own top-level place. Only while ADS_UI_ON (off = exactly as before).
+  ...(ADS_UI_ON ? { ADS: 'ads' } : {})
 };
 
 const STORAGE_KEY = 'awakeverse_discovered_characters';
@@ -132,7 +135,8 @@ const VIEW_TO_HASH_MAP = {
   [VIEW_STATES.STORY_MODE]: 'stories',
   [VIEW_STATES.VERSE_STUDIO]: 'workspace',  // 🔹 URL: #workspace
   [VIEW_STATES.PODCAST_STUDIO]: 'studio',   // 🎙️ URL: #studio
-  [VIEW_STATES.FILM]: 'film'                // 🎬 URL: #film
+  [VIEW_STATES.FILM]: 'film',               // 🎬 URL: #film
+  ...(ADS_UI_ON ? { [VIEW_STATES.ADS]: 'ads' } : {})  // URL: #ads (sub-pages: #ads/adverts, #ads/kit, #ads/ad/<id>)
 };
 
 /**
@@ -168,7 +172,8 @@ function getViewFromHash(hashString) {
     'studio': VIEW_STATES.PODCAST_STUDIO,
     'podcast_studio': VIEW_STATES.PODCAST_STUDIO,  // Alias
 
-    'film': VIEW_STATES.FILM  // 🎬 Film mode
+    'film': VIEW_STATES.FILM,  // 🎬 Film mode
+    ...(ADS_UI_ON ? { 'ads': VIEW_STATES.ADS } : {})  // Ads (Ad studio)
   };
   return HASH_TO_VIEW_MAP[baseView] || VIEW_STATES.CHAT;
 }

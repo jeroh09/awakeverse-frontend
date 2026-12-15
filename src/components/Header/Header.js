@@ -11,6 +11,8 @@ import { useUser } from '../../contexts/UserContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppView } from '../../contexts/AppViewContext';
 import ProfileButton from '../ProfileButton';
+import { ADS_UI_ON } from '../Ads/adsConfig';
+import useAdsAvailable from '../Ads/useAdsAvailable';
 
 // ─── Nav Icons (inline SVG, indigo glow) ─────────────────────────────────────
 
@@ -142,6 +144,23 @@ const FilmIcon = ({ className }) => (
   </svg>
 );
 
+// Ads (Ad studio) — a megaphone, same stroke and glow as the others
+const AdsIcon = ({ className }) => (
+  <svg className={className} width="16" height="16" viewBox="0 0 24 24" fill="none">
+    <defs>
+      <filter id="adsGlow" x="-50%" y="-50%" width="200%" height="200%">
+        <feDropShadow dx="0" dy="0" stdDeviation="2.2" floodColor="#6366f1" floodOpacity="0.65" />
+      </filter>
+    </defs>
+    <path d="M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1z"
+      stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" filter="url(#adsGlow)" />
+    <path d="M7 15l1.2 4.2a1 1 0 0 0 1 .8H10"
+      stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" opacity="0.85" filter="url(#adsGlow)" />
+    <path d="M17 9.5a3.5 3.5 0 0 1 0 5M19.5 7a7 7 0 0 1 0 10"
+      stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" opacity="0.8" filter="url(#adsGlow)" />
+  </svg>
+);
+
 const GetStartedIcon = ({ className }) => (
   <svg className={className} width="16" height="16" viewBox="0 0 24 24" fill="none">
     <defs>
@@ -209,6 +228,11 @@ export default function Header() {
 
   const [isSidebarOpen,  setIsSidebarOpen]  = useState(false);
 
+  // Ads (Ad studio): shown only with ADS_UI_ON and when GET /api/ads/available answers (one call
+  // per page load, shared). Off → no item, the menu exactly as before.
+  const adsAvail = useAdsAvailable();
+  const adsOn = ADS_UI_ON && adsAvail.status === 'on' && !!(viewContext && viewContext.VIEW_STATES.ADS);
+
   const showNavigation = isAuthenticated && !!viewContext;
 
   // ── Close panel on Escape ─────────────────────────────────────────────────
@@ -230,6 +254,9 @@ export default function Header() {
         { key: 'create',        label: 'Create',    icon: CreateIcon,        viewState: viewContext.VIEW_STATES.CREATOR_DASHBOARD },
         { key: 'scenarios',     label: 'Dialogue',  icon: ScenariosIcon,     viewState: viewContext.VIEW_STATES.SCENARIOS },
         { key: 'film',          label: 'Film',      icon: FilmIcon,          viewState: viewContext.VIEW_STATES.FILM },
+        ...(adsOn ? [
+        { key: 'ads',           label: 'Ads',       icon: AdsIcon,           viewState: viewContext.VIEW_STATES.ADS },
+        ] : []),
         { key: 'podcastStudio', label: 'Studio',    icon: PodcastStudioIcon, viewState: viewContext.VIEW_STATES.PODCAST_STUDIO },
         { key: 'verseStudio',   label: 'Workspace', icon: VerseStudioIcon,   viewState: viewContext.VIEW_STATES.VERSE_STUDIO },
       ];
@@ -241,7 +268,7 @@ export default function Header() {
     // Story + Workspace intentionally NOT shown here for now — they remain in
     // navItems above so their routes (#stories / #workspace) still resolve and
     // the views stay in-app, just off the sidebar until they're ready.
-    { key: 'productivity', label: 'Productivity', items: ['create', 'scenarios', 'film', 'podcastStudio'] },
+    { key: 'productivity', label: 'Productivity', items: ['create', 'scenarios', 'film', 'ads', 'podcastStudio'] },
   ];
 
   // ── Handlers — all original logic preserved ───────────────────────────────
@@ -271,9 +298,10 @@ export default function Header() {
   // ✅ Profile menu — handled entirely by ProfileButton + ProfileMenuConfig
   // No navigation logic needed here; ProfileButton owns routes, logout, dark mode
 
+  // (Fixed 14 Dec: this also called setIsProfileOpen, which no longer exists here since the
+  // profile menu moved to ProfileButton, so every close threw a ReferenceError.)
   const closeSidebar = useCallback(() => {
     setIsSidebarOpen(false);
-    setIsProfileOpen(false);
   }, []);
 
   // ── User data ─────────────────────────────────────────────────────────────

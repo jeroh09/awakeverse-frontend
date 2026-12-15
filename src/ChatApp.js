@@ -3,7 +3,7 @@
 // ✅ ONBOARDING: Gate for new users + overlay via sidebar "Get Started"
 // ✅ CTRL+A: Global launcher overlay — opens from any view, Escape or button to dismiss
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, Suspense, lazy } from 'react';
 import { useSocket } from './contexts/WebSocketContext';
 import { useCharacter } from './contexts/CharacterContext';
 import { useUser } from './contexts/UserContext';
@@ -32,6 +32,12 @@ import FilmMode from './components/Film/FilmMode';
 import OnboardingFlow, { isOnboardingComplete } from './components/Onboarding/OnboardingFlow';
 import './components/LauncherOverlay/LauncherOverlay.css';
 import './styles.css';
+import { ADS_UI_ON } from './components/Ads/adsConfig';
+import useAdsAvailable from './components/Ads/useAdsAvailable';
+
+// Ads (Ad studio): loaded only when it is opened, so with Ads off or unused none of its code, CSS
+// or fonts load. ADS_UI_ON false → this file behaves exactly as before.
+const AdsMode = lazy(() => import('./components/Ads/AdsMode'));
 
 function useMediaQuery(maxWidth) {
   const query = `(max-width: ${maxWidth}px)`;
@@ -279,6 +285,15 @@ export default function ChatApp() {
   const isMobile = useMediaQuery(600);
   const socket = useSocket();
 
+  // Ads: GET /api/ads/available, once per page load (shared with the Header). Not on for this user
+  // (404, switch off, error) → #ads goes back to chat, replacing the history entry.
+  const adsAvail = useAdsAvailable();
+  useEffect(() => {
+    if (ADS_UI_ON && currentView === VIEW_STATES.ADS && adsAvail.status === 'off') {
+      switchView(VIEW_STATES.CHAT, { replace: true });
+    }
+  }, [currentView, adsAvail.status, switchView, VIEW_STATES]);
+
   useEffect(() => {
     if (!socket) return;
     const handleConnect = () => console.log('[ChatApp] WebSocket connected:', socket.id);
@@ -511,6 +526,14 @@ export default function ChatApp() {
       {currentView === VIEW_STATES.FILM && (
         <div className="film-mode-view-container">
           <FilmMode />
+        </div>
+      )}
+
+      {ADS_UI_ON && currentView === VIEW_STATES.ADS && adsAvail.status === 'on' && (
+        <div className="ads-mode-view-container">
+          <Suspense fallback={null}>
+            <AdsMode />
+          </Suspense>
         </div>
       )}
 
