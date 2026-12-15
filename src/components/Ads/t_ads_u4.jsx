@@ -201,7 +201,8 @@ describe('the script, then the scenes', () => {
     expect(within(panel).getByRole('tab', { name: /Who speaks/ }).textContent).toBe('Who speaks2');
     expect(within(panel).getByText('Working on the script')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Plan the scenes →' }));
-    await waitFor(() => expect(screen.getByText(/The scene board goes here/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Your scenes' })).toBeTruthy());
+    await screen.findByText('credits');   // the dock has its price
     expect((await adNow(15006)).scenes).toHaveLength(3);
   });
 

@@ -5,7 +5,7 @@
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
-export default function AdsSheet({ title, onClose, children, wide = false, labelId = 'ads-sheet-title' }) {
+export default function AdsSheet({ title, onClose, children, wide = false, labelId = 'ads-sheet-title', className = '' }) {
   const box = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -21,7 +21,7 @@ export default function AdsSheet({ title, onClose, children, wide = false, label
   }, []);
   return createPortal(
     <div className="ads-root-sheet ads-sheet-scrim" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`ads-sheet${wide ? ' is-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelId}
+      <div className={`ads-sheet${wide ? ' is-wide' : ''}${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-labelledby={labelId}
            tabIndex={-1} ref={box}>
         <div className="ads-sheet-head">
           <h2 id={labelId}>{title}</h2>

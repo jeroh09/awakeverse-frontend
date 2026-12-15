@@ -164,7 +164,8 @@ describe('from a story', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Your script' }).value).toMatch(/^TITLE: MARRO/));
     fireEvent.click(screen.getByRole('button', { name: 'Plan the scenes →' }));
-    await waitFor(() => expect(screen.getByText(/The scene board goes here/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Your scenes' })).toBeTruthy());
+    await screen.findByText('credits');   // the dock has its price
     expect(screen.getByText(/The close-up is a label shot of 4 s/)).toBeTruthy();
     const track = screen.getByRole('navigation', { name: 'Where this advert is' });
     expect(within(track).getByText(/Pictures/).closest('span').className).toMatch(/is-on/);
@@ -254,7 +255,8 @@ describe('from a picture', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(within(card).getByText('✓ Applied')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Plan the scenes →' }));
-    await waitFor(() => expect(screen.getByText(/The scene board goes here/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Your scenes' })).toBeTruthy());
+    await screen.findByText('credits');   // the dock has its price
     const ad = (await api.adsGet(15001)).ad;
     expect(ad.stage).toBe('scenes_planned');
     expect(ad.scenes.map((s) => s.kind)).toEqual(['montage', 'montage', 'label']);

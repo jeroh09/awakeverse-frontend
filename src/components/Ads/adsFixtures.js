@@ -12,7 +12,7 @@
 // Changes made here (create, patch, delete) last until the page is reloaded.
 
 // delay: every answer; streamMs: between the chat's lines; checkMs: how long a picture is "checked".
-export const settings = { delay: 250, streamMs: 35, checkMs: 1600 };
+export const settings = { delay: 250, streamMs: 35, checkMs: 1600, drawMs: 900, filmMs: 1400, credits: 1240 };
 
 const H = 3600 * 1000;
 const at = (hoursAgo) => new Date(Date.now() - hoursAgo * H).toISOString();
@@ -112,6 +112,8 @@ const sampleAds = () => [
   base({
     id: 15003, title: 'TALVO, bought in its own shop', door: 'picture', stage: 'scene_review', length: 20, film_seconds: 17,
     updated_at: at(5), people: 'hands',
+    uploads: [{ id: 'u_talvo1', role: 'product', name: 'talvo_speaker.jpg', url: P.talvo, small_url: P.talvo, status: 'ready', note: null, words: ['TALVO'], painted: false },
+      { id: 'u_talvo2', role: 'logo', name: 'talvo_logo.png', url: P.talvo, small_url: P.talvo, status: 'ready', note: null, words: ['TALVO'], painted: false }],
     cast: [{ key: 'shop_assistant', name: 'Shop assistant', role: 'character', seen_as: 'hands', look: 'Oatmeal knit sleeves',
       voice: 'Soft woman, 20s, Irish accent', lip_sync: false, kept_24h: false, lines: [{ scene: 5, text: 'Enjoy your mornings.' }] },
     narrator([{ scene: 1, text: 'Mornings start here.' }, { scene: 7, text: 'TALVO. Your mornings, heard.' }])],
@@ -119,13 +121,14 @@ const sampleAds = () => [
       word('GOOD MORNING', 'screen_shot', 'photo', [7], 'On the speaker’s display.'),
       word('Shop now · talvo.com', 'end_card', 'brief', [], 'Drawn exactly.')],
     scenes: [
-      scene(1, 'montage', 'Street at dusk, TALVO above the door', P.talvo, { approved: true, line: { speaker: 'narrator', name: 'Narrator', text: 'Mornings start here.' } }),
-      scene(2, 'montage', 'Inside: an open floor, four speakers on stands', P.talvo, { approved: true }),
-      scene(3, 'montage', 'A hand touches the speaker’s glowing display', P.talvo, { approved: true }),
-      scene(4, 'montage', 'Paying: a phone held to the card reader', P.talvo, { approved: true }),
-      scene(5, 'montage', 'The TALVO bag handed across the counter', P.talvo, { approved: true, line: { speaker: 'shop_assistant', name: 'Shop assistant', text: 'Enjoy your mornings.' } }),
-      scene(6, 'montage', 'At home: the speaker on a shelf, morning light', P.talvo, { picture: { status: 'ready', url: P.talvo, small_url: P.talvo, note: null, versions: 2 } }),
-      scene(7, 'screen', 'Close-up: TALVO, GOOD MORNING on the display', P.talvo, { seconds: 5, line: { speaker: 'narrator', name: 'Narrator', text: 'TALVO. Your mornings, heard.' } }),
+      scene(1, 'montage', 'Street at dusk, TALVO above the door', scenePic(1, 1), { approved: true, line: { speaker: 'narrator', name: 'Narrator', text: 'Mornings start here.' } }),
+      scene(2, 'montage', 'Inside: an open floor, four speakers on stands', scenePic(2, 1), { approved: true }),
+      scene(3, 'montage', 'A hand touches the speaker’s glowing display', scenePic(3, 1), { approved: true }),
+      scene(4, 'montage', 'Paying: a phone held to the card reader', scenePic(4, 1), { approved: true }),
+      scene(5, 'montage', 'The TALVO bag handed across the counter', scenePic(5, 1), { approved: true, line: { speaker: 'shop_assistant', name: 'Shop assistant', text: 'Enjoy your mornings.' } }),
+      scene(6, 'montage', 'At home: the speaker on a shelf, morning light', scenePic(6, 1), { picture: { status: 'ready', url: scenePic(6, 2), small_url: scenePic(6, 2), note: null, versions: 2, history: [scenePic(6, 1)] } }),
+      scene(7, 'screen', 'Close-up: TALVO, GOOD MORNING on the display', scenePic(7, 1), { seconds: 5,
+        picture: { status: 'ready', url: scenePic(7, 1), small_url: scenePic(7, 1), end_url: poster('#141B2E', '#6E8BFF', 'GOOD MORNING'), note: null, versions: 1 }, line: { speaker: 'narrator', name: 'Narrator', text: 'TALVO. Your mornings, heard.' } }),
     ],
     estimate: { credits: 186, film_seconds: 15, shoot_seconds: 16, calls: 2, shot_seconds: 5, end_card_seconds: 3, speakers: 2, lines: 3, can_shoot: false, blockers: ['2 scenes are not approved yet.'] },
     job: { id: 3, kind: 'draw', status: 'stopped', progress: 0.7, message: 'Drawing was stopped. The pictures already drawn are kept.', error: null },
@@ -434,7 +437,16 @@ const checkFor = (ad) => {
 const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 
 // What the sample assistant says to a message: a reply, and maybe a card or a "told" line.
-function sampleReply(ad, message) {
+function sampleReply(ad, message, about = null) {
+  const sc = about != null ? (ad.scenes || []).find((x) => x.n === Number(about)) : null;
+  if (sc && sc.picture.status === 'ready') {
+    const fresh = /\b(again|fresh|new picture|start over)\b/i.test(message);
+    return fresh
+      ? { text: `I can draw scene ${sc.n} again from its words, with your note. It costs nothing, and the scene will need approving again.`,
+        cards: [cardOf('picture_redraw', `Scene ${sc.n} · picture`, `Draw it again: ${message}`, 'Draws this picture again. Free. Nothing is filmed.', { scene: sc.n, note: message })] }
+      : { text: `Here’s a fix for scene ${sc.n}. It keeps the picture and changes only what your note says.`,
+        cards: [cardOf('picture_fix', `Scene ${sc.n} · picture`, `Fix: ${message}`, 'Changes this picture only. Free. Nothing is filmed.', { scene: sc.n, note: message })] };
+  }
   const n = /\b(\d{1,2})\s*(?:s|sec|seconds?)\b/i.exec(message);
   if (n) {
     const value = Number(n[1]);
@@ -487,6 +499,15 @@ function applyCard(ad, card) {
     case 'words': {
       const w = ad.words.find((x) => x.text === card.text);
       if (w) w.where = card.value; else ad.words.push(word(card.text, card.value, 'chat', [], null));
+      return null;
+    }
+    case 'picture_fix':
+    case 'picture_redraw': {
+      const sc = (ad.scenes || []).find((x) => x.n === card.scene);
+      if (!sc || sc.picture.status !== 'ready') return fail(409, 'not_ready', 'There are no pictures to change yet.');
+      if (filmingBegun(ad)) return fail(409, 'locked', 'The scenes are fixed once filming has begun.');
+      if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn. Wait for them, or stop them.');
+      startDraw(ad, [sc.n], `${card.kind === 'picture_fix' ? 'Fixed' : 'Drawn again'}: ${card.note}`);
       return null;
     }
     default:
@@ -547,7 +568,7 @@ const talkRoutes = {
       ideaOf(ad.idea);
       say({ type: 'ad', ad });
     }
-    const reply = ad.door === 'idea' && ad.idea && ad.idea.chosen == null ? roomReply(ad) : sampleReply(ad, message);
+    const reply = ad.door === 'idea' && ad.idea && ad.idea.chosen == null ? roomReply(ad) : sampleReply(ad, message, about);
     const words = reply.text.split(/(?<= )/);
     for (const w of words) {
       if (signal && signal.aborted) return { stopped: true };
@@ -606,6 +627,7 @@ const talkRoutes = {
     if (!hasScenes(ad.script)) return fail(409, 'not_ready', 'Ask the assistant to set your words out as scenes first.');
     const blocks = ad.script.split(/\n(?=\s*VISUAL:)/).filter((b) => /^\s*VISUAL:/.test(b));
     const each = Math.max(1.2, Math.round((ad.film_seconds / blocks.length) * 10) / 10);
+    const before = new Map((ad.scenes || []).map((sc) => [sc.what, sc]));   // unchanged scenes keep their pictures
     ad.scenes = blocks.map((b, i) => {
       const lines = b.trim().split('\n');
       const what = lines[0].replace(/^\s*VISUAL:\s*/, '').trim();
@@ -614,11 +636,13 @@ const talkRoutes = {
       return {
         n: i + 1, kind: label ? 'label' : 'montage', what, seconds: label ? 4 : each,
         line: spoken ? { speaker: spoken[1].toLowerCase().replace(/ /g, '_'), name: spoken[1][0] + spoken[1].slice(1).toLowerCase(), text: spoken[2] } : null,
-        picture: { status: 'waiting', url: null, small_url: null, note: null, versions: 0 },
-        approved: false, clip: { status: 'waiting', url: null, reason: null },
+        picture: before.has(what) ? before.get(what).picture : { status: 'waiting', url: null, small_url: null, note: null, versions: 0 },
+        approved: before.has(what) ? before.get(what).approved : false, clip: { status: 'waiting', url: null, reason: null },
       };
     });
-    ad.stage = 'scenes_planned'; ad.scenes_stale = false;
+    ad.stage = ad.scenes.every((sc) => sc.picture.status === 'ready') ? 'scene_review' : 'scenes_planned';
+    ad.scenes_stale = false;
+    reckon(ad);
     ad.check = checkFor(ad);
     ad.updated_at = new Date().toISOString();
     const told = ad.scenes.some((x) => x.kind === 'label') ? ['The close-up is a label shot of 4 s, so the other scenes share the rest.'] : [];
@@ -911,6 +935,208 @@ const ideaRoutes = {
   },
 };
 
+// ── the scene board (contract sections 7 and 8) ──
+const SCENE_COLOURS = [['#FF9A6B', '#6B4AA0'], ['#FFC43D', '#3A1A16'], ['#2EC4B6', '#14576F'], ['#FF4F8B', '#2A1650'],
+  ['#6E8BFF', '#141B2E'], ['#F6B07A', '#A85A2A'], ['#FFE9A8', '#3E9E6A']];
+const scenePic = (n, v) => { const [a, b] = SCENE_COLOURS[(n + v * 3) % SCENE_COLOURS.length]; return poster(a, b, v > 1 ? `SCENE ${n} · ${v}` : `SCENE ${n}`); };
+let jobN = 40;
+const running = (ad) => !!(ad.job && ['queued', 'processing'].includes(ad.job.status));
+// The estimate, as the server works it out (contract section 2): what is filmed, and what is still to do.
+function reckon(ad) {
+  const S = ad.scenes || [];
+  let calls = 0; let shoot = 0; let run = 0; let shot = 0;
+  const close = () => { if (run > 0) { calls += 1; shoot += Math.min(15, Math.max(4, Math.ceil(run))); run = 0; } };
+  S.forEach((sc) => {
+    if (sc.kind === 'montage') { run += sc.seconds; } else { close(); calls += 1; shoot += Math.min(15, Math.max(4, Math.ceil(sc.seconds))); shot += sc.seconds; }
+  });
+  close();
+  const blockers = [];
+  const noPicture = S.filter((sc) => sc.picture.status !== 'ready').length;
+  const notApproved = S.filter((sc) => sc.picture.status === 'ready' && !sc.approved).length;
+  if (!S.length) blockers.push('Plan the scenes first.');
+  if (ad.scenes_stale) blockers.push('The script changed: plan the scenes again.');
+  if (running(ad) && ad.job.kind === 'shoot') blockers.push('The advert is being filmed.');
+  else if (['shot', 'finishing', 'finished'].includes(ad.stage)) blockers.push('This advert has been filmed. Make a new take of a scene instead.');
+  else {
+    if (running(ad)) blockers.push('Pictures are being drawn.');
+    if (noPicture) blockers.push(`${noPicture} scene${noPicture > 1 ? 's' : ''} still need${noPicture > 1 ? '' : 's'} a picture.`);
+    if (notApproved) blockers.push(`${notApproved} scene${notApproved > 1 ? 's are' : ' is'} not approved yet.`);
+  }
+  const speakers = new Set(S.filter((sc) => sc.line).map((sc) => sc.line.speaker)).size;
+  ad.estimate = { credits: null, film_seconds: ad.film_seconds, shoot_seconds: shoot, calls, shot_seconds: shot, end_card_seconds: ad.end_card_seconds,
+    speakers, lines: S.filter((sc) => sc.line).length, can_shoot: blockers.length === 0, blockers };
+  return ad.estimate;
+}
+const creditsFor = (ad) => reckon(ad).shoot_seconds * 12;
+// Draw the pictures one at a time, as the server does; a stopped job leaves the rest.
+function runDraw(ad, list, job, note = null) {
+  let i = 0;
+  const step = () => {
+    if (ad.job !== job || job.status !== 'processing') return;
+    const sc = ad.scenes.find((x) => x.n === list[i]);
+    if (sc) {
+      if (/fail/i.test(sc.what) && !sc.picture.tried) {
+        sc.picture.status = 'failed'; sc.picture.note = 'This picture couldn’t be drawn. Draw it again, or change the scene in the chat.'; sc.picture.tried = true;
+      } else {
+        if (sc.picture.url) sc.picture.history = [...(sc.picture.history || []), sc.picture.url];
+        sc.picture.versions = (sc.picture.versions || 0) + 1;
+        sc.picture.url = scenePic(sc.n, sc.picture.versions); sc.picture.small_url = sc.picture.url;
+        sc.picture.status = 'ready'; sc.picture.note = note;
+      }
+    }
+    i += 1;
+    job.progress = i / list.length;
+    if (i < list.length) { setTimeout(step, settings.drawMs); return; }
+    job.status = 'complete'; job.message = 'The pictures are drawn.';
+    if (ad.stage === 'drawing' || ad.stage === 'scenes_planned') ad.stage = 'scene_review';
+    reckon(ad);
+  };
+  setTimeout(step, settings.drawMs);
+}
+function startDraw(ad, list, note = null) {
+  list.forEach((n) => { const sc = ad.scenes.find((x) => x.n === n); sc.picture.status = 'drawing'; sc.approved = false; });
+  const job = { id: ++jobN, kind: 'draw', status: 'processing', progress: 0, message: list.length > 1 ? 'Drawing your scenes' : `Drawing scene ${list[0]}`, error: null };
+  ad.job = job;
+  if (ad.stage === 'scenes_planned') ad.stage = 'drawing';
+  reckon(ad);
+  runDraw(ad, list, job, note);
+}
+function runShoot(ad, job) {
+  const order = ad.scenes.map((sc) => sc.n);
+  let i = 0;
+  const step = () => {
+    if (ad.job !== job || job.status !== 'processing') return;
+    const sc = ad.scenes.find((x) => x.n === order[i]);
+    if (sc) { sc.clip = { status: 'ready', url: `${SAMPLE_FILES}/clip-${ad.id}-${sc.n}.mp4`, reason: null }; }
+    const next = ad.scenes.find((x) => x.n === order[i + 1]);
+    if (next) next.clip.status = 'filming';
+    i += 1;
+    job.progress = i / order.length;
+    if (i < order.length) { setTimeout(step, settings.filmMs); return; }
+    job.status = 'complete'; job.message = 'Filmed.';
+    ad.stage = 'shot'; ad.film_seconds_made = ad.film_seconds;
+    ad.outputs = { ...ad.outputs, film_url: `${SAMPLE_FILES}/film-${ad.id}.mp4`, thumbnail_url: ad.scenes[0].picture.url };
+    reckon(ad);
+  };
+  setTimeout(step, settings.filmMs);
+}
+const boardGuard = (ad) => notStudio(ad) || (filmingBegun(ad) ? fail(409, 'locked', 'The scenes are fixed once filming has begun.') : null);
+const sceneOf = (ad, n) => ad.scenes.find((x) => x.n === Number(n));
+const noScene = () => fail(404, 'not_found', 'That scene isn’t in this advert.');
+const boardRoutes = {
+  draw: (id, scenes) => {
+    const ad = find(id);
+    const bad = boardGuard(ad);
+    if (bad) return bad;
+    if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn already.');
+    if (ad.scenes_stale) return fail(409, 'stale', 'The script changed since the scenes were planned. Plan them again first.');
+    if (Array.isArray(scenes) && scenes.some((n) => !sceneOf(ad, n))) return fail(400, 'bad_scenes', 'One of those scenes isn’t in this advert.');
+    const list = Array.isArray(scenes) && scenes.length ? scenes.map(Number) : ad.scenes.filter((sc) => sc.picture.status !== 'ready').map((sc) => sc.n);
+    if (!list.length) return fail(409, 'nothing_to_draw', 'Every scene already has its picture.');
+    startDraw(ad, list);
+    return later({ ad });
+  },
+  approve: (id, n) => {
+    const ad = find(id);
+    const bad = boardGuard(ad);
+    if (bad) return bad;
+    const sc = sceneOf(ad, n);
+    if (!sc) return noScene();
+    if (sc.picture.status !== 'ready') return fail(409, 'not_ready', 'This scene has no picture to approve yet.');
+    sc.approved = true; reckon(ad);
+    return later({ ad });
+  },
+  unapprove: (id, n) => {
+    const ad = find(id);
+    const bad = boardGuard(ad);
+    if (bad) return bad;
+    const sc = sceneOf(ad, n);
+    if (!sc) return noScene();
+    sc.approved = false; reckon(ad);
+    return later({ ad });
+  },
+  fix: (id, n, note) => {
+    const ad = find(id);
+    const bad = boardGuard(ad);
+    if (bad) return bad;
+    const sc = sceneOf(ad, n);
+    if (!sc) return noScene();
+    if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn. Wait for them, or stop them.');
+    if (!String(note || '').trim()) return fail(400, 'bad_note', 'Say what should change.');
+    if (sc.picture.status !== 'ready') return fail(409, 'not_ready', 'This scene has no picture to fix yet.');
+    startDraw(ad, [sc.n], `Fixed: ${String(note).trim()}`);
+    return later({ ad });
+  },
+  redraw: (id, n, note) => {
+    const ad = find(id);
+    const bad = boardGuard(ad);
+    if (bad) return bad;
+    const sc = sceneOf(ad, n);
+    if (!sc) return noScene();
+    if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn. Wait for them, or stop them.');
+    startDraw(ad, [sc.n], note ? `Drawn again: ${String(note).trim()}` : 'Drawn again.');
+    return later({ ad });
+  },
+  undo: (id, n) => {
+    const ad = find(id);
+    const bad = boardGuard(ad);
+    if (bad) return bad;
+    const sc = sceneOf(ad, n);
+    if (!sc) return noScene();
+    if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn. Wait for them, or stop them.');
+    const hist = sc.picture.history || [];
+    if (!hist.length) return fail(409, 'nothing_to_undo', 'There’s no earlier picture to go back to.');
+    sc.picture.url = hist[hist.length - 1]; sc.picture.small_url = sc.picture.url;
+    sc.picture.history = hist.slice(0, -1); sc.picture.versions = Math.max(1, (sc.picture.versions || 1) - 1);
+    sc.picture.status = 'ready'; sc.picture.note = 'Back to the earlier picture.'; sc.approved = false;
+    reckon(ad);
+    return later({ ad });
+  },
+  scenePicture: (id, n, uploadId) => {
+    const ad = find(id);
+    const bad = boardGuard(ad);
+    if (bad) return bad;
+    const sc = sceneOf(ad, n);
+    if (!sc) return noScene();
+    if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn. Wait for them, or stop them.');
+    const up = ad.uploads.find((u) => u.id === uploadId);
+    if (!up || !['ready', 'painted'].includes(up.status) || up.role === 'logo') return fail(409, 'not_ready', 'That picture can’t be used for a scene: it isn’t checked, or it’s a logo.');
+    if (sc.picture.url) sc.picture.history = [...(sc.picture.history || []), sc.picture.url];
+    sc.picture = { ...sc.picture, status: 'ready', url: up.url, small_url: up.small_url || up.url, note: 'Your own picture.', versions: (sc.picture.versions || 0) + 1 };
+    sc.approved = false;
+    if (ad.stage === 'scenes_planned' && ad.scenes.every((x) => x.picture.status === 'ready')) ad.stage = 'scene_review';
+    reckon(ad);
+    return later({ ad });
+  },
+  estimate: (id) => {
+    const ad = find(id);
+    if (!ad) return fail(404, 'not_found', 'That advert could not be found.');
+    return later({ estimate: { ...reckon(ad), credits: creditsFor(ad) } });
+  },
+  shoot: (id) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    if (['shot', 'finishing', 'finished'].includes(ad.stage)) return fail(409, 'already_shot', 'This advert has been filmed. Make a new take of a scene instead.');
+    if (running(ad)) return fail(409, 'busy', 'Something is being made for this advert. Wait for it, or stop it.');
+    const est = reckon(ad);
+    if (!est.can_shoot) return fail(409, 'not_ready', 'Not everything is ready to film yet.', { blockers: est.blockers });
+    const needed = creditsFor(ad);
+    if (needed > settings.credits) {
+      const short = needed - settings.credits;
+      return fail(402, 'insufficient_credits', `You need ${short} more credits to film this advert.`,
+        { needed, available: settings.credits, short_by: short, title: 'Top up to film', message: `Filming needs ${needed} credits. You have ${settings.credits}.`, action: 'top_up' });
+    }
+    ad.stage = 'shooting'; ad.locked = true; ad.look_locked = true;
+    const job = { id: 90000 + (++jobN), kind: 'shoot', status: 'processing', progress: 0, message: 'Filming your scenes', error: null };
+    ad.job = job;
+    ad.scenes.forEach((sc, i) => { sc.clip = { status: i === 0 ? 'filming' : 'waiting', url: null, reason: null }; });
+    reckon(ad);
+    runShoot(ad, job);
+    return later({ ad });
+  },
+};
+
 let ADS = [...sampleAds(), ...sampleOlder()];
 
 const routes = {
@@ -925,7 +1151,7 @@ const routes = {
     const more = from + limit < all.length;
     return later({ ads: page, next_cursor: more ? `c${from + limit}` : null, has_more: more });
   },
-  get: (id) => (find(id) ? later({ ad: find(id) }) : fail(404, 'not_found', 'That advert could not be found.')),
+  get: (id) => { const ad = find(id); if (!ad) return fail(404, 'not_found', 'That advert could not be found.'); if (ad.studio !== false && ad.scenes.length) reckon(ad); return later({ ad }); },
   create: (body = {}) => {
     const door = ['idea', 'story', 'picture'].includes(body.door) ? body.door : 'picture';
     const ad = base({
@@ -965,6 +1191,9 @@ const routes = {
       ad.scenes.forEach((sc) => { if (sc.clip.status === 'filming') sc.clip.status = 'waiting'; });
     } else {
       ad.job = { ...job, status: 'stopped', message: 'Stopped. What was already made is kept.' };
+      (ad.scenes || []).forEach((sc) => { if (sc.picture.status === 'drawing') sc.picture.status = sc.picture.url ? 'ready' : 'waiting'; });
+      if (ad.stage === 'drawing') ad.stage = ad.scenes.some((sc) => sc.picture.url) ? 'scene_review' : 'scenes_planned';
+      reckon(ad);
     }
     return later({ ad });
   },
@@ -982,6 +1211,7 @@ const routes = {
   ...talkRoutes,
   ...castRoutes,
   ...ideaRoutes,
+  ...boardRoutes,
   notYet: () => fail(409, 'not_ready', 'This part isn’t in the sample adverts yet.'),
 };
 

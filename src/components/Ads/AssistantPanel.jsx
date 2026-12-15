@@ -117,6 +117,7 @@ function Message({ m, chat }) {
 }
 
 const SUBTITLE = {
+  board: 'Your scenes · nothing is filmed until Shoot',
   picture: 'Talking it through · nothing drawn yet',
   story: 'Working on your script',
   idea: 'Ad room',
@@ -127,22 +128,26 @@ const IDEA_SUBTITLE = {
   concepts: 'Choosing an idea', script: 'Working on the script',
 };
 const HINT = {
+  board: 'Ask for a change to a scene, a line or who speaks…',
   picture: 'Say what happens, who speaks, what the narrator says…',
   story: 'Change a line, add a speaker, set the narrator…',
   idea: 'Tell me what you’re advertising and who it’s for…',
 };
 const HELLO = {
+  board: 'Here are your scenes. Ask me to change a picture, a line or who speaks, and I’ll suggest a change you can apply. Nothing is filmed until you press Shoot.',
   picture: 'Tell me what happens around your picture, who speaks and what the narrator says. I’ll plan the scenes with you, and nothing is drawn until you say so.',
   story: 'Your words stay yours. Ask me to tighten a line, add a speaker, set the narrator, or set your words out as scenes.',
   idea: 'Tell me what you’re advertising and who it’s for, in your own words. I’ll fill the brief as we talk, then help you choose one of three ideas.',
 };
 
-export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked = 'chat', onTab = () => {} }) {
+export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked = 'chat', onTab = () => {}, about = null, onAbout = () => {} }) {
   const [text, setText] = useState('');
   const thread = useRef(null);
   const box = useRef(null);
   const stick = useRef(true);
   const door = (ad && ad.door) || 'picture';
+  const onBoard = !!ad && ['scenes_planned', 'drawing', 'scene_review', 'shooting'].includes(ad.stage);
+  const say = onBoard ? 'board' : door;   // which words the chat shows (the board has its own)
   const notOk = ((ad && ad.check) || []).filter((c) => !c.ok).length;
   const tabs = [
     { key: 'chat', label: 'Chat' },
@@ -173,6 +178,8 @@ export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked 
     const el = thread.current;
     if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
   };
+  // Asked about a scene from the board: the message box is ready for it.
+  useEffect(() => { if (about != null && box.current) box.current.focus(); }, [about]);
   // The box grows with what is typed, up to a few lines.
   useEffect(() => {
     const el = box.current;
@@ -187,7 +194,7 @@ export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked 
     if (!t || chat.streaming || t.length > MAX_MESSAGE) return;
     stick.current = true;
     setText('');
-    await chat.send(t);   // a message that doesn't go stays in the thread, with Try again
+    await chat.send(t, about);   // a message that doesn't go stays in the thread, with Try again
   };
   const left = MAX_MESSAGE - text.length;
 
@@ -195,7 +202,7 @@ export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked 
     <aside className="ads-as" aria-label="Assistant">
       <div className="ads-as-head">
         <span className="ads-as-av" aria-hidden="true" />
-        <div><b>Assistant</b><small>{(door === 'idea' && ad.idea && IDEA_SUBTITLE[ad.idea.stage]) || SUBTITLE[door] || 'Your advert'}</small></div>
+        <div><b>Assistant</b><small>{onBoard ? SUBTITLE.board : (door === 'idea' && ad.idea && IDEA_SUBTITLE[ad.idea.stage]) || SUBTITLE[door] || 'Your advert'}</small></div>
       </div>
       <div className="ads-as-tabs" role="tablist" aria-label="Assistant" ref={tabRow} onKeyDown={onTabKey}>
         {tabs.map((t) => (
@@ -216,7 +223,7 @@ export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked 
       <div className="ads-as-pane" role="tabpanel" id="ads-as-pane-chat" aria-labelledby="ads-as-tab-chat" hidden={tab !== 'chat'}>
         <div className="ads-as-thread" ref={thread} onScroll={onScroll} aria-live="polite">
           {chat.loading && <p className="ads-dim">Loading the chat…</p>}
-          {!chat.loading && chat.messages.length === 0 && <div className="ads-as-hello">{HELLO[door]}</div>}
+          {!chat.loading && chat.messages.length === 0 && <div className="ads-as-hello">{HELLO[say]}</div>}
           {chat.messages.map((m) => <Message key={m.id} m={m} chat={chat} />)}
           {chat.error && <div className="ads-alert" role="alert">{chat.error}
             <button type="button" className="ads-link" onClick={chat.reload}>Try again</button></div>}
@@ -229,8 +236,15 @@ export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked 
           </div>
         )}
         <form className="ads-as-compose" onSubmit={submit}>
+          {about != null && (
+            <div className="ads-as-aboutnow">
+              <span>About scene {about}</span>
+              <button type="button" className="ads-close" onClick={() => onAbout(null)} aria-label={`Stop talking about scene ${about}`}>×</button>
+            </div>
+          )}
           <div className="ads-as-in">
-            <textarea ref={box} rows={1} value={text} aria-label="Message the assistant" placeholder={HINT[door]}
+            <textarea ref={box} rows={1} value={text} aria-label={about != null ? `Message the assistant about scene ${about}` : 'Message the assistant'}
+                      placeholder={about != null ? `What should change in scene ${about}?` : HINT[say]}
                       onChange={(e) => setText(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e); }} />
             {chat.streaming

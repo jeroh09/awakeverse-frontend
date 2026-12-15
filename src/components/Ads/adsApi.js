@@ -64,7 +64,7 @@ export const adsDeleteUpload = (id, uid) => pick(() => api.delete(`/ads/${id}/up
 // check a failed or refused picture again → 202 { ad }
 export const adsCheckUpload = (id, uid) => pick(() => api.post(`/ads/${id}/uploads/${uid}/check`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'uploadCheck', id, uid);
 // "animate my picture": one of the user's checked pictures becomes scene n's picture
-export const adsSceneFromUpload = (id, n, uploadId) => pick(() => api.post(`/ads/${id}/scenes/${n}/picture`, { upload_id: uploadId }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsSceneFromUpload = (id, n, uploadId) => pick(() => api.post(`/ads/${id}/scenes/${n}/picture`, { upload_id: uploadId }, { timeout: QUEUE_TIMEOUT }).then(data), 'scenePicture', id, n, uploadId);
 
 // ── 4. the idea door: the Ad room (same bodies as the old /api/film/projects/<id>/ad/… routes) ──
 // ── 4. the idea door: the Ad room (bodies as the old /api/film/projects/<id>/ad/… routes). Each
@@ -172,16 +172,24 @@ export const adsAddWord = (id, text, where) => pick(() => api.post(`/ads/${id}/w
 // ── 7. scenes ──
 // free; → { ad, told } with stage scenes_planned. 409 not_ready when the words aren't set out as scenes yet.
 export const adsPlanScenes = (id) => pick(() => api.post(`/ads/${id}/scenes/plan`, null, { timeout: LLM_TIMEOUT }).then(data), 'plan', id);
-export const adsDrawScenes = (id) => pick(() => api.post(`/ads/${id}/scenes/draw`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsApproveScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/approve`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsUnapproveScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/unapprove`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsFixScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scenes/${n}/fix`, { note }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsRedrawScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scenes/${n}/redraw`, note ? { note } : {}, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsUndoScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/undo`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsEstimate = (id) => pick(() => api.get(`/ads/${id}/estimate`).then(data), 'notYet');
+// ── 7. the scene board. Drawing is free. Every route answers { ad } (draw, fix and redraw: 202, a
+// drawing job; poll every second). 409: locked once filming has begun; busy while drawing; stale
+// when the script changed (plan again); not_ready (no picture yet); nothing_to_draw; nothing_to_undo.
+// scenes: [n, …] to draw only those; left out, every scene without a picture.
+export const adsDrawScenes = (id, scenes) => pick(() => api.post(`/ads/${id}/scenes/draw`, Array.isArray(scenes) && scenes.length ? { scenes } : null, { timeout: QUEUE_TIMEOUT }).then(data), 'draw', id, scenes);
+export const adsApproveScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/approve`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'approve', id, n);
+export const adsUnapproveScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/unapprove`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'unapprove', id, n);
+// an edit of the scene's own picture that changes only what the note says; 400 bad_note
+export const adsFixScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scenes/${n}/fix`, { note }, { timeout: QUEUE_TIMEOUT }).then(data), 'fix', id, n, note);
+export const adsRedrawScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scenes/${n}/redraw`, note ? { note } : {}, { timeout: QUEUE_TIMEOUT }).then(data), 'redraw', id, n, note);
+export const adsUndoScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/undo`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'undo', id, n);
+// { estimate } with credits filled in (elsewhere `credits` is null)
+export const adsEstimate = (id) => pick(() => api.get(`/ads/${id}/estimate`).then(data), 'estimate', id);
 
 // ── 8–9. shoot, and redo one scene ──
-export const adsShoot = (id) => pick(() => api.post(`/ads/${id}/shoot`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+// → 202 { ad } (job shoot). 409 not_ready with `blockers`, ads_render_off, busy, already_shot;
+// 402 insufficient_credits (nothing held or sent); 503 credits_unavailable or queue_failed.
+export const adsShoot = (id) => pick(() => api.post(`/ads/${id}/shoot`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'shoot', id);
 export const adsReshoot = (id, n, confirmNewPeople = false) => pick(() => api.post(`/ads/${id}/scenes/${n}/reshoot`,
   confirmNewPeople ? { confirm_new_people: true } : {}, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
 
@@ -259,6 +267,13 @@ const BY_CODE = {
   brief_incomplete: 'The brief needs what you’re advertising, who it’s for and the one thing to remember first.',
   no_concept: 'Choose an idea first.',
   wrong_door: 'This step is for adverts started from an idea.',
+  stale: 'The script changed since the scenes were planned. Plan them again first.',
+  nothing_to_draw: 'Every scene already has its picture.',
+  nothing_to_undo: 'There’s no earlier picture to go back to.',
+  bad_note: 'Say what should change.',
+  already_shot: 'This advert has been filmed. Make a new take of a scene instead.',
+  credits_unavailable: 'Your credits couldn’t be checked just now, so nothing was started. Please try again.',
+  queue_failed: 'That couldn’t be started just now. Please try again.',
   model_failed: 'The writer didn’t answer this time. Please try again.',
   read_only: 'This advert was made in the old Ad setup, so it can only be watched.',
   card_used: 'That change was already used or put aside.',

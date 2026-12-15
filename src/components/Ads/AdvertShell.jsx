@@ -5,7 +5,8 @@
 // studio advert's stage never says `failed` (backend question 1). An old advert (studio: false)
 // opens to watch only.
 // Talk: the picture and story doors (U2) and the idea door (U4), each with the assistant fixed on
-// the right. The board comes in U5–U6 and the finish in U7; they hold their place meanwhile.
+// the right. The board (U5): the scenes to approve and Shoot, with the same assistant; a card's
+// "Ask the assistant" starts a message about that scene. The finish comes in U7.
 // The advert is kept fresh by useAd (polling while something is being made); every change answers
 // with the whole advert, which replaces the one shown.
 
@@ -13,6 +14,7 @@ import React, { useEffect, useState } from 'react';
 import AssistantPanel from './AssistantPanel';
 import IdeaTalk from './IdeaTalk';
 import PictureTalk from './PictureTalk';
+import SceneBoard from './SceneBoard';
 import StoryTalk from './StoryTalk';
 import { BOARD, DOOR_LABEL, FINISH, STEPS, TALK, jobTold, metaOf, placeOf, trackAt } from './adsStages';
 import useAd from './useAd';
@@ -47,15 +49,18 @@ const PLACE_WORDS = {
   finish: 'The finish goes here: end card, captions, package and downloads.',
 };
 
-// Where the work and the assistant sit side by side (built so far: the talk of every door).
+// Where the work and the assistant sit side by side (built so far: the talk of every door, and
+// the scene board).
 const hasTalk = (ad) => !!ad && ad.studio !== false && placeOf(ad) === TALK && ['picture', 'story', 'idea'].includes(ad.door);
+const hasBoard = (ad) => !!ad && ad.studio !== false && placeOf(ad) === BOARD;
 
 export default function AdvertShell({ id, onBack }) {
   const { ad, error, setAd, refresh } = useAd(id);
-  const chat = useAdChat(id, { onAd: setAd, enabled: hasTalk(ad) });
+  const chat = useAdChat(id, { onAd: setAd, enabled: hasTalk(ad) || hasBoard(ad) });
   const [planTold, setPlanTold] = useState([]);   // what planning said, shown on the board
   const [tab, setTab] = useState('chat');          // the assistant's tab
-  useEffect(() => { setPlanTold([]); setTab('chat'); }, [id]);
+  const [about, setAbout] = useState(null);         // the scene the next message is about
+  useEffect(() => { setPlanTold([]); setTab('chat'); setAbout(null); }, [id]);
 
   if (error && !ad) {
     return (
@@ -109,6 +114,19 @@ export default function AdvertShell({ id, onBack }) {
 
   // With the assistant: the header sits over the work only, so the assistant starts at the top
   // and fits the window, its message box always in view.
+  if (hasBoard(ad)) {
+    return (
+      <div className="ads-pagewrap ads-advert">
+        <div className="ads-work">
+          <div className="ads-work-main">
+            {head}
+            <SceneBoard ad={ad} setAd={setAd} onTold={setPlanTold} onAsk={(n) => { setAbout(n); setTab('chat'); }} />
+          </div>
+          <AssistantPanel ad={ad} setAd={setAd} chat={chat} tab={tab} onTab={setTab} about={about} onAbout={setAbout} />
+        </div>
+      </div>
+    );
+  }
   if (hasTalk(ad)) {
     return (
       <div className="ads-pagewrap ads-advert">

@@ -136,7 +136,7 @@ describe('AdsMode (sample adverts)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'TALVO, bought in its own shop' })).toBeTruthy());
     const track = screen.getByRole('navigation', { name: 'Where this advert is' });
     expect(within(track).getByText(/Pictures/).closest('span').className).toMatch(/is-now/);
-    expect(screen.getByText(/The scene board goes here/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Your scenes' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '← Your adverts' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Your adverts' })).toBeTruthy());
   });
@@ -178,7 +178,7 @@ describe('AdsMode (sample adverts)', () => {
     render(<AdsMode />);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'TALVO gift guide' })).toBeTruthy());
     expect(screen.getByRole('alert').textContent).toMatch(/stopped part-way/);
-    expect(screen.getByText(/The scene board goes here/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Your scenes' })).toBeTruthy();
   });
 
   test('an old advert reached by its link opens to watch only', async () => {
