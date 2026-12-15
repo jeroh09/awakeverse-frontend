@@ -187,14 +187,14 @@ export default function WhoSpeaks({ ad, setAd }) {
         )}
       </div>
       {cast.length === 0 && !adding && (
-        <div className="ads-as-hello">Nobody yet. Once the script has people in it, everyone who speaks appears here, with how they look and sound.</div>
+        <div className="ads-as-hello">Nobody yet. Speakers from the script appear here.</div>
       )}
       {characters.map((p, i) => <Person key={p.key} p={p} tone={TONES[i % TONES.length]} ad={ad} change={change} locked={locked} />)}
       {narrators.map((p) => <Person key={p.key} p={p} tone="aqua" ad={ad} change={change} locked={locked} />)}
       {!locked && (adding
         ? <AddPerson ad={ad} change={change} hasNarrator={narrators.length > 0} onDone={() => setAdding(false)} />
         : <button type="button" className="ads-button is-sm ads-ws-addbtn" onClick={() => setAdding(true)}>Add someone</button>)}
-      <p className="ads-ws-foot">Voices are made from these words, never from recordings. Scenes are read from the script: change lines there, or ask the assistant.</p>
+      <p className="ads-ws-foot">Voices are made from these words, never recordings.</p>
     </div>
   );
 }

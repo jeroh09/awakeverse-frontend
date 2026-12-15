@@ -242,7 +242,10 @@ export const adsRenameKitPicture = (kid, pid, name) => pick(() => api.patch(`/ad
 export const adsDeleteKitPicture = (kid, pid) => pick(() => api.delete(`/ads/brand-kits/${kid}/pictures/${pid}`, { timeout: QUEUE_TIMEOUT }).then(data), 'kitPictureDelete', kid, pid);
 
 // ── 11. this advert's brand kit: copy a kit in (kit_id) or leave it (null) → { ad, told } ──
-export const adsSetBrand = (id, kitId) => pick(() => api.put(`/ads/${id}/brand`, { kit_id: kitId }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+// Copying replaces the advert's end card name, words, colour and choices, its logo, the narrator's
+// voice (when the script gives none), THE product picture, the places and the branding. Leaving
+// keeps those values as the advert's own. 409 locked once filming has begun.
+export const adsSetBrand = (id, kitId) => pick(() => api.put(`/ads/${id}/brand`, { kit_id: kitId }, { timeout: QUEUE_TIMEOUT }).then(data), 'setBrand', id, kitId);
 
 // ── 10. finish and package (free; can be run again at will) ──
 // PUT finish: any of { end_card, ai_label, captions, show_name, brand_color, brand: { name, offer,

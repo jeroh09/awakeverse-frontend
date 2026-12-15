@@ -36,7 +36,7 @@ function useKitLine() {
       const kits = (r && r.kits) || [];
       const def = kits.find((k) => k.is_default) || kits[0];
       setLine(def ? `New adverts start with ${def.name}.${kits.length > 1 ? ` ${kits.length} kits saved.` : ''}`
-        : 'Save your logo, colours, products and narrator once, for every advert.');
+        : 'Your logo, colours and voice, saved once.');
     }, () => {});
     return () => { live = false; };
   }, []);
@@ -50,7 +50,7 @@ export default function BrandKitFan({ onOpen }) {
       <div className="ads-panel-head"><h2>Brand kit</h2>
         <button type="button" className="ads-link" onClick={onOpen}>See the kit</button></div>
       <Fan />
-      <p className="ads-kit-note">{line || 'Your logo, colours, products and narrator, kept for every advert.'}</p>
+      <p className="ads-kit-note">{line || 'Your logo, colours and voice, saved once.'}</p>
     </div>
   );
 }

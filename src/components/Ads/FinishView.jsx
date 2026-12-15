@@ -106,10 +106,10 @@ function FinishDock({ ad, setAd, onBoard }) {
     try { const r = await fn(); if (r && r.ad) setAd(r.ad); } catch (e) { setError(adsError(e, fallback)); } finally { setBusy(false); }
   };
   let title; let says; let warn = false;
-  if (finishing) { title = 'Finishing…'; says = 'Adding the end card, captions and the versions you chose. The film is kept.'; }
+  if (finishing) { title = 'Finishing…'; says = 'Adding the end card, captions and versions.'; }
   else if (other) { title = 'Wait a moment'; says = 'A new take is being made. The advert is finished again by itself after it.'; }
-  else if (!made) { title = 'Ready to finish'; says = 'The film is kept. Only the end card, captions and your versions are added. Free.'; }
-  else if (ad.finish_stale) { title = 'Changes to bring in'; says = 'Your latest choices aren’t in the advert yet. Finish again to bring them in. Free.'; warn = true; }
+  else if (!made) { title = 'Ready to finish'; says = 'Adds the end card, captions and versions. Free.'; }
+  else if (ad.finish_stale) { title = 'Changes to bring in'; says = 'Finish again to bring in your latest choices. Free.'; warn = true; }
   else if (missing.length) { title = 'Finished, nearly'; says = job.message || `${missing.map((v) => v.label).join(' and ')} couldn’t be made this time. Finish again to try.`; warn = true; }
   else { title = 'Finished'; says = 'Every version you chose is ready to download.'; }
   return (
@@ -171,7 +171,7 @@ export default function FinishView({ ad, setAd, onBoard = () => {} }) {
     <div className="ads-fn">
       <div className="ads-sb-head">
         <h2>Finish</h2>
-        <span className="ads-dim">The end card, captions and the versions you need. Every word on the end card is drawn exactly. Free.</span>
+        <span className="ads-dim">End card, captions and versions. Free.</span>
       </div>
       {note && <div className="ads-alert" role="alert">{note}</div>}
       <div className="ads-fn-grid">
@@ -229,7 +229,7 @@ export default function FinishView({ ad, setAd, onBoard = () => {} }) {
               </button>
               <button type="button" className={`ads-fn-pkc${pk.other_shape ? ' is-on' : ''}`} aria-pressed={!!pk.other_shape}
                       onClick={() => savePack({ other_shape: !pk.other_shape })} disabled={busy === 'package'}>
-                <b>{other.label}</b><span>The same advert in the other shape. Nothing is filmed again.</span>
+                <b>{other.label}</b><span>The same advert, other shape.</span>
                 <em className={`ads-tag${pk.other_shape ? ' tone-tang' : ''}`}>{pk.other_shape ? 'Free · on' : 'Free · off'}</em>
               </button>
             </div>

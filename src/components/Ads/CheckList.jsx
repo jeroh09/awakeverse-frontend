@@ -18,9 +18,9 @@ export default function CheckList({ ad, onTab, onAsk, streaming = false }) {
   const toLook = items.filter((c) => !c.ok).length;
   return (
     <div className="ads-ck">
-      <p className="ads-as-lead">What to look at before planning. Saving the script runs the check again.</p>
-      {items.length === 0 && <div className="ads-as-hello">Nothing to check yet. Save your script and the check runs.</div>}
-      {items.length > 0 && toLook === 0 && <div className="ads-ck-clear">All clear. Plan the scenes when you’re ready.</div>}
+      <p className="ads-as-lead">Look at these before planning.</p>
+      {items.length === 0 && <div className="ads-as-hello">Save your script to run the check.</div>}
+      {items.length > 0 && toLook === 0 && <div className="ads-ck-clear">All clear.</div>}
       {items.map((c) => {
         const go = !c.ok && GO[c.key];
         return (

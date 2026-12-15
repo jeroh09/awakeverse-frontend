@@ -193,11 +193,11 @@ describe('drawing', () => {
     const ad = await adNow(15003);
     await api.adsSaveScript(15003, `${ad.scenes.map((sc) => `VISUAL: ${sc.what}`).join('\n')}\nVISUAL: The speaker, switched off at night`);
     fireEvent.click(within(card(6)).getByRole('button', { name: 'Approve' }));   // any change brings the advert back
-    const stale = await screen.findByText(/The script changed since these scenes were planned/);
+    const stale = await screen.findByText(/The script changed. Plan again/);
     expect(screen.queryByRole('button', { name: /^Draw the/ })).toBeNull();
     fireEvent.click(within(stale.closest('.ads-sb-stale')).getByRole('button', { name: 'Plan the scenes again' }));
     await waitFor(() => expect(document.querySelectorAll('.ads-sb-card')).toHaveLength(8));
-    expect(screen.queryByText(/The script changed since these scenes were planned/)).toBeNull();
+    expect(screen.queryByText(/The script changed. Plan again/)).toBeNull();
     expect(within(card(1)).getByLabelText('Approved'));
     expect(within(card(8)).getByText('Not drawn yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Draw the other 1' })).toBeTruthy();

@@ -107,14 +107,13 @@ export default function IdeaBrief({ ad, run, busy, lengths, ratios }) {
     <div className="ads-id-step">
       <div className="ads-tk-box ads-id-describe">
         <h2>What are we advertising?</h2>
-        <p className="ads-tk-lead">Say it in your own words and the brief fills itself, or type straight into the fields. Three things
-          are needed; the rest helps. You can also just tell the assistant.</p>
+        <p className="ads-tk-lead">Describe it, or fill the fields. Three are needed.</p>
         <label className="ads-bk-sr" htmlFor="ads-id-describe">Describe it in your own words</label>
         <textarea id="ads-id-describe" className="ads-id-input" rows={3} value={describe} disabled={busy === 'assist'}
                   placeholder="e.g. We make lightweight running shoes for people just starting out. We want them to feel they can do it. 20% off this week…"
                   onChange={(e) => setDescribe(e.target.value)} />
         <div className="ads-line">
-          <small className="ads-dim">Fills only empty fields. It never makes up prices or claims.</small>
+          <small className="ads-dim">Fills empty fields only. Never invents prices or claims.</small>
           <button type="button" className="ads-button is-go is-sm" onClick={assist} disabled={waiting || !describe.trim()}>
             {busy === 'assist' ? 'Reading…' : 'Fill the brief'}
           </button>
@@ -164,7 +163,7 @@ export default function IdeaBrief({ ad, run, busy, lengths, ratios }) {
 
       <div className={`ads-tk-box ads-id-more${moreOpen ? ' is-open' : ''}`}>
         <button type="button" className="ads-id-moreh" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
-          <b>More details</b><span>brand, offer, call to action, tone, cast, rules, where it runs</span>
+          <b>More details</b><span>brand, offer, tone, cast, rules</span>
           <i aria-hidden="true">{moreOpen ? '–' : '+'}</i>
         </button>
         {moreOpen && (

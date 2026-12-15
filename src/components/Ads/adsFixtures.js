@@ -87,6 +87,7 @@ const P = {
 const sampleAds = () => [
   base({
     id: 15001, title: 'SOLVARI cold brew', door: 'picture', stage: 'talk', updated_at: at(0.2), people: 'hands',
+    brand: { kit_id: 7, name: 'SOLVARI', copied_at: at(0.3) },
     uploads: [{ id: 'u_8f2c', role: 'product', name: 'solvari_bottle.jpg', url: P.solvari, small_url: P.solvari, status: 'ready', note: null }],
     cast: [{ key: 'barista', name: 'Barista', role: 'character', seen_as: 'hands', look: 'Linen apron, rolled sleeves',
       voice: 'Warm man, 30s, London accent', lip_sync: false, kept_24h: false, lines: [{ scene: 2, text: 'Your usual.' }] },
@@ -161,6 +162,7 @@ const sampleAds = () => [
   }),
   base({
     id: 15005, title: 'SOLVARI summer', door: 'picture', stage: 'finished', locked: true, updated_at: at(26), people: 'full',
+    brand: { kit_id: 7, name: 'SOLVARI', copied_at: at(30) },
     people_kept_until: at(2), reshoots_left: 5,
     scenes: [
       scene(1, 'montage', 'A beach café at noon, SOLVARI on the awning', P.summer, filmedClip(15005, 1, { seconds: 3 })),
@@ -422,6 +424,49 @@ function checkKitPicture(kit, pic) {
     if (pic.role === 'product' && ['ready', 'painted'].includes(pic.status) && !kit.product_id) kit.product_id = pic.id;
   }, settings.checkMs);
 }
+
+// Copy a kit into an advert (contract section 11): the end card's name, words, colour and
+// choices, the logo, the narrator's voice (when the script gives none), THE product picture, the
+// places and the branding. → what was copied, in words.
+function copyKit(ad, kit) {
+  const ok = (p) => !p.status || ['ready', 'painted'].includes(p.status);
+  const got = [];
+  ad.brand = { kit_id: kit.id, name: kit.name, copied_at: new Date().toISOString() };
+  ad.finish = { ...ad.finish, ...(kit.finish || {}), brand_color: kit.brand_color, ink: kit.ink || inkOn(kit.brand_color),
+    brand: { name: kit.name, offer: (kit.words && kit.words.offer) || '', cta: (kit.words && kit.words.cta) || '', url: (kit.words && kit.words.url) || '' },
+    logo_url: kit.logo ? kit.logo.url : null };
+  got.push('the end card’s words and colours');
+  if (kit.logo) got.push('the logo');
+  const narr = (ad.cast || []).find((c) => c.role === 'narrator');
+  if (kit.narrator_voice && narr && !narr.voice) { narr.voice = kit.narrator_voice; got.push('the narrator’s voice'); }
+  const product = (kit.pictures || []).find((p) => p.id === kit.product_id && ok(p));
+  const before = ad.product && ad.product.url;
+  if (product) { ad.product = { url: product.url }; got.push('the product picture'); }
+  ad.places = (kit.pictures || []).filter((p) => p.role === 'place' && ok(p)).map((p, i) => ({ n: i + 1, name: p.name, url: p.url, small_url: p.small_url || p.url }));
+  if (ad.places.length) got.push(ad.places.length === 1 ? 'a place' : `${ad.places.length} places`);
+  ad.branding = kit.branding || 'product_only';
+  const told = [`Copied ${kit.name}: ${got.length > 1 ? `${got.slice(0, -1).join(', ')} and ${got[got.length - 1]}` : got[0]}.`];
+  const drawn = (ad.scenes || []).some((sc) => sc.picture && sc.picture.status === 'ready');
+  if (product && before && before !== product.url && drawn) told.push('Scenes already drawn keep the old product until they are drawn again.');
+  return told;
+}
+const brandRoutes = {
+  setBrand: (id, kitId) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    if (filmingBegun(ad)) return fail(409, 'locked', 'The brand kit is fixed once filming has begun.');
+    if (kitId === null) {
+      ad.brand = null;
+      return later({ ad, told: ['This advert no longer follows a brand kit. Its end card words, colours and logo stay as they are, as its own.'] });
+    }
+    const kit = kitOf(kitId);
+    if (!kit) return noKit();
+    const told = copyKit(ad, kit);
+    ad.updated_at = new Date().toISOString();
+    return later({ ad, told });
+  },
+};
 
 // Tests only: set the kits back to the samples, or to none.
 export function resetKits(none = false) { KITS = none ? [] : sampleKits(); }
@@ -1357,6 +1402,8 @@ const routes = {
       idea: door === 'idea' ? ideaOf({ brief: {}, lenses: { keys: [], custom: '' }, concepts: [], chosen: null }) : null,
     });
     ad.film_seconds = ad.length - ad.end_card_seconds;
+    const kit = listKits().find((k) => k.is_default);   // a new advert copies the default kit
+    if (kit) copyKit(ad, kit);
     ADS = [ad, ...ADS];
     return later({ ad });
   },
@@ -1415,6 +1462,7 @@ const routes = {
   ...ideaRoutes,
   ...boardRoutes,
   ...finishRoutes,
+  ...brandRoutes,
   notYet: () => fail(409, 'not_ready', 'This part isn’t in the sample adverts yet.'),
 };
 

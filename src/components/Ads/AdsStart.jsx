@@ -1,5 +1,6 @@
 // src/components/Ads/AdsStart.jsx
-// Start: fits one window with no scrolling (owner, 14 Dec). A title row, the three doors, then
+// Start: fits one window with no scrolling (owner, 14 Dec). A title with a bobbing arrow down to the
+// three doors (owner, 15 Dec: the doors explain themselves, so the title needs no sub-line), then
 // Your adverts (the rolodex) and the Brand kit fan.
 //
 // A door card (owner, 14 Dec 22:38): the video fills most of the card; the text is compact, a title
@@ -16,13 +17,13 @@ import BrandKitFan from './BrandKitFan';
 import { DOOR_MEDIA } from './adsConfig';
 
 export const DOORS = [
-  { key: 'idea', title: 'An idea', line: 'Tell us what you sell. Get three ideas, choose one, get the script.',
+  { key: 'idea', title: 'An idea', line: 'Three ideas, pick one, get the script.',
     bring: 'A few words, or nothing yet.', steps: ['Brief', 'Look', 'Three ideas', 'Script', 'Scenes'] },
-  { key: 'story', title: 'A story', line: 'Paste or upload your script, then say who speaks.',
-    bring: 'Your own words: a script or a few lines of story.', steps: ['Paste or upload', 'Talk it through', 'Scenes'] },
-  { key: 'picture', title: 'A picture', line: 'A photo of your product, logo or shop, brought to life.',
+  { key: 'story', title: 'A story', line: 'Your script, turned into scenes.',
+    bring: 'A script or a few lines.', steps: ['Paste or upload', 'Talk it through', 'Scenes'] },
+  { key: 'picture', title: 'A picture', line: 'Your product photo, brought to life.',
     bring: 'A photo of your product, logo or shop.', steps: ['Upload', 'Say what happens', 'Scenes'],
-    note: 'Photos with people in them are turned painterly. The product and its lettering are kept.' },
+    note: 'People in photos are turned painterly. Your product and its lettering stay exact.' },
 ];
 
 function prefersReducedMotion() {
@@ -89,8 +90,10 @@ export default function AdsStart({ info, cards, loading, busy, error, onNew, onO
     <div className="ads-start">
       <div className="ads-hero">
         <h1>What have you got?</h1>
-        <p>An idea, a story or a picture. Start from any of them.<span className="ads-moreinfo"> The assistant talks it
-          through with you, and you see every picture before anything is filmed.</span></p>
+        <svg className="ads-hero-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 4v15M5.5 12.5 12 19l6.5-6.5" fill="none" stroke="currentColor" strokeWidth="2.2"
+                strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </div>
 
       {error && (
@@ -114,12 +117,10 @@ export default function AdsStart({ info, cards, loading, busy, error, onNew, onO
       {learn && (
         <AdsSheet title={learn.title} onClose={() => setLearn(null)} labelId="ads-learn-title">
           <div className="ads-learn">
-            <p>{learn.line}</p>
             <p><b>You bring:</b> {learn.bring}</p>
             <ol className="ads-learn-steps">{learn.steps.map((s) => <li key={s}>{s}</li>)}</ol>
             {learn.note && <p className="ads-learn-note">{learn.note}</p>}
-            <p className="ads-learn-cost">The assistant stays beside you all the way. Planning the scenes is free, and
-              you see every picture, and what it costs, before anything is shot.</p>
+            <p className="ads-learn-cost">Planning is free. You see every picture, and its cost, before anything is filmed.</p>
             <div className="ads-line is-end">
               <button type="button" className="ads-button is-go" disabled={!!busy}
                       onClick={() => { const k = learn.key; setLearn(null); onNew(k); }}>Get started</button>

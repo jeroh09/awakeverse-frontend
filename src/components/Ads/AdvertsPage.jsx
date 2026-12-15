@@ -35,7 +35,7 @@ export default function AdvertsPage({ cards = [], loading = false, error = null,
       {!loading && !cards.length && !error && (
         <div className="ads-empty">
           <b>No adverts yet.</b>
-          <span>Start one from an idea, a story or a picture.</span>
+          <span>Start from an idea, a story or a picture.</span>
           <button type="button" className="ads-button is-go" onClick={onStart}>Go to Start</button>
         </div>
       )}

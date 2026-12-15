@@ -43,8 +43,7 @@ export default function IdeaLook({ ad, catalogue, run, busy }) {
     <div className="ads-id-step">
       <div className="ads-tk-box">
         <h2>Pick a look</h2>
-        <p className="ads-tk-lead">A look shapes the craft: colour, light, rhythm and how the story is told, never who your people
-          are. Up to {max}, or none and three different ones are chosen for you.</p>
+        <p className="ads-tk-lead">Colour, light and rhythm. Up to {max}, or none and we pick.</p>
         {!catalogue && <p className="ads-dim">Loading the looks…</p>}
         {groups.length > 0 && (
           <div className="ads-id-pills" role="tablist" aria-label="Kinds of look">
@@ -85,7 +84,7 @@ export default function IdeaLook({ ad, catalogue, run, busy }) {
           {!used && <small className="ads-dim">None yet. That’s fine.</small>}
         </div>
         <div className="ads-id-field is-wide">
-          <label htmlFor="ads-id-custom">Your own look<small> · optional: an era, a place, a form or a feeling</small></label>
+          <label htmlFor="ads-id-custom">Your own look<small> · optional</small></label>
           <input id="ads-id-custom" className="ads-id-input" type="text" maxLength={80} value={custom}
                  placeholder="e.g. a Victorian music hall, a midnight market"
                  disabled={waiting || (!sel.custom && used >= max)}

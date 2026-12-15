@@ -16,18 +16,18 @@ import { KitChoice, KitColour, KitLogo, KitSection, KitSwitch, KitText } from '.
 import useBrandKits from './useBrandKits';
 
 export const END_CARDS = [
-  { value: 'hold', label: 'Soft hold', text: 'The last frame softens and dims; a glass card rises over it.' },
-  { value: 'slate', label: 'Brand slate', text: 'Cut to your brand colour, with your logo, offer and button.' },
-  { value: 'lower_third', label: 'Lower third, then card', text: 'Your name slides in over the last seconds, then the card.' },
+  { value: 'hold', label: 'Soft hold', text: 'Last frame dims, a card rises.' },
+  { value: 'slate', label: 'Brand slate', text: 'Your colour, logo and offer.' },
+  { value: 'lower_third', label: 'Lower third, then card', text: 'Your name slides in, then the card.' },
 ];
 export const AI_LABELS = [
-  { value: 'none', label: 'File tag only', text: 'Nothing on screen. Only the hidden tag inside the file.' },
+  { value: 'none', label: 'File tag only', text: 'Nothing on screen.' },
   { value: 'inline', label: 'Small print', text: '“Made with AI” in the end card’s small line.' },
   { value: 'mark', label: 'Corner mark', text: 'A small, faint “AI” in the end card’s corner.' },
 ];
 export const BRANDINGS = [
-  { value: 'product_only', label: 'Only the product', text: 'The product carries your brand. Nothing else in the picture does.' },
-  { value: 'brand_around', label: 'The brand around it too', text: 'A few named things around the product carry it as well, like a cup, a sign or a bag.' },
+  { value: 'product_only', label: 'Only the product', text: 'Only the product is branded.' },
+  { value: 'brand_around', label: 'The brand around it too', text: 'A cup, sign or bag nearby too.' },
 ];
 const SAYS = { saving: 'Saving…', saved: 'Saved', error: 'Not saved', idle: '' };
 
@@ -91,8 +91,7 @@ export default function BrandKitPage({ kitId = null, onSelect = () => {}, cards 
         <Fan big />
         <div>
           <h1>Brand kit</h1>
-          <p>Save your brand once. Every new advert starts with your default kit: its end card, logo, words,
-            products, places and narrator. Adverts already made keep their own copy.</p>
+          <p>Save your brand once. Every new advert starts with it.</p>
         </div>
       </div>
 
@@ -140,7 +139,7 @@ export default function BrandKitPage({ kitId = null, onSelect = () => {}, cards 
           </div>
 
           <div className="ads-bk-grid">
-            <KitSection tone="pink" title="Colours" hint="The end card’s colour, and an accent for buttons and lines.">
+            <KitSection tone="pink" title="Colours" hint="End card colour and an accent.">
               <KitColour label="Brand colour" value={kit.brand_color} onSave={(c) => save({ brand_color: c })}
                          note={kit.ink ? `Words on it are ${String(kit.ink).toUpperCase() === '#FFFFFF' ? 'white' : 'dark'}.` : null} />
               <KitColour label="Accent colour" value={kit.accent_color} onSave={(c) => save({ accent_color: c })}
@@ -166,24 +165,24 @@ export default function BrandKitPage({ kitId = null, onSelect = () => {}, cards 
             </KitSection>
 
             <KitSection tone="sun" title="Products" wide
-                        hint="The product is drawn exactly as it is in every new advert, never drawn again. Upload a photo of it, or keep one from an advert.">
+                        hint="Shown exactly as it is, never redrawn.">
               <KitPictures kit={kit} role="product" cards={cards} onAdd={(body) => k.addPicture(kit.id, body)}
                            onRename={(pid, name) => k.renamePicture(kit.id, pid, name)} onRemove={(pid) => k.removePicture(kit.id, pid)}
                            onUpload={(f, role) => k.uploadPicture(kit.id, f, role)} onCheck={(pid) => k.checkPicture(kit.id, pid)}
                            onMakeProduct={(pid) => save({ product_id: pid })} />
             </KitSection>
 
-            <KitSection tone="aqua" title="Places" wide hint="Your shop, venue or street. A scene can be set there, drawn from your photo of it.">
+            <KitSection tone="aqua" title="Places" wide hint="Your shop, venue or street.">
               <KitPictures kit={kit} role="place" cards={cards} onAdd={(body) => k.addPicture(kit.id, body)}
                            onRename={(pid, name) => k.renamePicture(kit.id, pid, name)} onRemove={(pid) => k.removePicture(kit.id, pid)}
                            onUpload={(f, role) => k.uploadPicture(kit.id, f, role)} onCheck={(pid) => k.checkPicture(kit.id, pid)}
                            onMakeProduct={() => {}} />
             </KitSection>
 
-            <KitSection tone="pink" title="Narrator voice" hint="Used when an advert’s script doesn’t give the narrator a voice.">
+            <KitSection tone="pink" title="Narrator voice" hint="Used when the script names no voice.">
               <KitText label="The voice, in words" multiline maxLength={300} value={kit.narrator_voice}
                        placeholder="e.g. Warm, calm woman, 40s, Yorkshire accent" onSave={(v) => save({ narrator_voice: v })}
-                       hint="Who they sound like: age, accent and tone. There are no recordings: the voice is made from these words." />
+                       hint="Age, accent and tone." />
             </KitSection>
 
             <KitSection tone="tang" title="End card" hint="How every new advert closes.">

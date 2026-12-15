@@ -86,7 +86,7 @@ function FilmSheet({ ad, onClose }) {
           ? <div className="ads-note">The film can’t be played here just now. Try again in a moment.</div>
           : <video src={url} poster={(ad.outputs && ad.outputs.thumbnail_url) || undefined} controls playsInline onError={() => setBroken(true)} />}
       </div>
-      <p className="ads-dim ads-sb-small">The film as it was shot. The finished advert adds the end card, captions and label.</p>
+      <p className="ads-dim ads-sb-small">The film as shot, before the end card and captions.</p>
     </AdsSheet>
   );
 }
@@ -136,7 +136,7 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
               ? (ad.reshoots_left > 0
                 ? `Filmed. A new take of a scene is free: ${ad.reshoots_left} left.`
                 : 'Filmed. This advert has had all its new takes.')
-              : locked ? 'The scenes are fixed while the advert is filmed.' : 'Approve every picture, then shoot. Drawing pictures is free.'}
+              : locked ? 'The scenes are fixed while the advert is filmed.' : 'Approve every picture, then shoot. Drawing is free.'}
           </span>
         </div>
         {done && ad.outputs && ad.outputs.film_url && (
@@ -160,7 +160,7 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
       </div>
       {ad.scenes_stale && !locked && (
         <div className="ads-sb-stale" role="alert">
-          <span>The script changed since these scenes were planned. Plan them again: scenes that didn’t change keep their pictures.</span>
+          <span>The script changed. Plan again; unchanged scenes keep their pictures.</span>
           <button type="button" className="ads-button is-sm is-go" onClick={plan} disabled={!!busy || drawing}>
             {busy === 'plan' ? 'Planning…' : 'Plan the scenes again'}
           </button>

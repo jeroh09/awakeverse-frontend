@@ -62,3 +62,10 @@ test('a kit’s own photo: multipart file, role, rights and name; Check again', 
   await A.adsCheckKitPicture(7, 'p_1');
   expect(sent()).toEqual(['/ads/brand-kits/7/pictures/p_1/check', null]);
 });
+
+test('an advert’s brand kit: a kit, or none', async () => {
+  await A.adsSetBrand(15, 7);
+  expect(http.put.mock.calls[0].slice(0, 2)).toEqual(['/ads/15/brand', { kit_id: 7 }]);
+  await A.adsSetBrand(15, null);
+  expect(http.put.mock.calls[1].slice(0, 2)).toEqual(['/ads/15/brand', { kit_id: null }]);
+});

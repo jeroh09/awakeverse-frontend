@@ -28,9 +28,9 @@ const STATUS = {
   failed: { label: 'Not checked', tone: 'warn' },
 };
 export const USES = [
-  { key: 'alive', label: 'Bring it to life', text: 'One shot. Your photo is the first frame, so the label stays exact.',
+  { key: 'alive', label: 'Bring it to life', text: 'One shot, starting on your photo.',
     ask: 'Bring my photo to life: one shot, with my photo as the first frame so the label stays exact.' },
-  { key: 'around', label: 'Scenes around it', text: 'Your product in a few places we draw, then your photo.',
+  { key: 'around', label: 'Scenes around it', text: 'A few drawn scenes, ending on your photo.',
     ask: 'Put my product in a few scenes you draw for me, then end on my photo.' },
   { key: 'label', label: 'Your photo as the label shot', text: 'The scenes first, your photo last and exact.',
     ask: 'Plan the scenes first, and end on my photo, exact, as the label shot.' },
@@ -114,8 +114,7 @@ export default function PictureTalk({ ad, setAd, chat, onTold }) {
     <div className="ads-tk">
       <div className="ads-tk-box">
         <h2>Your pictures</h2>
-        <p className="ads-tk-lead">The product, your logo, a place or your brand’s look. We read the words on each picture and
-          look for people first: people in a photo are repainted in a painterly style, so the video model can use it.</p>
+        <p className="ads-tk-lead">Product, logo, a place or your look. People in photos are made painterly.</p>
         <label className="ads-tk-check">
           <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
           <span>These pictures are ours to use.</span>
@@ -154,7 +153,7 @@ export default function PictureTalk({ ad, setAd, chat, onTold }) {
 
       <div className="ads-tk-box">
         <h2>How should we use it?</h2>
-        <p className="ads-tk-lead">Pick one and the assistant plans it with you. You can change it in the chat.</p>
+        <p className="ads-tk-lead">Pick one. Change it in the chat any time.</p>
         <div className="ads-tk-uses">
           {USES.map((u) => (
             <button key={u.key} type="button" className="ads-tk-use" disabled={chat.streaming} onClick={() => chat.send(u.ask)}>

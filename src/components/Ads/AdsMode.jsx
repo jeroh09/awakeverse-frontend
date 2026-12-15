@@ -94,7 +94,7 @@ export default function AdsMode() {
                      onRetry={ads.refresh} onStart={() => go({ page: 'start' })} />
       )}
       {route.page === 'kit' && <BrandKitPage kitId={route.kid == null ? null : route.kid} onSelect={pickKit} cards={ads.cards} />}
-      {route.page === 'ad' && <AdvertShell key={route.id} id={route.id} onBack={back} />}
+      {route.page === 'ad' && <AdvertShell key={route.id} id={route.id} onBack={back} onKit={() => go({ page: 'kit' })} />}
       {watching && <WatchOnly card={watching} onClose={() => setWatching(null)} />}
     </div>
   );

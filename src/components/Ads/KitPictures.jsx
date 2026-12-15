@@ -219,7 +219,7 @@ export default function KitPictures({ kit, role, cards, max = 24, onAdd, onRenam
         </button>
         {full && <small className="ads-bk-small">A kit keeps {max} pictures at most. Remove one to add another.</small>}
       </div>
-      <small className="ads-bk-small">PNG, JPEG or WebP, 10 MB at most. We read the words on each photo and look for people: people are repainted in a painterly style, so the video model can use it.</small>
+      <small className="ads-bk-small">PNG, JPEG or WebP, up to 10 MB. People are made painterly.</small>
       {problem && <small className="ads-bk-small is-bad" role="alert">{problem}</small>}
       {adding && <AddPictureSheet role={role} cards={cards} onPick={onAdd} onClose={() => setAdding(false)} />}
     </>

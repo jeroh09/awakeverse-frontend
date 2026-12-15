@@ -168,7 +168,7 @@ export function KitLogo({ logo, onUpload, onRemove, onUseColour }) {
         </button>
         {logo && <button type="button" className="ads-link" onClick={onRemove} disabled={busy}>Remove</button>}
       </div>
-      <small className="ads-bk-small">PNG, JPEG or WebP, 5 MB at most. A PNG with a see-through background looks best.</small>
+      <small className="ads-bk-small">PNG, JPEG or WebP, up to 5 MB. Transparent PNG works best.</small>
       {problem && <small className="ads-bk-small is-bad" role="alert">{problem}</small>}
     </div>
   );

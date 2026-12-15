@@ -171,7 +171,7 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false 
               {ad.scenes_stale && <div className="ads-alert" role="alert">The script changed. Plan the scenes again before changing a picture.</div>}
               <label className="ads-sb-label" htmlFor="ads-sb-note">What should change?</label>
               <textarea id="ads-sb-note" className="ads-sb-textarea" value={note} maxLength={MAX_NOTE} rows={3}
-                        placeholder="Say what must change and what must stay. For example: brighter morning light, keep the shelf as it is."
+                        placeholder="e.g. brighter morning light, keep the shelf"
                         onChange={(e) => setNote(e.target.value)} disabled={stop} />
               <div className="ads-line">
                 <button type="button" className="ads-button is-go" onClick={fix} disabled={stop || !said || p.status !== 'ready'}
@@ -185,7 +185,7 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false 
                   <button type="button" className="ads-button" onClick={undo} disabled={stop}>{busy === 'undo' ? 'Going back…' : 'Undo last change'}</button>
                 )}
               </div>
-              <p className="ads-dim ads-sb-small">A fix keeps the picture and changes only what your note says. Drawing again starts fresh. Nothing is filmed.</p>
+              <p className="ads-dim ads-sb-small">Fix changes only what your note says. Draw again starts fresh.</p>
               {own.length > 0 && (
                 <div className="ads-sb-mine">
                   <button type="button" className="ads-link" aria-expanded={mine} onClick={() => setMine((m) => !m)} disabled={stop}>

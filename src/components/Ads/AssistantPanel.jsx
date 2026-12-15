@@ -136,11 +136,11 @@ const HINT = {
   idea: 'Tell me what you’re advertising and who it’s for…',
 };
 const HELLO = {
-  filmed: 'Your advert is filmed. The pictures, words and people are fixed now; a new take films a scene again, free. Ask me about any scene.',
-  board: 'Here are your scenes. Ask me to change a picture, a line or who speaks, and I’ll suggest a change you can apply. Nothing is filmed until you press Shoot.',
-  picture: 'Tell me what happens around your picture, who speaks and what the narrator says. I’ll plan the scenes with you, and nothing is drawn until you say so.',
-  story: 'Your words stay yours. Ask me to tighten a line, add a speaker, set the narrator, or set your words out as scenes.',
-  idea: 'Tell me what you’re advertising and who it’s for, in your own words. I’ll fill the brief as we talk, then help you choose one of three ideas.',
+  filmed: 'Filmed. Ask me about any scene; a new take is free.',
+  board: 'Your scenes. Ask for any change. Nothing is filmed until you press Shoot.',
+  picture: 'What happens around your picture, and who speaks? We’ll plan it together.',
+  story: 'Your words stay yours. Ask me to tighten, add a speaker or make scenes.',
+  idea: 'What are you advertising, and who for? I’ll fill the brief as we talk.',
 };
 
 export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked = 'chat', onTab = () => {}, about = null, onAbout = () => {} }) {

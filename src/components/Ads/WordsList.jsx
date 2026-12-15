@@ -98,7 +98,7 @@ export default function WordsList({ ad, setAd }) {
         ? <div className="ads-note" role="status">The words are fixed once filming has begun.</div>
         : <p className="ads-as-lead">Where each word lives. Tap a place to change it.</p>}
       {words.length === 0 && !adding && (
-        <div className="ads-as-hello">No words yet. Brand names, offers and small print appear here from your pictures, the script and the chat.</div>
+        <div className="ads-as-hello">No words yet. Names, offers and small print appear here.</div>
       )}
       {words.map((w, i) => <Word key={w.key || i} w={w} index={i} ad={ad} change={change} locked={locked} />)}
       {!locked && (adding

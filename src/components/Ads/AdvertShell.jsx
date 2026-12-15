@@ -15,6 +15,7 @@
 // with the whole advert, which replaces the one shown.
 
 import React, { useEffect, useState } from 'react';
+import AdBrand from './AdBrand';
 import AssistantPanel from './AssistantPanel';
 import FinishView from './FinishView';
 import IdeaTalk from './IdeaTalk';
@@ -72,14 +73,15 @@ const retaking = (ad) => !!(ad && ad.job && ad.job.kind === 'reshoot' && ['queue
 const finishShown = (ad) => !!ad && ad.studio !== false && placeOf(ad) === FINISH;
 const boardShown = (ad, view) => hasBoard(ad) || (!!ad && ad.studio !== false && placeOf(ad) === FINISH && (view === BOARD || retaking(ad)));
 
-export default function AdvertShell({ id, onBack }) {
+export default function AdvertShell({ id, onBack, onKit = () => {} }) {
   const { ad, error, setAd, refresh } = useAd(id);
   const [view, setView] = useState(null);           // once filmed: BOARD or FINISH, as the user chose
   const chat = useAdChat(id, { onAd: setAd, enabled: hasTalk(ad) || boardShown(ad, view) || finishShown(ad) });
   const [planTold, setPlanTold] = useState([]);   // what planning said, shown on the board
   const [tab, setTab] = useState('chat');          // the assistant's tab
   const [about, setAbout] = useState(null);         // the scene the next message is about
-  useEffect(() => { setPlanTold([]); setTab('chat'); setAbout(null); setView(null); }, [id]);
+  const [brandTold, setBrandTold] = useState([]);   // what copying a brand kit said
+  useEffect(() => { setPlanTold([]); setTab('chat'); setAbout(null); setView(null); setBrandTold([]); }, [id]);
 
   if (error && !ad) {
     return (
@@ -116,6 +118,7 @@ export default function AdvertShell({ id, onBack }) {
           <div className="ads-adsub">
             <span className="ads-dim">{DOOR_LABEL[ad.door] || ''}</span>
             {metaOf(ad).map((m) => <span key={m} className="ads-tag">{m}</span>)}
+            <AdBrand ad={ad} setAd={setAd} onTold={setBrandTold} onKit={onKit} />
           </div>
         </div>
         <AdTrack ad={ad} view={boardShown(ad, view) ? BOARD : null} onOpen={setView} />
@@ -123,6 +126,12 @@ export default function AdvertShell({ id, onBack }) {
       {told && (
         <div className={told.tone === 'warn' ? 'ads-alert' : 'ads-note'} role={told.tone === 'warn' ? 'alert' : 'status'}>
           {told.text}
+        </div>
+      )}
+      {brandTold.length > 0 && (
+        <div className="ads-note ads-br-told" role="status">
+          <span>{brandTold.join(' ')}</span>
+          <button type="button" className="ads-close" onClick={() => setBrandTold([])} aria-label="Close this note">×</button>
         </div>
       )}
       {planTold.length > 0 && place !== TALK && (

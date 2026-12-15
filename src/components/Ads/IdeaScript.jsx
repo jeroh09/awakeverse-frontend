@@ -78,7 +78,7 @@ export default function IdeaScript({ ad, concept, busy, note, setNote, onWrite }
             </button>
           )}
         </div>
-        {script && <small className="ads-dim">For smaller changes, ask the assistant: it offers each change as a card to apply.</small>}
+        {script && <small className="ads-dim">For small changes, ask the assistant.</small>}
       </div>
     </div>
   );
