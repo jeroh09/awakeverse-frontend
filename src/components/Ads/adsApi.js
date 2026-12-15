@@ -58,35 +58,71 @@ export const adsUpload = (id, file, role) => {
   form.append('role', role);
   form.append('rights', '1');
   return pick(() => api.post(`/ads/${id}/uploads`, form,
-    { timeout: LLM_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }).then(data), 'notYet');
+    { timeout: LLM_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }).then(data), 'upload', id, file, role);
 };
-export const adsDeleteUpload = (id, uid) => pick(() => api.delete(`/ads/${id}/uploads/${uid}`, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsDeleteUpload = (id, uid) => pick(() => api.delete(`/ads/${id}/uploads/${uid}`, { timeout: QUEUE_TIMEOUT }).then(data), 'uploadDelete', id, uid);
 // check a failed or refused picture again → 202 { ad }
-export const adsCheckUpload = (id, uid) => pick(() => api.post(`/ads/${id}/uploads/${uid}/check`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsCheckUpload = (id, uid) => pick(() => api.post(`/ads/${id}/uploads/${uid}/check`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'uploadCheck', id, uid);
 // "animate my picture": one of the user's checked pictures becomes scene n's picture
 export const adsSceneFromUpload = (id, n, uploadId) => pick(() => api.post(`/ads/${id}/scenes/${n}/picture`, { upload_id: uploadId }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
 
 // ── 4. the idea door: the Ad room (same bodies as the old /api/film/projects/<id>/ad/… routes) ──
-export const adsLenses = () => pick(() => api.get('/ads/lenses').then(data), 'notYet');
-export const adsSaveBrief = (id, brief) => pick(() => api.put(`/ads/${id}/brief`, { brief }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsBriefAssist = (id, text) => pick(() => api.post(`/ads/${id}/brief/assist`, { text }, { timeout: LLM_TIMEOUT }).then(data), 'notYet');
-export const adsSaveLenses = (id, { keys = [], custom = '' } = {}) => pick(() => api.put(`/ads/${id}/lenses`, { keys, custom }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+// ── 4. the idea door: the Ad room (bodies as the old /api/film/projects/<id>/ad/… routes). Each
+// answers { ad }; the idea's state is ad.idea { brief, questions, lenses, concepts, chosen, locked,
+// stage (brief | lenses | concepts | script), missing, notices }. 409 wrong_door on another door.
+export const adsLenses = () => pick(() => api.get('/ads/lenses').then(data), 'lenses');   // { groups: [{ key, label, lenses: [{ key, label, hint }] }], max }
+// any brief fields: { kind, what, audience, one_thing, name, offer, cta, url, tone, cast, must_say[], must_not_say[], markets[] }
+export const adsSaveBrief = (id, brief) => pick(() => api.put(`/ads/${id}/brief`, { brief }, { timeout: QUEUE_TIMEOUT }).then(data), 'brief', id, brief);
+// a few words → the empty brief fields are filled (never prices or claims it wasn't told)
+export const adsBriefAssist = (id, text) => pick(() => api.post(`/ads/${id}/brief/assist`, { text }, { timeout: LLM_TIMEOUT }).then(data), 'briefAssist', id, text);
+export const adsSaveLenses = (id, { keys = [], custom = '' } = {}) => pick(() => api.put(`/ads/${id}/lenses`, { keys, custom }, { timeout: QUEUE_TIMEOUT }).then(data), 'saveLenses', id, { keys, custom });
+// three ideas; { replace: i } redoes one; { note } steers. 409 brief_incomplete with `missing`.
 export const adsConcepts = (id, { note, replace } = {}) => pick(() => api.post(`/ads/${id}/concepts`,
-  { ...(note ? { note } : {}), ...(Number.isInteger(replace) ? { replace } : {}) }, { timeout: IDEA_TIMEOUT }).then(data), 'notYet');
-export const adsChoose = (id, index) => pick(() => api.post(`/ads/${id}/choose`, { index }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsWriteScript = (id, note) => pick(() => api.post(`/ads/${id}/script`, note ? { note } : {}, { timeout: IDEA_TIMEOUT }).then(data), 'notYet');
+  { ...(note ? { note } : {}), ...(Number.isInteger(replace) ? { replace } : {}) }, { timeout: IDEA_TIMEOUT }).then(data), 'concepts', id, { note, replace });
+// choosing an idea fixes the length and frame for good
+export const adsChoose = (id, index) => pick(() => api.post(`/ads/${id}/choose`, { index }, { timeout: QUEUE_TIMEOUT }).then(data), 'choose', id, index);
+// → { ad, commentary }; the script lands in ad.script and is kept as two chat turns. 409 no_concept.
+export const adsWriteScript = (id, note) => pick(() => api.post(`/ads/${id}/script`, note ? { note } : {}, { timeout: IDEA_TIMEOUT }).then(data), 'writeScript', id, note);
 
 // ── 5. the chat ──
-export const adsChatHistory = (id) => pick(() => api.get(`/ads/${id}/chat`).then(data), 'notYet');
-export const adsChatStream = async (id, message, aboutScene = null) => {
-  if (ADS_FIXTURES_ON) return fx('notYet');
-  const csrf = document.cookie.match(/(?:^|;\s*)av_csrf=([^;]+)/)?.[1] || '';
-  const response = await fetch(`${environment.API_BASE_URL}/api/ads/${id}/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': decodeURIComponent(csrf) },
-    credentials: 'include',
-    body: JSON.stringify({ message, about_scene: Number.isInteger(aboutScene) && aboutScene > 0 ? aboutScene : null }),
+export const adsChatHistory = (id) => pick(() => api.get(`/ads/${id}/chat`).then(data), 'chat', id);   // { messages, suggestions }
+
+// NDJSON arrives in chunks that can cut a line in two: keep the unfinished end for the next chunk.
+// → { events: [parsed lines], rest: 'the unfinished end' }. A line that isn't JSON is skipped.
+export function ndjsonChunk(rest, chunk) {
+  const lines = (rest + chunk).split('\n');
+  const tail = lines.pop();
+  const events = [];
+  lines.forEach((line) => {
+    const t = line.trim();
+    if (!t) return;
+    try { events.push(JSON.parse(t)); } catch (_) { /* not a line we can read */ }
   });
+  return { events, rest: tail };
+}
+
+// One chat turn (contract section 5). Calls onEvent once per line, in order:
+//   ad · provider_start · token · cards · told · error · done
+// Resolves when the stream ends; { stopped: true } if `signal` aborted it (nothing is saved then:
+// the server saves a turn only when it completes). Errors before the stream starts (400
+// bad_message, 404, 409 read_only) reject with the axios shape, so adsError() reads them.
+export const adsChatStream = async (id, message, aboutScene = null, { onEvent = () => {}, signal } = {}) => {
+  const about = Number.isInteger(aboutScene) && aboutScene > 0 ? aboutScene : null;
+  if (ADS_FIXTURES_ON) return fx('chatStream', id, message, about, { onEvent, signal });
+  const csrf = document.cookie.match(/(?:^|;\s*)av_csrf=([^;]+)/)?.[1] || '';
+  let response;
+  try {
+    response = await fetch(`${environment.API_BASE_URL}/api/ads/${id}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': decodeURIComponent(csrf) },
+      credentials: 'include',
+      body: JSON.stringify({ message, about_scene: about }),
+      signal,
+    });
+  } catch (e) {
+    if (e && e.name === 'AbortError') return { stopped: true };
+    throw e;
+  }
   if (!response.ok) {
     let body = {};
     try { body = await response.json(); } catch (_) { /* not JSON */ }
@@ -94,24 +130,48 @@ export const adsChatStream = async (id, message, aboutScene = null) => {
     err.response = { status: response.status, data: body };   // the axios shape, so adsError() reads it
     throw err;
   }
-  return response;   // the caller reads response.body as NDJSON lines
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let rest = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const got = ndjsonChunk(rest, decoder.decode(value, { stream: true }));
+      rest = got.rest;
+      got.events.forEach(onEvent);
+    }
+    ndjsonChunk(rest, '\n').events.forEach(onEvent);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return { stopped: true };
+    throw e;
+  }
+  return { stopped: false };
 };
-export const adsApplyCard = (id, cardId) => pick(() => api.post(`/ads/${id}/cards/${cardId}/apply`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsDismissCard = (id, cardId) => pick(() => api.post(`/ads/${id}/cards/${cardId}/dismiss`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+// → { ad } (a picture card answers 202 { ad }: a drawing job has started)
+export const adsApplyCard = (id, cardId) => pick(() => api.post(`/ads/${id}/cards/${cardId}/apply`, null, { timeout: LLM_TIMEOUT }).then(data), 'cardApply', id, cardId);
+export const adsDismissCard = (id, cardId) => pick(() => api.post(`/ads/${id}/cards/${cardId}/dismiss`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'cardDismiss', id, cardId);
 
 // ── 6. script, cast, people, words ──
-export const adsSaveScript = (id, script) => pick(() => api.put(`/ads/${id}/script`, { script }, { timeout: LLM_TIMEOUT }).then(data), 'notYet');
-export const adsAddCast = (id, person) => pick(() => api.post(`/ads/${id}/cast`, person, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsPatchCast = (id, key, body) => pick(() => api.patch(`/ads/${id}/cast/${key}`, body, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsDeleteCast = (id, key) => pick(() => api.delete(`/ads/${id}/cast/${key}`, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsSetPeople = (id, mode) => pick(() => api.put(`/ads/${id}/people`, { mode }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsSaveScript = (id, script) => pick(() => api.put(`/ads/${id}/script`, { script }, { timeout: LLM_TIMEOUT }).then(data), 'saveScript', id, script);
+// Who speaks (contract section 6). Every route answers { ad }; 409 locked once filming has begun.
+// person: { name, role?: 'character'|'narrator', seen_as?, look?, voice? } → 201; 409 exists, 400 bad_name
+export const adsAddCast = (id, person) => pick(() => api.post(`/ads/${id}/cast`, person, { timeout: QUEUE_TIMEOUT }).then(data), 'castAdd', id, person);
+// any of { seen_as, look, voice } (+ name for an added character); 409 in_script, narrator_unseen; 400 bad_seen_as
+export const adsPatchCast = (id, key, body) => pick(() => api.patch(`/ads/${id}/cast/${encodeURIComponent(key)}`, body, { timeout: QUEUE_TIMEOUT }).then(data), 'castPatch', id, key, body);
+// 409 has_lines while they speak
+export const adsDeleteCast = (id, key) => pick(() => api.delete(`/ads/${id}/cast/${encodeURIComponent(key)}`, { timeout: QUEUE_TIMEOUT }).then(data), 'castDelete', id, key);
+// mode: none | hands | behind | full — sets seen_as for everyone not set by hand
+export const adsSetPeople = (id, mode) => pick(() => api.put(`/ads/${id}/people`, { mode }, { timeout: QUEUE_TIMEOUT }).then(data), 'people', id, mode);
 // a word is patched by its stable key (backend question 2); a server from before step 7c has no
 // keys, and then its position is sent instead
-export const adsPatchWord = (id, keyOrIndex, where) => pick(() => api.patch(`/ads/${id}/words/${encodeURIComponent(keyOrIndex)}`, { where }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsAddWord = (id, text, where) => pick(() => api.post(`/ads/${id}/words`, { text, where }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+// where: holds | label_shot | screen_shot | end_card. 422 refused when small print is put in the film.
+export const adsPatchWord = (id, keyOrIndex, where) => pick(() => api.patch(`/ads/${id}/words/${encodeURIComponent(keyOrIndex)}`, { where }, { timeout: QUEUE_TIMEOUT }).then(data), 'wordPatch', id, keyOrIndex, where);
+export const adsAddWord = (id, text, where) => pick(() => api.post(`/ads/${id}/words`, { text, where }, { timeout: QUEUE_TIMEOUT }).then(data), 'wordAdd', id, text, where);
 
 // ── 7. scenes ──
-export const adsPlanScenes = (id) => pick(() => api.post(`/ads/${id}/scenes/plan`, null, { timeout: LLM_TIMEOUT }).then(data), 'notYet');
+// free; → { ad, told } with stage scenes_planned. 409 not_ready when the words aren't set out as scenes yet.
+export const adsPlanScenes = (id) => pick(() => api.post(`/ads/${id}/scenes/plan`, null, { timeout: LLM_TIMEOUT }).then(data), 'plan', id);
 export const adsDrawScenes = (id) => pick(() => api.post(`/ads/${id}/scenes/draw`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
 export const adsApproveScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/approve`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
 export const adsUnapproveScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/unapprove`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
@@ -195,8 +255,21 @@ const BY_CODE = {
   nothing_running: 'Nothing is being made just now.',
   busy: 'Something is being made for this advert. Wait for it to finish, or stop it.',
   refused: 'That can’t be made as asked.',
-  brand_kits_unavailable: 'Brand kits aren’t ready on the server yet. Adverts still work without one.',
+  bad_message: 'Write a message of up to 4,000 characters.',
+  brief_incomplete: 'The brief needs what you’re advertising, who it’s for and the one thing to remember first.',
+  no_concept: 'Choose an idea first.',
+  wrong_door: 'This step is for adverts started from an idea.',
+  model_failed: 'The writer didn’t answer this time. Please try again.',
+  read_only: 'This advert was made in the old Ad setup, so it can only be watched.',
+  card_used: 'That change was already used or put aside.',
+  exists: 'Someone of that name is already in the cast.',
+  has_lines: 'They still have lines. Take the lines out of the script first, or ask the assistant.',
+  in_script: 'Their name comes from the script. Change it in the script or ask the assistant, so their lines follow.',
+  narrator_unseen: 'The narrator is heard, never seen.',
+  bad_seen_as: 'That isn’t one of the ways to be seen.',
+  bad_where: 'That isn’t one of the places a word can go.',
   too_many: 'That’s the most there can be.',
+  brand_kits_unavailable: 'Brand kits aren’t ready on the server yet. Adverts still work without one.',
   bad_color: 'That colour isn’t one we can use. Use a colour like #1F3A2E.',
   bad_name: 'Give it a name.',
   rights_required: 'Please confirm the picture is yours to use.',

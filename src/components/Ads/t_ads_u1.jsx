@@ -119,7 +119,7 @@ describe('AdsMode (sample adverts)', () => {
     await waitFor(() => screen.getByText('1 of 8'));
   });
 
-  // These two run before any test makes a new advert, so the list is exactly the 16 samples.
+  // These two run before any test makes a new advert, so the list is exactly the 17 samples.
   test('Your adverts: the first page of 12, then Load more asks the server for the next page', async () => {
     const api = require('./adsApi');
     const spy = jest.spyOn(api, 'adsList');
@@ -128,7 +128,7 @@ describe('AdsMode (sample adverts)', () => {
     await waitFor(() => expect(document.querySelectorAll('.ads-card')).toHaveLength(12));
     expect(spy).toHaveBeenLastCalledWith({ limit: 12 });
     fireEvent.click(screen.getByRole('button', { name: /Load more/ }));
-    await waitFor(() => expect(document.querySelectorAll('.ads-card')).toHaveLength(16));
+    await waitFor(() => expect(document.querySelectorAll('.ads-card')).toHaveLength(17));
     expect(spy).toHaveBeenLastCalledWith({ limit: 12, cursor: 'c12' });
     expect(screen.queryByRole('button', { name: /Load more/ })).toBeNull();
     spy.mockRestore();

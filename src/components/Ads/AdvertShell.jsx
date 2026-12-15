@@ -4,12 +4,19 @@
 // header, what the advert's job has to say: a failure (job.error) or a stop (job.message), since a
 // studio advert's stage never says `failed` (backend question 1). An old advert (studio: false)
 // opens to watch only.
-// U1 draws the header and holds the place's space; the places come in U2 (talk), U5–U6 (board)
-// and U7 (finish).
+// Talk: the picture and story doors (U2) and the idea door (U4), each with the assistant fixed on
+// the right. The board comes in U5–U6 and the finish in U7; they hold their place meanwhile.
+// The advert is kept fresh by useAd (polling while something is being made); every change answers
+// with the whole advert, which replaces the one shown.
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { adsError, adsGet } from './adsApi';
-import { BOARD, DOOR_LABEL, FINISH, STEPS, jobTold, metaOf, placeOf, trackAt } from './adsStages';
+import React, { useEffect, useState } from 'react';
+import AssistantPanel from './AssistantPanel';
+import IdeaTalk from './IdeaTalk';
+import PictureTalk from './PictureTalk';
+import StoryTalk from './StoryTalk';
+import { BOARD, DOOR_LABEL, FINISH, STEPS, TALK, jobTold, metaOf, placeOf, trackAt } from './adsStages';
+import useAd from './useAd';
+import useAdChat from './useAdChat';
 import { WatchPanel } from './WatchOnly';
 
 export function AdTrack({ ad }) {
@@ -40,22 +47,22 @@ const PLACE_WORDS = {
   finish: 'The finish goes here: end card, captions, package and downloads.',
 };
 
-export default function AdvertShell({ id, onBack }) {
-  const [ad, setAd] = useState(null);
-  const [error, setError] = useState(null);
-  const load = useCallback(async () => {
-    setError(null);
-    try { const r = await adsGet(id); setAd(r && r.ad ? r.ad : null); }
-    catch (e) { setError(adsError(e, 'This advert could not be opened. Please try again.')); }
-  }, [id]);
-  useEffect(() => { setAd(null); load(); }, [load]);
+// Where the work and the assistant sit side by side (built so far: the talk of every door).
+const hasTalk = (ad) => !!ad && ad.studio !== false && placeOf(ad) === TALK && ['picture', 'story', 'idea'].includes(ad.door);
 
-  if (error) {
+export default function AdvertShell({ id, onBack }) {
+  const { ad, error, setAd, refresh } = useAd(id);
+  const chat = useAdChat(id, { onAd: setAd, enabled: hasTalk(ad) });
+  const [planTold, setPlanTold] = useState([]);   // what planning said, shown on the board
+  const [tab, setTab] = useState('chat');          // the assistant's tab
+  useEffect(() => { setPlanTold([]); setTab('chat'); }, [id]);
+
+  if (error && !ad) {
     return (
       <div className="ads-pagewrap">
         <button type="button" className="ads-back" onClick={onBack}>← Your adverts</button>
         <div className="ads-alert" role="alert">{error}
-          <button type="button" className="ads-button is-sm" onClick={load}>Try again</button></div>
+          <button type="button" className="ads-button is-sm" onClick={refresh}>Try again</button></div>
       </div>
     );
   }
@@ -74,10 +81,10 @@ export default function AdvertShell({ id, onBack }) {
   }
 
   const place = placeOf(ad);
-  const words = place === 'talk' ? PLACE_WORDS.talk[ad.door] : PLACE_WORDS[place];
+  const words = place === TALK ? PLACE_WORDS.talk[ad.door] : PLACE_WORDS[place];
   const told = jobTold(ad);
-  return (
-    <div className="ads-pagewrap ads-advert">
+  const head = (
+    <>
       <div className="ads-adhead">
         <button type="button" className="ads-back" onClick={onBack}>← Your adverts</button>
         <div>
@@ -94,6 +101,32 @@ export default function AdvertShell({ id, onBack }) {
           {told.text}
         </div>
       )}
+      {planTold.length > 0 && place !== TALK && (
+        <div className="ads-note" role="status">{planTold.join(' ')}</div>
+      )}
+    </>
+  );
+
+  // With the assistant: the header sits over the work only, so the assistant starts at the top
+  // and fits the window, its message box always in view.
+  if (hasTalk(ad)) {
+    return (
+      <div className="ads-pagewrap ads-advert">
+        <div className="ads-work">
+          <div className="ads-work-main">
+            {head}
+            {ad.door === 'story' && <StoryTalk ad={ad} setAd={setAd} onTold={setPlanTold} onSaved={() => setTab('check')} />}
+            {ad.door === 'picture' && <PictureTalk ad={ad} setAd={setAd} chat={chat} onTold={setPlanTold} />}
+            {ad.door === 'idea' && <IdeaTalk ad={ad} setAd={setAd} chat={chat} onTold={setPlanTold} />}
+          </div>
+          <AssistantPanel ad={ad} setAd={setAd} chat={chat} tab={tab} onTab={setTab} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="ads-pagewrap ads-advert">
+      {head}
       <div className="ads-place">
         <b>Coming in the next build step</b>
         <span>{words}</span>

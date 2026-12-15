@@ -11,15 +11,16 @@
 // adverts has more than one page of 12. The list pages with a cursor, as the server's does.
 // Changes made here (create, patch, delete) last until the page is reloaded.
 
-export const settings = { delay: 250 };
+// delay: every answer; streamMs: between the chat's lines; checkMs: how long a picture is "checked".
+export const settings = { delay: 250, streamMs: 35, checkMs: 1600 };
 
 const H = 3600 * 1000;
 const at = (hoursAgo) => new Date(Date.now() - hoursAgo * H).toISOString();
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const later = (v) => new Promise((res) => setTimeout(() => res(copy(v)), settings.delay));
-const fail = (status, code, error) => new Promise((_, rej) => setTimeout(() => {
+const fail = (status, code, error, extra = {}) => new Promise((_, rej) => setTimeout(() => {
   const e = new Error(`HTTP ${status}`);
-  e.response = { status, data: { error, code } };
+  e.response = { status, data: { error, code, ...extra } };
   rej(e);
 }, settings.delay));
 
@@ -78,7 +79,7 @@ const P = {
   summer: poster('#2EC4B6', '#14576F', 'SOLVARI', '#FFC43D'),
 };
 
-let ADS = [
+const sampleAds = () => [
   base({
     id: 15001, title: 'SOLVARI cold brew', door: 'picture', stage: 'talk', updated_at: at(0.2), people: 'hands',
     uploads: [{ id: 'u_8f2c', role: 'product', name: 'solvari_bottle.jpg', url: P.solvari, small_url: P.solvari, status: 'ready', note: null }],
@@ -95,7 +96,9 @@ let ADS = [
     film_seconds: 17, updated_at: at(2), people: 'full',
     script: 'MARRO — opening night\n\nDusk. AMA, KOJO and EFUA walk up to the MARRO door, laughing.\nInside, a hand lights the last candle on the long table.\nThe CHEF plates a dish under warm festoon lights.\nThe friends raise their glasses.\nAMA: To Marro!\nKOJO: To us.\nNARRATOR (V.O.): One night only. MARRO.\nNight: the name glows over the empty street.',
     check: [{ key: 'length', ok: true, title: 'Fits 20 s', text: '17 s of film and a 3 s end card. 6 scenes.' },
-      { key: 'people', ok: false, title: 'People appear', text: 'Ama, Kojo and Efua are seen. They are kept the same for 24 hours after filming.' }],
+      { key: 'lines', ok: true, title: 'Lines fit their scenes', text: '2 speakers on screen and the narrator. Nobody talks over anybody.' },
+      { key: 'people', ok: false, title: 'People appear', text: 'Ama, Kojo and Efua are seen. They are kept the same for 24 hours after filming.' },
+      { key: 'small_text', ok: false, title: 'Small text', text: '“Sat 14 Dec” is small, so it goes on the menu card and the end card.' }],
     cast: [
       { key: 'ama', name: 'Ama', role: 'character', seen_as: 'full', look: 'Rust wool coat, braids, 30s', voice: 'Bright woman, 30s, Ghanaian English', lip_sync: true, kept_24h: true, lines: [{ scene: 4, text: 'To Marro!' }] },
       { key: 'kojo', name: 'Kojo', role: 'character', seen_as: 'full', look: 'Navy jacket, short beard, 30s', voice: 'Low, easy man, 30s, Ghanaian English', lip_sync: true, kept_24h: true, lines: [{ scene: 4, text: 'To us.' }] },
@@ -145,6 +148,10 @@ let ADS = [
     outputs: outputs({ thumbnail_url: P.verdo }),
   }),
   base({
+    id: 15006, title: 'Untitled advert', door: 'idea', stage: 'talk', updated_at: at(0.1),
+    idea: sampleIdea(),
+  }),
+  base({
     id: 15005, title: 'SOLVARI summer', door: 'picture', stage: 'finished', locked: true, updated_at: at(26), people: 'hands',
     finish: { end_card: 'hold', ai_label: 'none', captions: true, brand_color: '#14576F', ink: '#FFFFFF',
       brand: { name: 'SOLVARI', offer: 'Summer batch, out now', cta: 'Shop now', url: 'solvari.example' }, logo_url: null },
@@ -156,7 +163,7 @@ let ADS = [
 ];
 
 // Older cards, list only (opening one gives a finished advert made from the card).
-const OLDER = [
+const sampleOlder = () => [
   ['TALVO launch week', 'picture', 'finished', 50, P.talvo], ['MARRO brunch', 'story', 'finished', 74, P.marro],
   ['VERDO spring sale', 'idea', 'finished', 98, P.verdo], ['SOLVARI iced latte', 'picture', 'finished', 140, P.solvari],
   ['TALVO gift guide', 'idea', 'scene_review', 160, P.talvo], ['MARRO new menu', 'story', 'finished', 220, P.marro],
@@ -171,7 +178,7 @@ const OLDER = [
   outputs: outputs({ thumbnail_url: thumb, film_url: studio ? null : `${SAMPLE_FILES}/old-${14000 + i}.mp4` }),
   ...(studio ? {} : { reshoots_left: 0 }),
 }));
-ADS = [...ADS, ...OLDER];
+// (ADS is filled near the end of this file, once every helper the samples use is defined.)
 
 const card = (a) => ({
   id: a.id, title: a.title, door: a.door, stage: a.stage, length: a.length, ratio: a.ratio, look: a.look,
@@ -352,6 +359,559 @@ const kitRoutes = {
 
 // Tests only: set the kits back to the samples, or to none.
 export function resetKits(none = false) { KITS = none ? [] : sampleKits(); }
+// Tests only: every sample advert and chat as it was at the start.
+export function resetSamples() { ADS = [...sampleAds(), ...sampleOlder()]; CHATS = sampleChats(); }
+
+// ── the talk screens: chat, script, planning, uploads (contract sections 2, 3, 5, 7) ──
+const SOLVARI_PLAN = [
+  'TITLE: SOLVARI cold brew', 'FORMAT: 15 s, vertical', 'CHARACTERS:',
+  'BARISTA (30s) — linen apron, rolled sleeves; voice: warm man, 30s, London accent',
+  'NARRATOR — voice: calm woman, 40s, soft Scottish accent', '',
+  'VISUAL: A quiet café counter on a slow Sunday morning, sun on the wood.', '',
+  'VISUAL: The barista’s hands slide the SOLVARI bottle across the counter.', 'BARISTA: Your usual.', '',
+  'VISUAL: Close-up: the SOLVARI label, 500 ML · SMALL BATCH.', 'NARRATOR (V.O.): Cold brew, made slow.',
+].join('\n');
+const MARRO_SCENES = [
+  'TITLE: MARRO — opening night', 'FORMAT: 20 s, vertical', '',
+  'VISUAL: Dusk. Ama, Kojo and Efua walk up to the MARRO door, laughing.', '',
+  'VISUAL: Inside, a hand lights the last candle on the long table.', '',
+  'VISUAL: The chef plates a dish under warm festoon lights.', '',
+  'VISUAL: The friends raise their glasses.', 'AMA: To Marro!', 'KOJO: To us.', '',
+  'VISUAL: Close-up: the menu card, “Sat 14 Dec”.', 'NARRATOR (V.O.): One night only. MARRO.', '',
+  'VISUAL: Night. The name glows over the empty street.',
+].join('\n');
+let cardN = 900;
+const cardOf = (kind, where, what, cost, over = {}) => ({
+  id: `c_sample${++cardN}`, kind, where, what, cost, scene: null, status: 'offered', ...over,
+});
+let msgN = 800;
+const msgOf = (role, text, over = {}) => ({ id: `m_${++msgN}`, role, text, about_scene: null, cards: [], told: [], at: at(1), ...over });
+const sampleChats = () => ({
+  15001: {
+    suggestions: ['Make it 10 s', 'No people, just the bottle', 'A different narrator voice'],
+    messages: [
+      msgOf('user', 'A slow Sunday at a café. A barista slides the bottle across the counter and says “Your usual.” End on the label.'),
+      msgOf('assistant', 'Three scenes and the end card, 15 s in all. The barista is seen as **hands only**, so the line is heard, not lip-synced.\n\nDo you want a narrator at the end?',
+        { cards: [cardOf('plan', 'Plan · 3 scenes', 'Café counter → the barista slides the bottle → your photo as the label shot',
+          'Changes the script only. Nothing is drawn.', { script: SOLVARI_PLAN })] }),
+      msgOf('user', 'Yes. At the end: “Cold brew, made slow.” Calm woman, Scottish. And put 20% off this week on the end card.'),
+      msgOf('assistant', 'Done. The narrator speaks over the label shot, and the offer goes on the end card, where it is drawn exactly.',
+        { cards: [
+          cardOf('cast', 'Who speaks · Narrator', 'Calm woman, 40s, soft Scottish accent', 'Changes the words only.',
+            { status: 'applied', key: 'narrator', field: 'voice', value: 'Calm woman, 40s, soft Scottish accent' }),
+          cardOf('words', 'Words · end card', '20% off this week', 'Drawn on the end card. Nothing else changes.',
+            { status: 'applied', text: '20% off this week', value: 'end_card' })] }),
+    ],
+  },
+  15002: {
+    suggestions: ['Who says what?', 'Shorter narrator line', 'Ideas for the ending'],
+    messages: [
+      msgOf('user', 'Make the toast the big moment. Kojo should answer her.'),
+      msgOf('assistant', 'The toast is now the big moment: Ama says “To Marro!” and Kojo answers. Both are seen speaking, so their faces are kept the same for 24 hours after filming.',
+        { cards: [cardOf('script', 'Scene 4 · the toast', 'Add KOJO: “To us.”', 'Changes the script only. Nothing is drawn.', { status: 'applied' })],
+          told: ['I didn’t move the opening to the kitchen: the brief says the door comes first.'] }),
+      msgOf('user', 'Can you set it out as scenes?'),
+      msgOf('assistant', 'Here it is as six scenes, each with what we see. Your words are kept as they are.',
+        { cards: [cardOf('script', 'Script · 6 scenes', 'Your words set out as six scenes, ready to plan', 'Changes the script only. Nothing is drawn.',
+          { script: MARRO_SCENES })] }),
+    ],
+  },
+});
+let CHATS = sampleChats();
+const chatOf = (id) => {
+  if (!CHATS[id]) CHATS[id] = { suggestions: ['What should happen first?', 'Who speaks?', 'Make it shorter'], messages: [] };
+  return CHATS[id];
+};
+const allCards = (id) => chatOf(id).messages.flatMap((m) => m.cards || []);
+const hasScenes = (script) => /^\s*VISUAL:/m.test(script || '');
+const checkFor = (ad) => {
+  const out = (ad.check || []).filter((c) => c.key !== 'form' && c.key !== 'scenes');
+  if (ad.script && !hasScenes(ad.script)) {
+    out.push({ key: 'form', ok: false, title: 'Not set out as scenes yet', text: 'Ask the assistant to set your words out as scenes, then plan them.' });
+  }
+  return out;
+};
+const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+
+// What the sample assistant says to a message: a reply, and maybe a card or a "told" line.
+function sampleReply(ad, message) {
+  const n = /\b(\d{1,2})\s*(?:s|sec|seconds?)\b/i.exec(message);
+  if (n) {
+    const value = Number(n[1]);
+    return { text: `A ${value}-second advert works. The end card keeps its 3 seconds, so the film is ${value - 3} s.`,
+      cards: [cardOf('length', 'Length', `Make it ${value} s`, 'Changes the length only. Nothing is drawn.', { value })] };
+  }
+  if (/narrator|voice/i.test(message)) {
+    return { text: 'Here is a different narrator. The voice is made from these words, so say if you want it older, younger or with another accent.',
+      cards: [cardOf('cast', 'Who speaks · Narrator', 'Deep, slow man, 50s, soft Welsh accent', 'Changes the words only.',
+        { key: 'narrator', field: 'voice', value: 'Deep, slow man, 50s, soft Welsh accent' })] };
+  }
+  if (!hasScenes(ad.script)) {
+    return ad.door === 'story'
+      ? { text: 'Here are your words set out as scenes. Nothing in them is changed.',
+        cards: [cardOf('script', 'Script · 6 scenes', 'Your words set out as six scenes, ready to plan', 'Changes the script only. Nothing is drawn.', { script: MARRO_SCENES })] }
+      : { text: 'Here is a plan around your picture: three scenes, ending on your photo as the label shot.',
+        cards: [cardOf('plan', 'Plan · 3 scenes', 'Café counter → hands and the bottle → your photo as the label shot', 'Changes the script only. Nothing is drawn.', { script: SOLVARI_PLAN })] };
+  }
+  return { text: 'That works with the scenes as they are. When you’re happy, plan the scenes: it’s free, and nothing is drawn until you say so.',
+    told: ['I didn’t change any picture: there are none yet. Pictures come once the scenes are planned.'] };
+}
+
+function roomReply(ad) {
+  const missing = ad.idea.missing;
+  if (missing.length) return { text: `Got it. I’ve put that in your brief. ${missing.map((k) => ASK[k]).join(' ')}` };
+  if (!(ad.idea.concepts || []).length) return { text: 'The brief is ready. Pick a look if you like, then press **Pitch me three ideas**.' };
+  return { text: 'Each idea tells it a different way. Use the one that feels most like you, or redo one with a note.' };
+}
+
+function applyCard(ad, card) {
+  switch (card.kind) {
+    case 'plan':
+    case 'script':
+      ad.script = card.script || ad.script;
+      ad.check = checkFor(ad);
+      if (ad.scenes.length) ad.scenes_stale = true;
+      return null;
+    case 'length':
+      if (ad.locked) return fail(409, 'locked', 'The length is fixed once a concept is chosen or filming has begun.');
+      ad.length = card.value; ad.film_seconds = card.value - ad.end_card_seconds;
+      return null;
+    case 'title': ad.title = card.value; return null;
+    case 'look': ad.look = card.value; return null;
+    case 'people': ad.people = card.value; return null;
+    case 'cast': {
+      const who = ad.cast.find((c) => c.key === card.key);
+      if (who) who[card.field] = card.value;
+      return null;
+    }
+    case 'words': {
+      const w = ad.words.find((x) => x.text === card.text);
+      if (w) w.where = card.value; else ad.words.push(word(card.text, card.value, 'chat', [], null));
+      return null;
+    }
+    default:
+      return fail(409, 'not_ready', 'There are no pictures to change yet.');
+  }
+}
+
+const notStudio = (ad) => (!ad ? fail(404, 'not_found', 'That advert could not be found.')
+  : ad.studio === false ? fail(409, 'read_only', 'This advert was made in the old Ad setup, so it can only be watched.') : null);
+let uploadN = 50;
+const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+function finishCheck(ad, up) {
+  setTimeout(() => {
+    if (up.status !== 'checking') return;
+    const name = String(up.name).toLowerCase();
+    if (name.includes('refuse')) {
+      up.status = 'refused'; up.note = 'This photo shows real people we couldn’t repaint, so it can’t be used. Try one without people.';
+    } else if (name.includes('blur') && !up.tried) {
+      up.status = 'failed'; up.note = 'We couldn’t check this picture just now. Press Check again.'; up.tried = true;
+    } else if (name.includes('people')) {
+      up.status = 'painted'; up.painted = true;
+      up.note = 'People in this picture were repainted in a painterly style, so the video model can use it. Everything else is as you uploaded it.';
+    } else {
+      up.status = 'ready'; up.note = null; up.words = up.role === 'logo' ? [] : ['SAMPLE'];
+    }
+    if (up.role === 'product' && (up.status === 'ready' || up.status === 'painted')) ad.product = { url: up.url };
+  }, settings.checkMs);
+}
+
+const talkRoutes = {
+  chat: (id) => {
+    const ad = find(id);
+    if (!ad) return fail(404, 'not_found', 'That advert could not be found.');
+    const c = chatOf(id);
+    return later({ messages: c.messages, suggestions: ad.studio === false ? [] : c.suggestions });
+  },
+  chatStream: async (id, message, about, { onEvent, signal }) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    if (!String(message || '').trim() || String(message).length > 4000) {
+      return fail(400, 'bad_message', 'Write a message of up to 4,000 characters.');
+    }
+    const say = (e) => { if (!(signal && signal.aborted)) onEvent(copy(e)); };
+    await wait(settings.delay);
+    if (signal && signal.aborted) return { stopped: true };
+    say({ type: 'provider_start' });
+    if (/\bfail\b/i.test(message)) {
+      say({ type: 'token', response: 'Let me look at ' });
+      await wait(settings.streamMs);
+      say({ type: 'error', error: 'The assistant couldn’t answer just now. Nothing was saved. Please try again.' });
+      return { stopped: false };
+    }
+    // The idea door before an idea is chosen: the Ad room's own chat. It fills the brief from the
+    // message (sent first, as `ad`), then asks for what is missing. No cards yet.
+    if (ad.door === 'idea' && ad.idea && ad.idea.chosen == null) {
+      readBrief(ad.idea.brief, message);
+      ideaOf(ad.idea);
+      say({ type: 'ad', ad });
+    }
+    const reply = ad.door === 'idea' && ad.idea && ad.idea.chosen == null ? roomReply(ad) : sampleReply(ad, message);
+    const words = reply.text.split(/(?<= )/);
+    for (const w of words) {
+      if (signal && signal.aborted) return { stopped: true };
+      say({ type: 'token', response: w });
+      await wait(settings.streamMs);
+    }
+    if (signal && signal.aborted) return { stopped: true };
+    if (reply.cards) say({ type: 'cards', cards: reply.cards });
+    if (reply.told) say({ type: 'told', told: reply.told });
+    const c = chatOf(id);
+    const mine = msgOf('user', message, { about_scene: about, at: new Date().toISOString() });
+    const theirs = msgOf('assistant', reply.text, { cards: reply.cards || [], told: reply.told || [], at: new Date().toISOString() });
+    c.messages.push(mine, theirs);
+    say({ type: 'done', message_id: theirs.id, response: reply.text, suggestions: c.suggestions });
+    return { stopped: false };
+  },
+  cardApply: (id, cardId) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    const card = allCards(id).find((x) => x.id === cardId);
+    if (!card) return fail(404, 'not_found', 'That change could not be found.');
+    if (card.status !== 'offered') return fail(409, 'card_used', 'That change was already used or put aside.');
+    const refused = applyCard(ad, card);
+    if (refused) return refused;
+    card.status = 'applied';
+    if (card.kind === 'plan' || card.kind === 'script') {
+      allCards(id).forEach((x) => { if (x !== card && x.status === 'offered' && (x.kind === 'plan' || x.kind === 'script')) x.status = 'replaced'; });
+    }
+    ad.updated_at = new Date().toISOString();
+    return later({ ad });
+  },
+  cardDismiss: (id, cardId) => {
+    const ad = find(id);
+    const card = allCards(id).find((x) => x.id === cardId);
+    if (!ad || !card) return fail(404, 'not_found', 'That change could not be found.');
+    if (card.status !== 'offered') return fail(409, 'card_used', 'That change was already used or put aside.');
+    card.status = 'dismissed';
+    return later({ ad });
+  },
+  saveScript: (id, script) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    if (ad.locked && ad.stage !== 'talk') return fail(409, 'locked', 'The script is fixed once filming has begun.');
+    ad.script = String(script || '');
+    ad.check = checkFor(ad);
+    if (ad.scenes.length) ad.scenes_stale = true;
+    ad.updated_at = new Date().toISOString();
+    return later({ ad });
+  },
+  plan: (id) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    if (!hasScenes(ad.script)) return fail(409, 'not_ready', 'Ask the assistant to set your words out as scenes first.');
+    const blocks = ad.script.split(/\n(?=\s*VISUAL:)/).filter((b) => /^\s*VISUAL:/.test(b));
+    const each = Math.max(1.2, Math.round((ad.film_seconds / blocks.length) * 10) / 10);
+    ad.scenes = blocks.map((b, i) => {
+      const lines = b.trim().split('\n');
+      const what = lines[0].replace(/^\s*VISUAL:\s*/, '').trim();
+      const spoken = lines.slice(1).map((l) => /^([A-Z][A-Z ]+?)(?: \(V\.O\.\))?:\s*(.+)$/.exec(l.trim())).find(Boolean);
+      const label = /^close-up/i.test(what);
+      return {
+        n: i + 1, kind: label ? 'label' : 'montage', what, seconds: label ? 4 : each,
+        line: spoken ? { speaker: spoken[1].toLowerCase().replace(/ /g, '_'), name: spoken[1][0] + spoken[1].slice(1).toLowerCase(), text: spoken[2] } : null,
+        picture: { status: 'waiting', url: null, small_url: null, note: null, versions: 0 },
+        approved: false, clip: { status: 'waiting', url: null, reason: null },
+      };
+    });
+    ad.stage = 'scenes_planned'; ad.scenes_stale = false;
+    ad.check = checkFor(ad);
+    ad.updated_at = new Date().toISOString();
+    const told = ad.scenes.some((x) => x.kind === 'label') ? ['The close-up is a label shot of 4 s, so the other scenes share the rest.'] : [];
+    return later({ ad, told });
+  },
+  upload: (id, file, role) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    if (!['product', 'logo', 'place', 'brand'].includes(role)) return fail(400, 'bad_role', 'Choose what the picture is: product, logo, place or brand.');
+    if (ad.locked && role !== 'logo') return fail(409, 'locked', 'Once filming has begun, only a logo can be added.');
+    if (ad.uploads.length >= 12) return fail(409, 'too_many', 'An advert takes 12 pictures at most. Remove one to add another.');
+    if (!file || !UPLOAD_TYPES.includes(file.type)) return fail(400, 'bad_image', 'That file isn’t a picture we can use. Use a PNG, JPEG or WebP.');
+    if (file.size > 10 * 1024 * 1024) return fail(413, 'too_large', 'That picture is bigger than 10 MB.');
+    const img = poster('#2EC4B6', '#14576F', role.toUpperCase());
+    const up = { id: `u_s${++uploadN}`, role, name: file.name, url: img, small_url: img, status: 'checking', note: null, words: [], painted: false };
+    ad.uploads.push(up);
+    finishCheck(ad, up);
+    return later({ upload: up, ad });
+  },
+  uploadDelete: (id, uid) => {
+    const ad = find(id);
+    const up = ad && ad.uploads.find((u) => u.id === uid);
+    if (!up) return fail(404, 'not_found', 'That picture could not be found.');
+    if (ad.locked && up.role !== 'logo') return fail(409, 'locked', 'Once filming has begun, only a logo can be removed.');
+    ad.uploads = ad.uploads.filter((u) => u.id !== uid);
+    if (up.role === 'product' && ad.product && ad.product.url === up.url) ad.product = null;
+    return later({ ad });
+  },
+  uploadCheck: (id, uid) => {
+    const ad = find(id);
+    const up = ad && ad.uploads.find((u) => u.id === uid);
+    if (!up) return fail(404, 'not_found', 'That picture could not be found.');
+    if (up.status === 'checking') return fail(409, 'busy', 'This picture is being checked now.');
+    if (up.status === 'ready' || up.status === 'painted') return fail(409, 'checked', 'This picture is already checked.');
+    up.status = 'checking'; up.note = null;
+    finishCheck(ad, up);
+    return later({ ad });
+  },
+};
+
+// ── who speaks and words (contract section 6) ──
+const SEEN_AS = ['full', 'behind', 'hands', 'not_seen'];
+const PEOPLE_SEEN = { none: 'not_seen', hands: 'hands', behind: 'behind', full: 'full' };
+const PLACES = ['holds', 'label_shot', 'screen_shot', 'end_card'];
+const filmingBegun = (ad) => ['shooting', 'shot', 'finishing', 'finished'].includes(ad.stage);
+const slug = (name) => String(name).trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+const settle = (p) => {   // what follows from how someone is seen
+  const seen = p.role === 'narrator' ? 'not_seen' : p.seen_as;
+  p.seen_as = seen;
+  p.kept_24h = seen === 'full';
+  p.lip_sync = seen === 'full' && (p.lines || []).length > 0;
+};
+// A word may hold in the moving film only if it is big and short (contract section 6).
+const holds = (text) => {
+  const t = String(text || '').trim();
+  return t.split(/\s+/).length <= 3 && !/\d/.test(t) && !/(www\.|\.[a-z]{2,}\b|@)/i.test(t) && t.replace(/[^A-Za-z]/g, '').length <= 18;
+};
+const NOT_HELD = 'Small print can’t hold in the film. It stays exact in a label shot, a screen shot or on the end card.';
+const castGuard = (ad) => notStudio(ad) || (filmingBegun(ad) ? fail(409, 'locked', 'Who speaks and the words are fixed once filming has begun.') : null);
+const castRoutes = {
+  castAdd: (id, person = {}) => {
+    const ad = find(id);
+    const bad = castGuard(ad);
+    if (bad) return bad;
+    const name = String(person.name || '').trim();
+    if (!name) return fail(400, 'bad_name', 'Give them a name.');
+    const key = slug(name);
+    if (ad.cast.some((c) => c.key === key || c.name.toLowerCase() === name.toLowerCase())) return fail(409, 'exists', `${name} is already in the cast.`);
+    const role = person.role === 'narrator' ? 'narrator' : 'character';
+    if (role === 'narrator' && ad.cast.some((c) => c.role === 'narrator')) return fail(409, 'exists', 'There is a narrator already.');
+    if (person.seen_as && !SEEN_AS.includes(person.seen_as)) return fail(400, 'bad_seen_as', 'That isn’t one of the ways to be seen.');
+    const p = { key, name, role, seen_as: person.seen_as || PEOPLE_SEEN[ad.people] || 'full', look: person.look || '', voice: person.voice || '', lines: [], added: true };
+    settle(p);
+    if (role === 'narrator') ad.cast.push(p); else ad.cast.splice(ad.cast.findIndex((c) => c.role === 'narrator') < 0 ? ad.cast.length : ad.cast.findIndex((c) => c.role === 'narrator'), 0, p);
+    return later({ ad });
+  },
+  castPatch: (id, key, body = {}) => {
+    const ad = find(id);
+    const bad = castGuard(ad);
+    if (bad) return bad;
+    const p = ad.cast.find((c) => c.key === key);
+    if (!p) return fail(404, 'not_found', 'They aren’t in the cast.');
+    if ('seen_as' in body) {
+      if (!SEEN_AS.includes(body.seen_as)) return fail(400, 'bad_seen_as', 'That isn’t one of the ways to be seen.');
+      if (p.role === 'narrator' && body.seen_as !== 'not_seen') return fail(409, 'narrator_unseen', 'The narrator is heard, never seen.');
+    }
+    if ('name' in body && body.name !== p.name) {
+      if (!p.added) return fail(409, 'in_script', `${p.name} comes from the script. Change the name there, or ask the assistant, so the lines follow.`);
+      if (!String(body.name || '').trim()) return fail(400, 'bad_name', 'Give them a name.');
+      p.name = String(body.name).trim();
+    }
+    if ('seen_as' in body) { p.seen_as = body.seen_as; p.by_hand = true; }
+    if ('look' in body) p.look = String(body.look || '');
+    if ('voice' in body) p.voice = String(body.voice || '');
+    settle(p);
+    return later({ ad });
+  },
+  castDelete: (id, key) => {
+    const ad = find(id);
+    const bad = castGuard(ad);
+    if (bad) return bad;
+    const p = ad.cast.find((c) => c.key === key);
+    if (!p) return fail(404, 'not_found', 'They aren’t in the cast.');
+    if ((p.lines || []).length) return fail(409, 'has_lines', `${p.name} still has lines. Take them out of the script first, or ask the assistant.`);
+    ad.cast = ad.cast.filter((c) => c.key !== key);
+    return later({ ad });
+  },
+  people: (id, mode) => {
+    const ad = find(id);
+    const bad = castGuard(ad);
+    if (bad) return bad;
+    if (!PEOPLE_SEEN[mode]) return fail(400, 'bad_people', 'That isn’t one of the choices.');
+    ad.people = mode;
+    ad.cast.forEach((p) => { if (p.role !== 'narrator' && !p.by_hand) { p.seen_as = PEOPLE_SEEN[mode]; settle(p); } });
+    return later({ ad });
+  },
+  wordPatch: (id, keyOrIndex, where) => {
+    const ad = find(id);
+    const bad = castGuard(ad);
+    if (bad) return bad;
+    const w = ad.words.find((x) => x.key === keyOrIndex) || (/^\d+$/.test(String(keyOrIndex)) ? ad.words[Number(keyOrIndex)] : null);
+    if (!w) return fail(404, 'not_found', 'That word isn’t in this advert.');
+    if (!PLACES.includes(where)) return fail(400, 'bad_where', 'That isn’t one of the places a word can go.');
+    if (where === 'holds' && !holds(w.text)) return fail(422, 'refused', NOT_HELD);
+    w.where = where;
+    return later({ ad });
+  },
+  wordAdd: (id, text, where) => {
+    const ad = find(id);
+    const bad = castGuard(ad);
+    if (bad) return bad;
+    const t = String(text || '').trim();
+    if (!t || t.length > 120) return fail(400, 'bad_words', 'Write the words, up to 120 letters.');
+    if (!PLACES.includes(where)) return fail(400, 'bad_where', 'That isn’t one of the places a word can go.');
+    if (where === 'holds' && !holds(t)) return fail(422, 'refused', NOT_HELD);
+    const w = ad.words.find((x) => x.text.toLowerCase() === t.toLowerCase());
+    if (w) w.where = where; else ad.words.push(word(t, where, 'chat', [], null));
+    return later({ ad });
+  },
+};
+
+// ── the idea door: the Ad room (contract section 4) ──
+const LENS_SAMPLE = [
+  ['era', 'An era', [['art_deco_1920s', '1920s Art Deco', 'Gold lines, glamour, jazz'], ['cinema_1970s', '1970s cinema', 'Warm grain, long lenses'],
+    ['neon_1980s', '1980s neon', 'Synths, magenta and cyan'], ['edo_ukiyo_e', 'Edo woodblock', 'Flat colour, bold outlines']]],
+  ['city', 'A city', [['lagos', 'Lagos', 'Heat, colour, hustle'], ['tokyo', 'Tokyo', 'Night signs, quiet order'],
+    ['marrakech', 'Marrakech', 'Spice, tile, shade'], ['paris', 'Paris', 'Grey light, café chairs']]],
+  ['form', 'A form', [['fable', 'Fable', 'A small creature learns a lesson'], ['nature_documentary', 'Nature documentary', 'A hushed voice observes'],
+    ['heist', 'Heist', 'A plan, a team, a twist'], ['silent_film', 'Silent film', 'Gesture, music, no words']]],
+  ['feeling', 'A feeling', [['wonder', 'Wonder', 'Awe, discovery, a small miracle'], ['nostalgia', 'Nostalgia', 'Warm memory, golden light'],
+    ['mischief', 'Mischief', 'Playful, cheeky, a wink'], ['calm', 'Calm', 'Breath, stillness, soft light']]],
+];
+const LENS_CATALOGUE = { max: 3, groups: LENS_SAMPLE.map(([key, label, list]) => ({ key, label, lenses: list.map(([k, l, h]) => ({ key: k, label: l, hint: h })) })) };
+const ESSENTIAL = ['what', 'audience', 'one_thing'];
+const ASK = { what: 'What are you advertising?', audience: 'Who is it for?', one_thing: 'What is the one thing people should remember?' };
+const BRIEF_KEYS = ['kind', 'what', 'audience', 'one_thing', 'name', 'offer', 'cta', 'url', 'tone', 'cast', 'must_say', 'must_not_say', 'markets'];
+const filled = (v) => (Array.isArray(v) ? v.length > 0 : !!(v && String(v).trim()));
+// Work out what follows from the idea's state, as the server does.
+function ideaOf(idea) {
+  const b = idea.brief || {};
+  idea.missing = ESSENTIAL.filter((k) => !filled(b[k]));
+  idea.questions = idea.missing.map((k) => ASK[k]);
+  idea.stage = idea.chosen != null ? 'script' : (idea.concepts || []).length ? 'concepts' : idea.missing.length ? 'brief' : 'lenses';
+  idea.locked = idea.chosen != null;
+  idea.notices = (b.markets || []).includes('UK') && filled(b.offer)
+    ? [{ code: 'uk_offer_end', text: 'In the UK, an offer should say when it ends, for example “until Sunday”.' }] : [];
+  return idea;
+}
+const CONCEPT_POOL = (name) => [
+  { title: 'Day one', hook: 'A pot, a seedling, a phone buzzes: “Water me, gently.”', story: `A first-time owner panics, ${name} calms them, the plant thrives by Friday.`,
+    appears: 'in_story', lens: 'Nature documentary', tone: 'Warm, calm', sound: 'Soft piano, one phone buzz', why: 'It shows the fear and the fix in one breath.' },
+  { title: 'The plant writes home', hook: 'A seedling’s diary, in a dry voice: “Day 3. Still thirsty.”', story: `The plant narrates its week. ${name} saves it just in time.`,
+    appears: 'in_story', lens: 'A diary, read aloud', tone: 'Dry and funny', sound: 'A dry narrator, a ticking clock', why: 'A funny voice people will share.' },
+  { title: 'Seed packet', hook: 'A 1970s seed packet comes alive and unfolds into a garden.', story: `Painted packet art, a jingle, and ${name} as the gardener’s friend.`,
+    appears: 'hero_shot', lens: '1970s seed packet', tone: 'Sunny, a jingle', sound: 'An original jingle', why: 'Bright, nostalgic and easy to remember.' },
+  { title: 'Night shift', hook: 'At 3 a.m. the phone glows: one leaf droops, a reminder lands.', story: `${name} keeps watch while the owner sleeps; morning finds the plant standing tall.`,
+    appears: 'in_story', lens: 'Calm', tone: 'Quiet, tender', sound: 'Night hum, one soft chime', why: 'It feels like care, not a gadget.' },
+  { title: 'The rescue', hook: 'A wilted fern on a windowsill, a heist score swells.', story: `The team of one, a watering can and ${name} pull off the rescue of the year.`,
+    appears: 'end_card_only', lens: 'Heist', tone: 'Playful, big', sound: 'A heist score', why: 'A big story for a small moment.' },
+];
+let poolAt = 3;
+const nextConcept = (name) => { const pool = CONCEPT_POOL(name); const c = pool[poolAt % pool.length]; poolAt += 1; return c; };
+function sampleIdea() {
+  return ideaOf({
+    brief: { kind: 'app', what: 'A plant care app', audience: 'First-time plant owners', one_thing: 'It tells you when to water', name: 'VERDO' },
+    lenses: { keys: ['nature_documentary'], custom: '1970s seed packet' },
+    concepts: CONCEPT_POOL('VERDO').slice(0, 3), chosen: null,
+  });
+}
+const VERDO_SCRIPT = [
+  'TITLE: Day one', 'FORMAT: 15 s, vertical', 'CHARACTERS:', 'OWNER (20s) — oversized jumper, nervous hands; voice: young woman, London accent',
+  'NARRATOR — voice: warm man, 40s, hushed, like a nature film', '',
+  '[00:00 - 00:12] PART 1: DAY ONE', '',
+  'VISUAL: A pot, a seedling, a sunny sill. A phone buzzes.', 'NARRATOR (V.O.): Day one. The new owner is nervous.', '',
+  'VISUAL: The phone screen: “Water me, gently.”', '',
+  'VISUAL: Friday. The plant stands tall; the owner grins.', 'OWNER: We did it.', '', '[FADE OUT]',
+].join('\n');
+// What a few words say about the brief (fills only empty fields; never invents prices or claims).
+function readBrief(brief, text) {
+  const t = String(text || '').trim();
+  const put = (k, v) => { if (v && !filled(brief[k])) brief[k] = v.trim().slice(0, 300); };
+  put('what', /^(?:we (?:make|sell|run|have) )?([^.!?]+)/i.exec(t)?.[1]);
+  put('audience', /\bfor ([^.,!?]+)/i.exec(t)?.[1]);
+  put('one_thing', /\b(?:remember(?: that)?|so that|because) ([^.!?]+)/i.exec(t)?.[1]);
+  put('offer', /(\d+% off[^.,!?]*|free [a-z ]+)/i.exec(t)?.[1]);
+  put('name', /\b([A-Z]{3,})\b/.exec(t)?.[1]);
+  return brief;
+}
+const ideaGuard = (ad) => notStudio(ad) || (ad.door !== 'idea' ? fail(409, 'wrong_door', 'This is for adverts started from an idea.') : null);
+const touched = (ad) => { ideaOf(ad.idea); ad.updated_at = new Date().toISOString(); return later({ ad }); };
+const ideaRoutes = {
+  lenses: () => later(LENS_CATALOGUE),
+  brief: (id, brief = {}) => {
+    const ad = find(id);
+    const bad = ideaGuard(ad);
+    if (bad) return bad;
+    BRIEF_KEYS.forEach((k) => {
+      if (!(k in brief)) return;
+      const v = brief[k];
+      ad.idea.brief[k] = Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, 13) : String(v == null ? '' : v).trim();
+    });
+    return touched(ad);
+  },
+  briefAssist: (id, text) => {
+    const ad = find(id);
+    const bad = ideaGuard(ad);
+    if (bad) return bad;
+    if (!String(text || '').trim()) return fail(400, 'bad_text', 'Write a few words about what you’re advertising.');
+    readBrief(ad.idea.brief, text);
+    return touched(ad);
+  },
+  saveLenses: (id, { keys = [], custom = '' } = {}) => {
+    const ad = find(id);
+    const bad = ideaGuard(ad);
+    if (bad) return bad;
+    if (keys.length + (custom ? 1 : 0) > LENS_CATALOGUE.max) return fail(400, 'bad_lenses', 'Up to three lenses.');
+    ad.idea.lenses = { keys: keys.slice(), custom: String(custom || '').trim().slice(0, 80) };
+    return touched(ad);
+  },
+  concepts: (id, { note, replace } = {}) => {
+    const ad = find(id);
+    const bad = ideaGuard(ad);
+    if (bad) return bad;
+    ideaOf(ad.idea);
+    if (ad.idea.missing.length) {
+      return fail(409, 'brief_incomplete', 'The brief needs what you’re advertising, who it’s for and the one thing to remember first.', { missing: ad.idea.missing });
+    }
+    const name = ad.idea.brief.name || 'the app';
+    if (Number.isInteger(replace) && ad.idea.concepts[replace]) {
+      ad.idea.concepts[replace] = { ...nextConcept(name), ...(note ? { why: `Following your note: ${note}` } : {}) };
+    } else {
+      ad.idea.concepts = [nextConcept(name), nextConcept(name), nextConcept(name)];
+      if (ad.idea.chosen != null && ad.idea.chosen >= ad.idea.concepts.length) ad.idea.chosen = null;
+      if (!ad.idea.locked) ad.idea.chosen = null;
+    }
+    return touched(ad);
+  },
+  choose: (id, index) => {
+    const ad = find(id);
+    const bad = ideaGuard(ad);
+    if (bad) return bad;
+    const c = ad.idea.concepts[index];
+    if (!c) return fail(400, 'bad_index', 'That idea isn’t there any more.');
+    ad.idea.chosen = index;
+    ad.locked = true;
+    if (!ad.title || ad.title === 'Untitled advert' || ad.title === 'New advert') ad.title = c.title;
+    return touched(ad);
+  },
+  writeScript: (id, note) => {
+    const ad = find(id);
+    const bad = ideaGuard(ad);
+    if (bad) return bad;
+    if (ad.idea.chosen == null) return fail(409, 'no_concept', 'Choose an idea first.');
+    const c = ad.idea.concepts[ad.idea.chosen];
+    ad.script = VERDO_SCRIPT.replace('TITLE: Day one', `TITLE: ${c.title}`).replace('FORMAT: 15 s', `FORMAT: ${ad.length} s`);
+    ad.cast = [
+      { key: 'owner', name: 'Owner', role: 'character', seen_as: 'full', look: 'Oversized jumper, nervous hands', voice: 'Young woman, London accent', lip_sync: true, kept_24h: true, lines: [{ scene: 3, text: 'We did it.' }] },
+      { key: 'narrator', name: 'Narrator', role: 'narrator', seen_as: 'not_seen', look: '', voice: 'Warm man, 40s, hushed, like a nature film', lip_sync: false, kept_24h: false, lines: [{ scene: 1, text: 'Day one. The new owner is nervous.' }] },
+    ];
+    ad.people = 'full';
+    ad.words = [word(ad.idea.brief.name || 'VERDO', 'end_card', 'brief', [], 'From the brief.'), word('Water me, gently.', 'screen_shot', 'script', [2], 'A notification on the screen.')];
+    const commentary = note ? `Rewritten with your note: ${note}. Three scenes, one line each.` : 'Three scenes: the worry, the reminder, the win. The narrator carries the first, the owner the last.';
+    const c2 = chatOf(id);
+    c2.messages.push(msgOf('user', note ? `Write the script. ${note}` : 'Write the script for the idea I chose.', { at: new Date().toISOString() }),
+      msgOf('assistant', commentary, { at: new Date().toISOString() }));
+    ideaOf(ad.idea);
+    ad.updated_at = new Date().toISOString();
+    return later({ ad, commentary });
+  },
+};
+
+let ADS = [...sampleAds(), ...sampleOlder()];
 
 const routes = {
   available: () => later(AVAILABLE),
@@ -372,7 +932,7 @@ const routes = {
       id: nextId++, door, title: body.title || 'New advert', stage: 'talk', updated_at: new Date().toISOString(),
       length: body.length || AVAILABLE.default_length, ratio: body.ratio || '9:16', look: body.look || 'photoreal',
       script: door === 'story' ? String(body.script || '') : '',
-      idea: door === 'idea' ? { brief: {}, lenses: { keys: [], custom: '' }, concepts: [], chosen: null } : null,
+      idea: door === 'idea' ? ideaOf({ brief: {}, lenses: { keys: [], custom: '' }, concepts: [], chosen: null }) : null,
     });
     ad.film_seconds = ad.length - ad.end_card_seconds;
     ADS = [ad, ...ADS];
@@ -419,6 +979,9 @@ const routes = {
     return later({ url, filename, save_url: `${url}?save=${encodeURIComponent(filename)}` });
   },
   ...kitRoutes,
+  ...talkRoutes,
+  ...castRoutes,
+  ...ideaRoutes,
   notYet: () => fail(409, 'not_ready', 'This part isn’t in the sample adverts yet.'),
 };
 

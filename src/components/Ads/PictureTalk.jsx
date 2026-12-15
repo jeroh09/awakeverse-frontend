@@ -1,0 +1,170 @@
+// src/components/Ads/PictureTalk.jsx
+// From a picture: the user's own pictures, how to use them, then Plan the scenes (contract
+// section 3). Pictures of the product, the logo, a place or the brand's look; never photos of
+// people: people in a photo are repainted painterly so the video model can use it, and we say
+// so up front (owner, 13 Dec). Each picture is checked on the server; the advert is polled every
+// second meanwhile (useAd). "How should we use it?" has no field of its own on the server: each
+// choice asks the assistant, which answers with a plan to apply.
+
+import React, { useRef, useState } from 'react';
+import { adsCheckUpload, adsDeleteUpload, adsError, adsUpload } from './adsApi';
+import PlanFoot from './PlanFoot';
+
+const ROLES = [
+  { key: 'product', label: 'Product' },
+  { key: 'logo', label: 'Logo' },
+  { key: 'place', label: 'Place' },
+  { key: 'brand', label: 'Brand look' },
+];
+const ROLE_WORD = { product: 'product', logo: 'logo', place: 'place', brand: 'brand look' };
+const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_PICTURES = 12;
+const STATUS = {
+  checking: { label: 'Checking…', tone: 'sun' },
+  ready: { label: 'Ready', tone: 'aqua' },
+  painted: { label: 'Painted', tone: 'sun' },
+  refused: { label: 'Can’t be used', tone: 'warn' },
+  failed: { label: 'Not checked', tone: 'warn' },
+};
+export const USES = [
+  { key: 'alive', label: 'Bring it to life', text: 'One shot. Your photo is the first frame, so the label stays exact.',
+    ask: 'Bring my photo to life: one shot, with my photo as the first frame so the label stays exact.' },
+  { key: 'around', label: 'Scenes around it', text: 'Your product in a few places we draw, then your photo.',
+    ask: 'Put my product in a few scenes you draw for me, then end on my photo.' },
+  { key: 'label', label: 'Your photo as the label shot', text: 'The scenes first, your photo last and exact.',
+    ask: 'Plan the scenes first, and end on my photo, exact, as the label shot.' },
+];
+
+function Upload({ up, onRemove, onCheck }) {
+  const [asking, setAsking] = useState(false);
+  const st = STATUS[up.status] || STATUS.checking;
+  return (
+    <div className={`ads-tk-up is-${up.status}`}>
+      <div className="ads-tk-upth">
+        {up.small_url || up.url ? <img src={up.small_url || up.url} alt="" /> : null}
+        {up.status === 'checking' && <span className="ads-tk-spin" aria-hidden="true" />}
+      </div>
+      <div className="ads-tk-upb">
+        <b title={up.name}>{up.name}</b>
+        <span className={`ads-tag tone-${st.tone}`}>{st.label} · {ROLE_WORD[up.role] || up.role}</span>
+        {up.note && <small>{up.note}</small>}
+        {up.words && up.words.length > 0 && <small className="ads-dim">Words we read: {up.words.join(' · ')}</small>}
+        {asking ? (
+          <div className="ads-line">
+            <button type="button" className="ads-button is-sm" onClick={() => { setAsking(false); onRemove(up); }}>Remove</button>
+            <button type="button" className="ads-link" onClick={() => setAsking(false)}>Keep</button>
+          </div>
+        ) : (
+          <div className="ads-line">
+            {(up.status === 'failed' || up.status === 'refused') && (
+              <button type="button" className="ads-link" onClick={() => onCheck(up)}>Check again</button>
+            )}
+            <button type="button" className="ads-link" onClick={() => setAsking(true)}>Remove</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function PictureTalk({ ad, setAd, chat, onTold }) {
+  const [mine, setMine] = useState(false);
+  const [role, setRole] = useState('product');
+  const [sending, setSending] = useState([]);   // files on their way: { key, name }
+  const [error, setError] = useState(null);
+  const file = useRef(null);
+  const uploads = ad.uploads || [];
+  const room = MAX_PICTURES - uploads.length - sending.length;
+
+  const add = async (files) => {
+    setError(null);
+    const list = Array.from(files || []);
+    if (!list.length) return;
+    const problems = [];
+    const ok = list.filter((f) => {
+      if (!TYPES.includes(f.type)) { problems.push(`${f.name}: use a PNG, JPEG or WebP.`); return false; }
+      if (f.size > MAX_BYTES) { problems.push(`${f.name}: bigger than 10 MB.`); return false; }
+      return true;
+    });
+    const go = ok.slice(0, Math.max(0, room));
+    if (ok.length > go.length) problems.push(`An advert takes ${MAX_PICTURES} pictures at most.`);
+    for (const f of go) {
+      const key = `${f.name}-${Math.random()}`;
+      setSending((s) => [...s, { key, name: f.name }]);
+      try {
+        const r = await adsUpload(ad.id, f, role);   // one at a time, so the advert we keep is the newest
+        if (r && r.ad) setAd(r.ad);
+      } catch (e) {
+        problems.push(`${f.name}: ${adsError(e, 'it couldn’t be added.')}`);
+      } finally {
+        setSending((s) => s.filter((x) => x.key !== key));
+      }
+    }
+    if (file.current) file.current.value = '';
+    if (problems.length) setError(problems.join(' '));
+  };
+  const run = async (call) => {
+    setError(null);
+    try { const r = await call(); if (r && r.ad) setAd(r.ad); }
+    catch (e) { setError(adsError(e)); }
+  };
+
+  return (
+    <div className="ads-tk">
+      <div className="ads-tk-box">
+        <h2>Your pictures</h2>
+        <p className="ads-tk-lead">The product, your logo, a place or your brand’s look. We read the words on each picture and
+          look for people first: people in a photo are repainted in a painterly style, so the video model can use it.</p>
+        <label className="ads-tk-check">
+          <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+          <span>These pictures are ours to use.</span>
+        </label>
+        <div className="ads-tk-roles" role="radiogroup" aria-label="What the next picture is">
+          {ROLES.map((r) => (
+            <button key={r.key} type="button" role="radio" aria-checked={role === r.key}
+                    className={role === r.key ? 'is-on' : ''} onClick={() => setRole(r.key)}>{r.label}</button>
+          ))}
+        </div>
+        <div className="ads-tk-ups">
+          {uploads.map((up) => (
+            <Upload key={up.id} up={up}
+                    onRemove={(u) => run(() => adsDeleteUpload(ad.id, u.id))}
+                    onCheck={(u) => run(() => adsCheckUpload(ad.id, u.id))} />
+          ))}
+          {sending.map((s) => (
+            <div key={s.key} className="ads-tk-up is-checking">
+              <div className="ads-tk-upth"><span className="ads-tk-spin" aria-hidden="true" /></div>
+              <div className="ads-tk-upb"><b>{s.name}</b><span className="ads-tag">Uploading…</span></div>
+            </div>
+          ))}
+          {room > 0 && (
+            <button type="button" className="ads-tk-add" disabled={!mine} onClick={() => file.current && file.current.click()}
+                    title={mine ? undefined : 'Tick that the pictures are yours first'}>
+              <i aria-hidden="true">+</i>
+              <span>Add a {ROLE_WORD[role]}</span>
+              <small>{mine ? 'PNG, JPEG or WebP, 10 MB at most' : 'Tick that they’re yours first'}</small>
+            </button>
+          )}
+        </div>
+        <input ref={file} type="file" accept={TYPES.join(',')} multiple hidden data-testid="ads-tk-file"
+               onChange={(e) => add(e.target.files)} />
+        {error && <div className="ads-alert" role="alert">{error}</div>}
+      </div>
+
+      <div className="ads-tk-box">
+        <h2>How should we use it?</h2>
+        <p className="ads-tk-lead">Pick one and the assistant plans it with you. You can change it in the chat.</p>
+        <div className="ads-tk-uses">
+          {USES.map((u) => (
+            <button key={u.key} type="button" className="ads-tk-use" disabled={chat.streaming} onClick={() => chat.send(u.ask)}>
+              <b>{u.label}</b><span>{u.text}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <PlanFoot ad={ad} setAd={setAd} onTold={onTold} />
+    </div>
+  );
+}

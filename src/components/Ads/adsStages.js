@@ -113,3 +113,7 @@ export function metaOf(ad) {
   return [ad.length ? `${ad.length} s` : null, ratioLabel(ad.ratio) || null, ad.look ? lookLabel(ad.look) : null]
     .filter(Boolean);
 }
+
+// Once filming has begun, who speaks, the words, the script and the scenes are fixed (contract
+// section 8: 409 locked). The assistant's tabs show them read-only then.
+export const filmingBegun = (ad) => !!ad && ['shooting', 'shot', 'finishing', 'finished'].includes(ad.stage);
