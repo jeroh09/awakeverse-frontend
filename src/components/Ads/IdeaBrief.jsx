@@ -1,5 +1,6 @@
 // src/components/Ads/IdeaBrief.jsx
-// The idea door, step 1: the brief. Copied from the old Ad setup's brief (AdSetup.jsx, which goes):
+// The idea door, step 1: the brief. Layout (owner, 15 Dec): the describe box, then the essentials
+// beside Length and frame, then More details folded. Copied from the old Ad setup's brief (AdSetup.jsx, which goes):
 // "Describe it in your own words" fills the empty fields, length and frame, what kind of thing it
 // is, the three essentials (what, who for, the one thing to remember), and More details (brand,
 // offer, call to action, website, tone, cast, must say, must not say, where it runs, with any
@@ -21,9 +22,9 @@ export const MARKETS = [
 export const FIELD_LABEL = { what: 'what you’re advertising', audience: 'who it’s for', one_thing: 'the one thing to remember' };
 // [key, label, placeholder, multiline, maxLength]
 const ESSENTIALS = [
-  ['what', 'What are you advertising?', 'e.g. lightweight running shoes, a weekend food festival, a budgeting app', true, 300],
-  ['audience', 'Who is it for?', 'e.g. people starting to run, young families, small business owners', false, 200],
-  ['one_thing', 'The one thing people should remember', 'e.g. so light you forget you’re wearing them', false, 160],
+  ['what', 'What are you advertising?', 'e.g. lightweight running shoes', false, 300],
+  ['audience', 'Who is it for?', 'e.g. people starting to run', false, 200],
+  ['one_thing', 'The one thing to remember', 'e.g. so light you forget you’re wearing them', false, 160],
 ];
 const DETAILS = [
   ['name', 'Brand or name', 'your brand or product name', false, 80],
@@ -103,21 +104,21 @@ export default function IdeaBrief({ ad, run, busy, lengths, ratios }) {
     );
   };
 
+  const lengthSays = LENGTH_SAYS[ad.length];
   return (
     <div className="ads-id-step">
-      <div className="ads-tk-box ads-id-describe">
+      <div className="ads-id-ask">
         <h2>What are we advertising?</h2>
-        <p className="ads-tk-lead">Describe it, or fill the fields. Three are needed.</p>
-        <label className="ads-bk-sr" htmlFor="ads-id-describe">Describe it in your own words</label>
-        <textarea id="ads-id-describe" className="ads-id-input" rows={3} value={describe} disabled={busy === 'assist'}
-                  placeholder="e.g. We make lightweight running shoes for people just starting out. We want them to feel they can do it. 20% off this week…"
-                  onChange={(e) => setDescribe(e.target.value)} />
-        <div className="ads-line">
-          <small className="ads-dim">Fills empty fields only. Never invents prices or claims.</small>
+        <div className="ads-id-askbox">
+          <label className="ads-bk-sr" htmlFor="ads-id-describe">Describe it in your own words</label>
+          <textarea id="ads-id-describe" className="ads-id-input" rows={3} value={describe} disabled={busy === 'assist'}
+                    placeholder="Describe it in a sentence or two, e.g. lightweight running shoes for people just starting out. 20% off this week."
+                    onChange={(e) => setDescribe(e.target.value)} />
           <button type="button" className="ads-button is-go is-sm" onClick={assist} disabled={waiting || !describe.trim()}>
             {busy === 'assist' ? 'Reading…' : 'Fill the brief'}
           </button>
         </div>
+        <small className="ads-dim">Fills empty fields only. Never invents prices or claims.</small>
         {(idea.questions || []).length > 0 && missing.length > 0 && (
           <ul className="ads-id-asks" aria-label="Still to answer">
             {idea.questions.map((q, i) => <li key={i}>{q}</li>)}
@@ -125,45 +126,59 @@ export default function IdeaBrief({ ad, run, busy, lengths, ratios }) {
         )}
       </div>
 
-      <div className="ads-tk-box">
-        <h2>Length and frame</h2>
-        <p className="ads-tk-lead">{locked ? 'Fixed for this advert: an idea was chosen.' : 'Fixed for good once you choose an idea.'}</p>
-        <div className="ads-id-pills" role="radiogroup" aria-label="Length">
-          {lengths.map((n) => (
-            <button key={n} type="button" role="radio" aria-checked={ad.length === n} className={ad.length === n ? 'is-on' : ''}
-                    disabled={locked || waiting} onClick={() => ad.length !== n && run('save', () => adsPatch(ad.id, { length: n }))}
-                    title={locked ? 'Fixed once an idea is chosen' : `${n} s: ${LENGTH_SAYS[n] || 'a story'}`}>{n} s</button>
-          ))}
-        </div>
-        <div className="ads-id-pills" role="radiogroup" aria-label="Frame">
-          {ratios.map((r) => (
-            <button key={r} type="button" role="radio" aria-checked={ad.ratio === r} className={ad.ratio === r ? 'is-on' : ''}
-                    disabled={locked || waiting} onClick={() => ad.ratio !== r && run('save', () => adsPatch(ad.id, { ratio: r }))}
-                    title={r === '9:16' ? 'Vertical: TikTok, Reels, Shorts, Stories' : 'Wide: YouTube, TV, the web'}>
-              {r === '9:16' ? 'Vertical 9:16' : r === '16:9' ? 'Wide 16:9' : r}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="ads-tk-box">
-        <h2>The essentials</h2>
-        <div className="ads-id-field is-wide">
-          <span className="ads-id-label">What kind of thing is it?</span>
-          <div className="ads-id-pills" role="radiogroup" aria-label="What kind of thing it is">
-            {KINDS.map(([k, label]) => (
-              <button key={k} type="button" role="radio" aria-checked={brief.kind === k}
-                      className={`${brief.kind === k ? 'is-on' : ''}${flash.includes('kind') && brief.kind === k ? ' is-flash' : ''}`}
-                      disabled={waiting} onClick={() => brief.kind !== k && saveNow({ kind: k })}>{label}</button>
-            ))}
+      <div className="ads-id-two">
+        <section className="ads-id-box">
+          <div className="ads-id-boxh"><h2>The essentials</h2><small>{missing.length ? `${missing.length} needed` : 'Done'}</small></div>
+          <div className="ads-id-field">
+            <span className="ads-id-label">What kind of thing is it?</span>
+            <div className="ads-id-pills" role="radiogroup" aria-label="What kind of thing it is">
+              {KINDS.map(([k, label]) => (
+                <button key={k} type="button" role="radio" aria-checked={brief.kind === k}
+                        className={`${brief.kind === k ? 'is-on' : ''}${flash.includes('kind') && brief.kind === k ? ' is-flash' : ''}`}
+                        disabled={waiting} onClick={() => brief.kind !== k && saveNow({ kind: k })}>{label}</button>
+              ))}
+            </div>
           </div>
-        </div>
-        <div className="ads-id-grid">{ESSENTIALS.map((f) => field(f, true))}</div>
+          {ESSENTIALS.map((f) => field(f, true))}
+        </section>
+
+        <section className="ads-id-box">
+          <div className="ads-id-boxh"><h2>Length and frame</h2></div>
+          <div className="ads-id-field">
+            <span className="ads-id-label">Length</span>
+            <div className="ads-id-lengths" role="radiogroup" aria-label="Length">
+              {lengths.map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={ad.length === n} className={ad.length === n ? 'is-on' : ''}
+                        disabled={locked || waiting} onClick={() => ad.length !== n && run('save', () => adsPatch(ad.id, { length: n }))}
+                        title={locked ? 'Fixed once an idea is chosen' : undefined}>{n} s</button>
+              ))}
+            </div>
+            {lengthSays && <small className="ads-dim">{ad.length} seconds: {lengthSays}.</small>}
+          </div>
+          <div className="ads-id-field">
+            <span className="ads-id-label">Frame</span>
+            <div className="ads-id-frames" role="radiogroup" aria-label="Frame">
+              {ratios.map((r) => {
+                const name = r === '9:16' ? 'Vertical 9:16' : r === '16:9' ? 'Wide 16:9' : r;
+                const where = r === '9:16' ? 'Reels, TikTok, Shorts' : r === '16:9' ? 'YouTube, TV, web' : '';
+                return (
+                  <button key={r} type="button" role="radio" aria-checked={ad.ratio === r} aria-label={name}
+                          className={`ads-id-frame${ad.ratio === r ? ' is-on' : ''}`} disabled={locked || waiting}
+                          onClick={() => ad.ratio !== r && run('save', () => adsPatch(ad.id, { ratio: r }))}>
+                    <i className={r === '16:9' ? 'is-wide' : 'is-tall'} aria-hidden="true" />
+                    <span><b>{name}</b>{where && <small>{where}</small>}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <p className="ads-id-lock">{locked ? 'Fixed: an idea was chosen.' : 'Fixed once you choose an idea.'}</p>
+        </section>
       </div>
 
-      <div className={`ads-tk-box ads-id-more${moreOpen ? ' is-open' : ''}`}>
+      <div className={`ads-id-box ads-id-more${moreOpen ? ' is-open' : ''}`}>
         <button type="button" className="ads-id-moreh" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen}>
-          <b>More details</b><span>brand, offer, tone, cast, rules</span>
+          <b>More details</b><span>brand, offer, tone, cast, rules, where it runs</span>
           <i aria-hidden="true">{moreOpen ? '–' : '+'}</i>
         </button>
         {moreOpen && (

@@ -41,38 +41,40 @@ export default function IdeaLook({ ad, catalogue, run, busy }) {
 
   return (
     <div className="ads-id-step">
-      <div className="ads-tk-box">
-        <h2>Pick a look</h2>
-        <p className="ads-tk-lead">Colour, light and rhythm. Up to {max}, or none and we pick.</p>
-        {!catalogue && <p className="ads-dim">Loading the looks…</p>}
-        {groups.length > 0 && (
+      <div className="ads-id-boxh"><h2>Pick up to {max} looks</h2><small>Colour, light and rhythm. None is fine: we’ll vary them.</small></div>
+      {!catalogue && <p className="ads-dim">Loading the looks…</p>}
+      {groups.length > 0 && (
+        <div className="ads-id-tabrow">
           <div className="ads-id-pills" role="tablist" aria-label="Kinds of look">
             {groups.map((g) => (
               <button key={g.key} type="button" role="tab" aria-selected={shown === g.key} className={shown === g.key ? 'is-on' : ''}
                       onClick={() => setTab(g.key)}>{g.label}</button>
             ))}
           </div>
-        )}
-        <div className="ads-id-lenses">
-          {(group ? group.lenses : []).map((l) => {
-            const on = keys.includes(l.key);
-            const full = !on && used >= max;
-            const src = lensImage(l);
-            const img = src && !broken[l.key] ? src : null;
-            return (
-              <button key={l.key} type="button" className={`ads-id-lens${on ? ' is-on' : ''}`} aria-pressed={on}
-                      disabled={waiting || full} onClick={() => toggle(l.key)}
-                      title={full ? `You can pick ${max}. Remove one first` : `${l.label}: ${l.hint}`}>
-                <span className="ads-id-lensart" aria-hidden="true">
-                  {img ? <img src={img} alt="" loading="lazy" onError={() => setBroken((b) => ({ ...b, [l.key]: true }))} />
-                    : lensSwatch(l.key).map((c, i) => <i key={i} style={{ background: c }} />)}
-                </span>
-                <span className="ads-id-lensb"><b>{l.label}</b><small>{l.hint}</small></span>
-                {on && <span className="ads-id-tick" aria-hidden="true">✓</span>}
-              </button>
-            );
-          })}
+          <span className="ads-id-count" aria-hidden="true">{used} of {max}</span>
         </div>
+      )}
+      <div className="ads-id-lenses">
+        {(group ? group.lenses : []).map((l) => {
+          const on = keys.includes(l.key);
+          const full = !on && used >= max;
+          const src = lensImage(l);
+          const img = src && !broken[l.key] ? src : null;
+          return (
+            <button key={l.key} type="button" className={`ads-id-lens${on ? ' is-on' : ''}`} aria-pressed={on}
+                    disabled={waiting || full} onClick={() => toggle(l.key)}
+                    title={full ? `You can pick ${max}. Remove one first` : `${l.label}: ${l.hint}`}>
+              <span className="ads-id-lensart" aria-hidden="true">
+                {img ? <img src={img} alt="" loading="lazy" onError={() => setBroken((b) => ({ ...b, [l.key]: true }))} />
+                  : lensSwatch(l.key).map((c, i) => <i key={i} style={{ background: c }} />)}
+              </span>
+              <span className="ads-id-lensb"><b>{l.label}</b><small>{l.hint}</small></span>
+              {on && <span className="ads-id-tick" aria-hidden="true">✓</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="ads-id-box">
         <div className="ads-id-chosen">
           <span className="ads-id-label">Chosen · {used} of {max}</span>
           {keys.map((k) => (
@@ -84,9 +86,9 @@ export default function IdeaLook({ ad, catalogue, run, busy }) {
           {!used && <small className="ads-dim">None yet. That’s fine.</small>}
         </div>
         <div className="ads-id-field is-wide">
-          <label htmlFor="ads-id-custom">Your own look<small> · optional</small></label>
+          <label htmlFor="ads-id-custom">Or your own look</label>
           <input id="ads-id-custom" className="ads-id-input" type="text" maxLength={80} value={custom}
-                 placeholder="e.g. a Victorian music hall, a midnight market"
+                 placeholder="e.g. a 1970s seed packet, a midnight market"
                  disabled={waiting || (!sel.custom && used >= max)}
                  onChange={(e) => setCustom(e.target.value)} onBlur={saveCustom}
                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />

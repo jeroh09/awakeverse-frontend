@@ -1,11 +1,10 @@
 // src/components/Ads/t_ads_u4.jsx
-// U4: the idea door (contract section 4). Brief → Look → Three ideas (the carousel) → Script →
+// U4: the idea door (contract section 4). Brief → Look → Ideas (three cards side by side) → Script →
 // Plan the scenes, and the Ad room chat filling the brief, against the sample adverts: 15006 (an
 // idea at the ideas step) and a new idea advert made from Start.
 
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { placeOfCard } from './IdeaCarousel';
 import { visualBeats } from './IdeaScript';
 
 jest.mock('../../contexts/UserContext', () => ({
@@ -47,13 +46,6 @@ const leave = (el, value) => { fireEvent.focus(el); fireEvent.change(el, { targe
 const adNow = async (id) => (await api.adsGet(id)).ad;
 
 describe('pieces', () => {
-  test('placeOfCard: three ideas wrap round the middle one', () => {
-    expect([0, 1, 2].map((i) => placeOfCard(i, 1, 3))).toEqual([-1, 0, 1]);
-    expect([0, 1, 2].map((i) => placeOfCard(i, 0, 3))).toEqual([0, 1, -1]);
-    expect([0, 1, 2].map((i) => placeOfCard(i, 2, 3))).toEqual([1, -1, 0]);
-    expect([0, 1].map((i) => placeOfCard(i, 1, 2))).toEqual([-1, 0]);
-    expect(placeOfCard(0, 0, 1)).toBe(0);
-  });
   test('visualBeats: one segment per VISUAL: line, its first phrase', () => {
     expect(visualBeats('TITLE: X\nVISUAL: A pot, a seedling. A phone buzzes.\nNARRATOR (V.O.): Hi\nVISUAL: The screen: “Water me”')).toEqual(['A pot, a seedling', 'The screen']);
   });
@@ -65,12 +57,12 @@ describe('the brief', () => {
     expect(step('Brief').getAttribute('aria-current')).toBe('step');
     expect(step('Look').disabled).toBe(true);
     expect(screen.getByText('Still needed: what you’re advertising, who it’s for, the one thing to remember')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Next: pick a look →' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Next: look →' }).disabled).toBe(true);
     leave(screen.getByLabelText(/What are you advertising\?/), 'Trail running shoes');
     leave(screen.getByLabelText(/Who is it for\?/), 'Weekend runners');
-    leave(screen.getByLabelText(/The one thing people should remember/), 'Grip on any mud');
+    leave(screen.getByLabelText(/The one thing to remember/), 'Grip on any mud');
     await waitFor(() => expect(screen.getByText('The brief is ready.')).toBeTruthy());
-    expect(screen.getByRole('button', { name: 'Next: pick a look →' }).disabled).toBe(false);
+    expect(screen.getByRole('button', { name: 'Next: look →' }).disabled).toBe(false);
     expect(step('Look').disabled).toBe(false);
   });
 
@@ -81,7 +73,7 @@ describe('the brief', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fill the brief' }));
     await waitFor(() => expect(screen.getByLabelText(/What are you advertising\?/).value).toBe('TRAILO shoes for city kids'));
     expect(screen.getByLabelText(/Who is it for\?/).value).toBe('Weekend runners');   // kept
-    expect(screen.getByLabelText(/The one thing people should remember/).value).toBe('they grip on any mud');
+    expect(screen.getByLabelText(/The one thing to remember/).value).toBe('they grip on any mud');
     expect(screen.getByRole('button', { name: /More details/ }).getAttribute('aria-expanded')).toBe('true');   // the offer filled a detail
     expect(screen.getByLabelText(/^Offer/).value).toBe('20% off this week');
   });
@@ -123,18 +115,14 @@ describe('look', () => {
 });
 
 describe('three ideas', () => {
-  test('the carousel: the middle idea has the buttons; a side idea comes to the middle when clicked; arrows move', async () => {
+  test('three ideas side by side, each with Use this and Redo', async () => {
     await openAd(15006);
-    const car = screen.getByRole('group', { name: /Three ideas/ });
-    expect(car.getAttribute('aria-label')).toMatch(/Idea 2 of 3 is in the middle/);
-    const day = within(car).getByRole('group', { name: 'Idea 1 of 3: Day one' });
-    expect(day.className).toMatch(/is-side/);
-    fireEvent.click(day);
-    expect(day.className).toMatch(/is-mid/);
-    fireEvent.click(within(car).getByRole('button', { name: 'Next idea' }));
-    expect(car.getAttribute('aria-label')).toMatch(/Idea 2 of 3 is in the middle/);
-    fireEvent.keyDown(car, { key: 'ArrowRight' });
-    expect(car.getAttribute('aria-label')).toMatch(/Idea 3 of 3 is in the middle/);
+    const all = screen.getByRole('group', { name: 'Three ideas' });
+    ['Idea 1 of 3: Day one', 'Idea 2 of 3: The plant writes home', 'Idea 3 of 3: Seed packet'].forEach((name) => {
+      const card = within(all).getByRole('group', { name });
+      expect(within(card).getByRole('button', { name: 'Use this' })).toBeTruthy();
+      expect(within(card).getByRole('button', { name: 'Redo' })).toBeTruthy();
+    });
   });
 
   test('Use this asks first, since it fixes the length and frame; then the advert takes the idea’s title', async () => {
@@ -159,7 +147,7 @@ describe('three ideas', () => {
     await openAd(15006);
     const car = screen.getByRole('group', { name: /Three ideas/ });
     const mid = within(car).getByRole('group', { name: 'Idea 2 of 3: The plant writes home' });
-    fireEvent.click(within(mid).getByRole('button', { name: 'Redo this one' }));
+    fireEvent.click(within(mid).getByRole('button', { name: 'Redo' }));
     await waitFor(() => expect(within(car).getByRole('group', { name: 'Idea 2 of 3: Night shift' })).toBeTruthy());
     expect(within(car).getByRole('group', { name: 'Idea 1 of 3: Day one' })).toBeTruthy();
     expect(within(car).getByRole('group', { name: 'Idea 3 of 3: Seed packet' })).toBeTruthy();
@@ -191,8 +179,8 @@ describe('the script, then the scenes', () => {
     const car = screen.getByRole('group', { name: /Three ideas/ });
     fireEvent.click(within(within(car).getByRole('group', { name: /Idea 2 of 3/ })).getByRole('button', { name: 'Use this' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Use it and fix/ }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Next: the script →' }).disabled).toBe(false));
-    fireEvent.click(screen.getByRole('button', { name: 'Next: the script →' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next: script →' }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Next: script →' }));
     fireEvent.click(screen.getByRole('button', { name: 'Write the script →' }));
     await waitFor(() => expect(screen.getByLabelText('The script')).toBeTruthy());
     expect(screen.getByLabelText('The script').textContent).toMatch(/TITLE: The plant writes home/);

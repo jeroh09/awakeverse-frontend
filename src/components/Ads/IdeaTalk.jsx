@@ -5,6 +5,9 @@
 // talk; after, it offers changes as cards like on the other doors. Once the script is written,
 // Plan the scenes takes the advert on to the board, as from a story.
 //
+// Layout (owner, 15 Dec): one work card. A thin stepper on top, one summary line of the brief from
+// Look on (with Edit brief), the step, then one action bar at the foot: back, what's needed, next.
+//
 // Every answer is the whole advert, which replaces the one shown. One thing at a time is made
 // (`busy`); a brief field saving doesn't block anything.
 
@@ -12,7 +15,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { adsChoose, adsConcepts, adsError, adsLenses, adsWriteScript } from './adsApi';
 import AdsSheet from './AdsSheet';
 import IdeaBrief, { FIELD_LABEL, hasValue } from './IdeaBrief';
-import IdeaCarousel from './IdeaCarousel';
+import IdeaCards from './IdeaCards';
 import IdeaLook, { lensIndex } from './IdeaLook';
 import IdeaScript from './IdeaScript';
 import PlanFoot from './PlanFoot';
@@ -21,7 +24,7 @@ import useAdsAvailable from './useAdsAvailable';
 export const IDEA_STEPS = [
   { key: 'brief', label: 'Brief' },
   { key: 'look', label: 'Look' },
-  { key: 'ideas', label: 'Three ideas' },
+  { key: 'ideas', label: 'Ideas' },
   { key: 'script', label: 'Script' },
 ];
 const STAGE_STEP = { brief: 0, lenses: 1, concepts: 2, script: 3 };
@@ -102,9 +105,9 @@ export default function IdeaTalk({ ad, setAd, chat, onTold }) {
   let primary = null;
   if (view === 0) {
     status = missing.length ? `Still needed: ${missing.map((k) => FIELD_LABEL[k] || k).join(', ')}` : 'The brief is ready.';
-    primary = <button type="button" className="ads-button is-go" disabled={missing.length > 0 || waiting} onClick={() => goto(1)}>Next: pick a look →</button>;
+    primary = <button type="button" className="ads-button is-go" disabled={missing.length > 0 || waiting} onClick={() => goto(1)}>Next: look →</button>;
   } else if (view === 1) {
-    status = used ? `${used} of ${max} looks` : 'No look picked: three different ones will be chosen.';
+    status = used ? `${used} of ${max} looks` : 'No look: we’ll vary them.';
     primary = concepts.length ? (
       <>
         <button type="button" className="ads-button" disabled={waiting} onClick={() => pitch()}>Pitch three new ones</button>
@@ -116,10 +119,10 @@ export default function IdeaTalk({ ad, setAd, chat, onTold }) {
       </button>
     );
   } else if (view === 2) {
-    status = chosen != null ? (locked ? `Fixed at ${ad.length} s · ${ad.ratio}` : 'Idea chosen') : 'Choosing an idea fixes the length and frame.';
-    primary = <button type="button" className="ads-button is-go" disabled={waiting || chosen == null} onClick={() => goto(3)}>{script ? 'See the script →' : 'Next: the script →'}</button>;
+    status = chosen != null ? (locked ? `Fixed at ${ad.length} s · ${ad.ratio}` : 'Idea chosen') : `Choosing an idea fixes ${ad.length} s · ${ad.ratio}.`;
+    primary = <button type="button" className="ads-button is-go" disabled={waiting || chosen == null} onClick={() => goto(3)}>{script ? 'See the script →' : 'Next: script →'}</button>;
   } else if (!script) {
-    status = busy === 'script' ? 'Writing the script… this can take up to a minute.' : `A ${ad.film_seconds || ad.length - 3}-second script.`;
+    status = busy === 'script' ? 'Writing the script… up to a minute.' : `A ${ad.film_seconds || ad.length - 3}-second script, then the end card.`;
     primary = (
       <button type="button" className="ads-button is-go" disabled={waiting || chosen == null} onClick={write}>
         {busy === 'script' ? 'Writing…' : 'Write the script →'}
@@ -127,22 +130,25 @@ export default function IdeaTalk({ ad, setAd, chat, onTold }) {
     );
   }
 
-  const fact = (k, label) => (hasValue(brief[k]) ? <span key={k}><b>{label}</b> {brief[k]}</span> : null);
   const byKey = lensIndex(catalogue);
+  const lookNames = [...(lensSel.keys || []).map((k) => (byKey[k] && byKey[k].label) || k), lensSel.custom].filter(Boolean);
 
   return (
-    <div className="ads-tk ads-id" ref={top}>
+    <div className="ads-id ads-id-work" ref={top}>
       <div className="ads-id-top">
         <nav className="ads-id-steps" aria-label="The idea’s steps">
           {IDEA_STEPS.map((s, i) => {
             const done = i < reached || (i === 3 && !!script);
             return (
-              <button key={s.key} type="button" disabled={!canGo(i) || waiting} onClick={() => goto(i)}
-                      className={`${view === i ? 'is-now' : ''}${done && view !== i ? ' is-done' : ''}`}
-                      aria-current={view === i ? 'step' : undefined}
-                      title={canGo(i) ? undefined : `${s.label} opens once the step before it is done`}>
-                <i>{done && view !== i ? '✓' : i + 1}</i>{s.label}
-              </button>
+              <React.Fragment key={s.key}>
+                {i > 0 && <span className="ads-id-rule" aria-hidden="true" />}
+                <button type="button" disabled={!canGo(i) || waiting} onClick={() => goto(i)}
+                        className={`${view === i ? 'is-now' : ''}${done && view !== i ? ' is-done' : ''}`}
+                        aria-current={view === i ? 'step' : undefined}
+                        title={canGo(i) ? undefined : `${s.label} opens once the step before it is done`}>
+                  <i>{done && view !== i ? '✓' : i + 1}</i><span>{s.label}</span>
+                </button>
+              </React.Fragment>
             );
           })}
         </nav>
@@ -150,46 +156,50 @@ export default function IdeaTalk({ ad, setAd, chat, onTold }) {
       </div>
       {view > 0 && (
         <div className="ads-id-sum">
-          {fact('what', 'Advertising')}{fact('audience', 'For')}{fact('one_thing', 'Remember')}
-          {(lensSel.keys || []).map((k) => <span key={k} className="ads-tag tone-sun">Look: {(byKey[k] && byKey[k].label) || k}</span>)}
-          {lensSel.custom && <span className="ads-tag tone-pink">Look: {lensSel.custom}</span>}
+          {hasValue(brief.what) && <b>{brief.what}</b>}
+          {hasValue(brief.audience) && <span>for {brief.audience}</span>}
+          <span>{ad.length} s · {ad.ratio}</span>
+          {lookNames.length > 0 && <span>Look: {lookNames.join(', ')}</span>}
+          <button type="button" className="ads-id-edit" disabled={waiting} onClick={() => goto(0)}>Edit brief</button>
         </div>
-      )}
-      {error && (
-        <div className="ads-alert" role="alert"><span>{error}</span>
-          <button type="button" className="ads-link" onClick={() => setError(null)}>OK</button></div>
       )}
 
-      {view === 0 && <IdeaBrief ad={ad} run={run} busy={busy} lengths={lengths} ratios={ratios} />}
-      {view === 1 && <IdeaLook ad={ad} catalogue={catalogue} run={run} busy={busy} />}
-      {view === 2 && (
-        <div className="ads-id-step">
-          {concepts.length === 0 && busy !== 'pitch'
-            ? <div className="ads-tk-box"><p className="ads-dim">No ideas yet. Go back to Look and press “Pitch me three ideas”.</p></div>
-            : <IdeaCarousel concepts={concepts} chosen={chosen} busy={busy} locked={locked}
-                            onUse={use} onRedo={(i) => pitch({ replace: i, ...(note.trim() ? { note: note.trim() } : {}) })} />}
-          {concepts.length > 0 && (
-            <div className="ads-id-noterow">
-              <label className="ads-bk-sr" htmlFor="ads-id-note">Mix or change</label>
-              <input id="ads-id-note" className="ads-id-input" type="text" maxLength={600} value={note}
-                     placeholder="Mix or change, e.g. the hook of 1 with the ending of 3, and make it funnier"
-                     onChange={(e) => setNote(e.target.value)} />
-              <button type="button" className="ads-button is-sm" disabled={waiting} onClick={() => pitch(note.trim() ? { note: note.trim() } : {})}>
-                Pitch three new ones
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-      {view === 3 && <IdeaScript ad={ad} concept={chosen != null ? concepts[chosen] : null} busy={busy}
-                                 note={scriptNote} setNote={setScriptNote} onWrite={write} />}
+      <div className="ads-id-body">
+        {error && (
+          <div className="ads-alert" role="alert"><span>{error}</span>
+            <button type="button" className="ads-link" onClick={() => setError(null)}>OK</button></div>
+        )}
+        {view === 0 && <IdeaBrief ad={ad} run={run} busy={busy} lengths={lengths} ratios={ratios} />}
+        {view === 1 && <IdeaLook ad={ad} catalogue={catalogue} run={run} busy={busy} />}
+        {view === 2 && (
+          <div className="ads-id-step">
+            {concepts.length === 0 && busy !== 'pitch'
+              ? <p className="ads-dim">No ideas yet. Go back to Look and press “Pitch me three ideas”.</p>
+              : <IdeaCards concepts={concepts} chosen={chosen} busy={busy} locked={locked}
+                           onUse={use} onRedo={(i) => pitch({ replace: i, ...(note.trim() ? { note: note.trim() } : {}) })} />}
+            {concepts.length > 0 && !locked && (
+              <div className="ads-id-noterow">
+                <label className="ads-bk-sr" htmlFor="ads-id-note">Mix or change</label>
+                <input id="ads-id-note" className="ads-id-input" type="text" maxLength={600} value={note}
+                       placeholder="Mix or change: the hook of 1 with the ending of 3, funnier…"
+                       onChange={(e) => setNote(e.target.value)} />
+                <button type="button" className="ads-button is-sm" disabled={waiting} onClick={() => pitch(note.trim() ? { note: note.trim() } : {})}>
+                  Pitch three new ones
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {view === 3 && <IdeaScript ad={ad} concept={chosen != null ? concepts[chosen] : null} busy={busy}
+                                   index={chosen} note={scriptNote} setNote={setScriptNote} onWrite={write} onChange={() => goto(2)} />}
+      </div>
 
       {view === 3 && script
         ? <PlanFoot ad={ad} setAd={setAd} onTold={onTold} />
         : (
           <div className="ads-tk-foot">
             {view > 0 && <button type="button" className="ads-link" disabled={waiting} onClick={() => goto(view - 1)}>← {IDEA_STEPS[view - 1].label}</button>}
-            <span>{status}</span>
+            <span className={view === 0 && missing.length ? 'is-need' : ''}>{status}</span>
             {primary}
           </div>
         )}
