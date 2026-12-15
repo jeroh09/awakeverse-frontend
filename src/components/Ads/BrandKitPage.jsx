@@ -166,15 +166,17 @@ export default function BrandKitPage({ kitId = null, onSelect = () => {}, cards 
             </KitSection>
 
             <KitSection tone="sun" title="Products" wide
-                        hint="The product is drawn exactly as it is in every new advert, never drawn again. Pictures come from your adverts: your own photos, or scenes you liked.">
+                        hint="The product is drawn exactly as it is in every new advert, never drawn again. Upload a photo of it, or keep one from an advert.">
               <KitPictures kit={kit} role="product" cards={cards} onAdd={(body) => k.addPicture(kit.id, body)}
                            onRename={(pid, name) => k.renamePicture(kit.id, pid, name)} onRemove={(pid) => k.removePicture(kit.id, pid)}
+                           onUpload={(f, role) => k.uploadPicture(kit.id, f, role)} onCheck={(pid) => k.checkPicture(kit.id, pid)}
                            onMakeProduct={(pid) => save({ product_id: pid })} />
             </KitSection>
 
-            <KitSection tone="aqua" title="Places" wide hint="Your shop, venue or street. A scene can be set there, drawn from your picture of it.">
+            <KitSection tone="aqua" title="Places" wide hint="Your shop, venue or street. A scene can be set there, drawn from your photo of it.">
               <KitPictures kit={kit} role="place" cards={cards} onAdd={(body) => k.addPicture(kit.id, body)}
                            onRename={(pid, name) => k.renamePicture(kit.id, pid, name)} onRemove={(pid) => k.removePicture(kit.id, pid)}
+                           onUpload={(f, role) => k.uploadPicture(kit.id, f, role)} onCheck={(pid) => k.checkPicture(kit.id, pid)}
                            onMakeProduct={() => {}} />
             </KitSection>
 

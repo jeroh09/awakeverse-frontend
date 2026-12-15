@@ -6,13 +6,17 @@
 //   15002 MARRO opening night story door   · talk          (Ama, Kojo, Efua, Chef, Narrator)
 //   15003 TALVO               picture door · scene_review  (7 scenes, 5 approved; drawing was stopped)
 //   15004 VERDO plant care    idea door    · shooting      (4 scenes, 2 shot)
-//   15005 SOLVARI summer      picture door · finished
+//   15005 SOLVARI summer      picture door · finished      (4 scenes filmed; the 24 h for people have passed)
 // plus older cards (one whose drawing failed, one from the old Ad setup, studio:false), so Your
 // adverts has more than one page of 12. The list pages with a cursor, as the server's does.
 // Changes made here (create, patch, delete) last until the page is reloaded.
 
+import { callWith, callsOf } from './adsStages';
+
 // delay: every answer; streamMs: between the chat's lines; checkMs: how long a picture is "checked".
-export const settings = { delay: 250, streamMs: 35, checkMs: 1600, drawMs: 900, filmMs: 1400, credits: 1240 };
+// drawMs, filmMs, finishMs: a picture, a clip, a finish. credits: what the user has.
+// keptHours: how long people are kept after a clip with people (24 on the server).
+export const settings = { delay: 250, streamMs: 35, checkMs: 1600, drawMs: 900, filmMs: 1400, finishMs: 2500, credits: 1240, keptHours: 24 };
 
 const H = 3600 * 1000;
 const at = (hoursAgo) => new Date(Date.now() - hoursAgo * H).toISOString();
@@ -68,6 +72,7 @@ const scene = (n, kind, what, pic, over = {}) => ({
   picture: { status: 'ready', url: pic, small_url: pic, note: null, versions: 1 },
   approved: false, clip: { status: 'waiting', url: null, reason: null }, ...over,
 });
+const filmedClip = (id, n, over = {}) => ({ approved: true, clip: { status: 'ready', url: `${SAMPLE_FILES}/clip-${id}-${n}.mp4`, reason: null }, ...over });
 const narrator = (lines, voice = 'Warm woman, 40s, London accent') => ({ key: 'narrator', name: 'Narrator', role: 'narrator',
   seen_as: 'not_seen', look: '', voice, lip_sync: false, kept_24h: false, lines });
 
@@ -155,7 +160,16 @@ const sampleAds = () => [
     idea: sampleIdea(),
   }),
   base({
-    id: 15005, title: 'SOLVARI summer', door: 'picture', stage: 'finished', locked: true, updated_at: at(26), people: 'hands',
+    id: 15005, title: 'SOLVARI summer', door: 'picture', stage: 'finished', locked: true, updated_at: at(26), people: 'full',
+    people_kept_until: at(2), reshoots_left: 5,
+    scenes: [
+      scene(1, 'montage', 'A beach café at noon, SOLVARI on the awning', P.summer, filmedClip(15005, 1, { seconds: 3 })),
+      scene(2, 'montage', 'Ice tumbles into a tall glass', P.summer, filmedClip(15005, 2, { seconds: 2.5 })),
+      scene(3, 'montage', 'Two friends clink glasses by the sea', P.summer, filmedClip(15005, 3, { seconds: 2.5,
+        line: { speaker: 'friend', name: 'Friend', text: 'Summer in a glass.' } })),
+      scene(4, 'label', 'Close-up: the SOLVARI label, beads of water', P.summer, filmedClip(15005, 4, { seconds: 4,
+        line: { speaker: 'narrator', name: 'Narrator', text: 'SOLVARI. Summer batch.' } })),
+    ],
     finish: { end_card: 'hold', ai_label: 'none', captions: true, brand_color: '#14576F', ink: '#FFFFFF',
       brand: { name: 'SOLVARI', offer: 'Summer batch, out now', cta: 'Shop now', url: 'solvari.example' }, logo_url: null },
     film_seconds_made: 12,
@@ -207,14 +221,16 @@ const kitBase = (over) => ({
   words: { offer: '', cta: '', url: '' }, finish: { end_card: 'hold', ai_label: 'none', captions: true, show_name: true },
   narrator_voice: '', branding: 'product_only', product_id: null, pictures: [], created_at: at(300), updated_at: at(30), ...over,
 });
+// A picture kept from an advert is always ready (contract section 11).
+const KEPT = { from: 'ad', status: 'ready', note: null, words: [], painted: false };
 const sampleKits = () => [
   kitBase({ id: 7, name: 'SOLVARI', is_default: true, brand_color: '#B4532A', ink: '#FFFFFF', accent_color: '#E8D9B5',
     logo: { url: LOGO, w: 400, h: 120, alpha: true, colors: ['#1F3A2E', '#B4532A'] },
     words: { offer: '2 for 1 on Sundays', cta: 'Order now', url: 'solvari.example' },
     narrator_voice: 'Warm, calm woman, 40s, Yorkshire accent', product_id: 'p_1a2b3c4d',
     pictures: [
-      { id: 'p_1a2b3c4d', role: 'product', name: 'Amber bottle', url: P.solvari, small_url: P.solvari, prompt: 'An amber glass bottle of cold brew with a cream label.', added_at: at(200) },
-      { id: 'p_2b3c4d5e', role: 'place', name: 'Café, inside', url: P.summer, small_url: P.summer, prompt: 'A small café counter in morning light.', added_at: at(150) },
+      { id: 'p_1a2b3c4d', role: 'product', name: 'Amber bottle', url: P.solvari, small_url: P.solvari, prompt: 'An amber glass bottle of cold brew with a cream label.', added_at: at(200), ...KEPT },
+      { id: 'p_2b3c4d5e', role: 'place', name: 'Café, inside', url: P.summer, small_url: P.summer, prompt: 'A small café counter in morning light.', added_at: at(150), ...KEPT },
     ] }),
   kitBase({ id: 9, name: 'MARRO', brand_color: '#3A1A50', ink: '#FFFFFF', accent_color: '#FFC43D',
     finish: { end_card: 'slate', ai_label: 'inline', captions: true, show_name: true } }),
@@ -260,8 +276,12 @@ function applyKit(kit, body) {
     next.branding = body.branding;
   }
   if ('product_id' in body) {
-    if (body.product_id !== null && !next.pictures.some((p) => p.id === body.product_id && p.role === 'product')) {
+    const pic = next.pictures.find((p) => p.id === body.product_id && p.role === 'product');
+    if (body.product_id !== null && !pic) {
       return fail(400, 'bad_brand_kit', 'That picture isn’t one of this kit’s products.');
+    }
+    if (pic && pic.status && !['ready', 'painted'].includes(pic.status)) {
+      return fail(409, 'not_ready', 'Only a checked photo can be the product. Wait for the check, or check it again.');
     }
     next.product_id = body.product_id;
   }
@@ -339,9 +359,33 @@ const kitRoutes = {
     const role = body.role || (body.source === 'scene' ? 'place' : 'product');
     if (!['product', 'place'].includes(role)) return fail(400, 'bad_role', 'A kit keeps products and places.');
     const id = `p_s${nextPic++}`;
-    kit.pictures.push({ id, role, name: String(body.name || pic.name).slice(0, 80), url: pic.url, small_url: pic.url, prompt: pic.prompt, added_at: new Date().toISOString() });
+    kit.pictures.push({ id, role, name: String(body.name || pic.name).slice(0, 80), url: pic.url, small_url: pic.url, prompt: pic.prompt, added_at: new Date().toISOString(), ...KEPT });
     if (role === 'product' && !kit.product_id) kit.product_id = id;
     return later({ kit, picture_id: id });
+  },
+  kitUpload: (kid, file, role, name) => {
+    const kit = kitOf(kid);
+    if (!kit) return noKit();
+    if (kit.pictures.length >= PIC_MAX) return fail(409, 'too_many', `A kit keeps ${PIC_MAX} pictures at most. Remove one to add another.`);
+    if (!['product', 'place'].includes(role)) return fail(400, 'bad_role', 'A kit keeps products and places.');
+    if (!file || !UPLOAD_TYPES.includes(file.type)) return fail(400, 'bad_image', 'That file isn’t a picture we can use. Use a PNG, JPEG or WebP.');
+    if (file.size > 10 * 1024 * 1024) return fail(413, 'too_large', 'That picture is bigger than 10 MB.');
+    const id = `p_u${nextPic++}`;
+    const img = poster(role === 'place' ? '#2EC4B6' : '#FFC43D', '#14576F', role.toUpperCase());
+    const pic = { id, role, name: String(name || file.name).slice(0, 80), url: img, small_url: img, prompt: '', added_at: new Date().toISOString(),
+      from: 'upload', status: 'checking', note: null, words: [], painted: false };
+    kit.pictures.push(pic);
+    checkKitPicture(kit, pic);
+    return later({ kit, picture_id: id });
+  },
+  kitPictureCheck: (kid, pid) => {
+    const kit = kitOf(kid);
+    const pic = kit && kit.pictures.find((p) => p.id === pid);
+    if (!pic) return noKit();
+    if (!['failed', 'refused'].includes(pic.status)) return fail(409, 'not_ready', 'Only a photo that couldn’t be used can be checked again.');
+    pic.status = 'checking'; pic.note = null;
+    checkKitPicture(kit, pic);
+    return later({ kit });
   },
   kitPictureRename: (kid, pid, name) => {
     const kit = kitOf(kid);
@@ -359,6 +403,25 @@ const kitRoutes = {
     return later({ kit });
   },
 };
+
+// A kit's own photo is checked as an advert's upload is (finishCheck): refused, failed once, painted, or ready.
+function checkKitPicture(kit, pic) {
+  setTimeout(() => {
+    if (pic.status !== 'checking') return;
+    const name = String(pic.name).toLowerCase();
+    if (name.includes('refuse')) {
+      pic.status = 'refused'; pic.note = 'This photo shows real people we couldn’t repaint, so it can’t be used. Try one without people.';
+    } else if (name.includes('blur') && !pic.tried) {
+      pic.status = 'failed'; pic.note = 'We couldn’t check this picture just now. Press Check again.'; pic.tried = true;
+    } else if (name.includes('people')) {
+      pic.status = 'painted'; pic.painted = true;
+      pic.note = 'People in this picture were repainted in a painterly style, so the video model can use it. Everything else is as you uploaded it.';
+    } else {
+      pic.status = 'ready'; pic.note = null; pic.words = pic.role === 'product' ? ['SAMPLE'] : [];
+    }
+    if (pic.role === 'product' && ['ready', 'painted'].includes(pic.status) && !kit.product_id) kit.product_id = pic.id;
+  }, settings.checkMs);
+}
 
 // Tests only: set the kits back to the samples, or to none.
 export function resetKits(none = false) { KITS = none ? [] : sampleKits(); }
@@ -439,7 +502,7 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 // What the sample assistant says to a message: a reply, and maybe a card or a "told" line.
 function sampleReply(ad, message, about = null) {
   const sc = about != null ? (ad.scenes || []).find((x) => x.n === Number(about)) : null;
-  if (sc && sc.picture.status === 'ready') {
+  if (sc && sc.picture.status === 'ready' && !filmingBegun(ad)) {
     const fresh = /\b(again|fresh|new picture|start over)\b/i.test(message);
     return fresh
       ? { text: `I can draw scene ${sc.n} again from its words, with your note. It costs nothing, and the scene will need approving again.`,
@@ -944,12 +1007,11 @@ const running = (ad) => !!(ad.job && ['queued', 'processing'].includes(ad.job.st
 // The estimate, as the server works it out (contract section 2): what is filmed, and what is still to do.
 function reckon(ad) {
   const S = ad.scenes || [];
-  let calls = 0; let shoot = 0; let run = 0; let shot = 0;
-  const close = () => { if (run > 0) { calls += 1; shoot += Math.min(15, Math.max(4, Math.ceil(run))); run = 0; } };
-  S.forEach((sc) => {
-    if (sc.kind === 'montage') { run += sc.seconds; } else { close(); calls += 1; shoot += Math.min(15, Math.max(4, Math.ceil(sc.seconds))); shot += sc.seconds; }
-  });
-  close();
+  const parts = callsOf(S);
+  const calls = parts.length;
+  const secs = (c) => c.reduce((t, n) => t + (S.find((x) => x.n === n).seconds || 0), 0);
+  const shoot = parts.reduce((t, c) => t + Math.min(15, Math.max(4, Math.ceil(secs(c)))), 0);
+  const shot = S.filter((sc) => sc.kind !== 'montage').reduce((t, sc) => t + sc.seconds, 0);
   const blockers = [];
   const noPicture = S.filter((sc) => sc.picture.status !== 'ready').length;
   const notApproved = S.filter((sc) => sc.picture.status === 'ready' && !sc.approved).length;
@@ -1016,9 +1078,122 @@ function runShoot(ad, job) {
     job.status = 'complete'; job.message = 'Filmed.';
     ad.stage = 'shot'; ad.film_seconds_made = ad.film_seconds;
     ad.outputs = { ...ad.outputs, film_url: `${SAMPLE_FILES}/film-${ad.id}.mp4`, thumbnail_url: ad.scenes[0].picture.url };
+    keepPeople(ad);
     reckon(ad);
+    startFinish(ad);   // finishing starts by itself (ADS_AUTO_FINISH)
   };
   setTimeout(step, settings.filmMs);
+}
+// People are kept for 24 hours after the newest clip with people (contract section 8).
+function keepPeople(ad) {
+  if (ad.people && ad.people !== 'none') ad.people_kept_until = new Date(Date.now() + settings.keptHours * 3600 * 1000).toISOString();
+}
+// The finish (contract section 10): free, by itself after a film or a new take.
+function startFinish(ad) {
+  const was = ad.stage;
+  const job = { id: ++jobN, kind: 'finish', status: 'processing', progress: 0, message: 'Putting the advert together', error: null, was };
+  ad.job = job; ad.stage = 'finishing';
+  setTimeout(() => {
+    if (ad.job !== job || job.status !== 'processing') return;
+    if (/\bfail\b/i.test(ad.finish.brand.name || '')) {   // a sample finish that doesn't work
+      job.status = 'failed'; job.error = 'The finishing step didn’t work this time. The film is safe. Press Finish to try again.';
+      ad.stage = was;
+      return;
+    }
+    const k = `${ad.id}-${ad.reshoots_left}-${++finishN}`;
+    ad.outputs = { ...ad.outputs, advert_url: `${SAMPLE_FILES}/advert-${k}.mp4`, preview_url: `${SAMPLE_FILES}/preview-${k}.mp4`,
+      cut_6s_url: ad.package.cut_6s ? `${SAMPLE_FILES}/cut6-${k}.mp4` : null, other_shape_url: ad.package.other_shape ? `${SAMPLE_FILES}/wide-${k}.mp4` : null };
+    job.status = 'complete'; job.progress = 1; job.message = 'Finished.';
+    if (ad.package.other_shape && /\bnowide\b/i.test(ad.finish.brand.offer || '')) {   // an extra version that fails
+      ad.outputs.other_shape_url = null;
+      job.message = 'The other shape couldn’t be made this time. Press Finish to try again.';
+    }
+    ad.stage = 'finished'; ad.finish_stale = false;
+  }, settings.finishMs);
+}
+let finishN = 0;
+const END_CARD_STYLES = ['hold', 'slate', 'lower_third'];
+const AI_LABEL_CHOICES = ['none', 'inline', 'mark'];
+const WORD_MAX = { name: 40, offer: 80, cta: 30, url: 60 };
+const filmedNow = (ad) => ['shot', 'finishing', 'finished'].includes(ad.stage);
+const staleIfMade = (ad) => { if (ad.outputs.advert_url) ad.finish_stale = true; };
+const finishRoutes = {
+  saveFinish: (id, c = {}) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    if ('end_card' in c && !END_CARD_STYLES.includes(c.end_card)) return fail(400, 'bad_end_card', 'That isn’t one of the end card styles.');
+    if ('ai_label' in c && !AI_LABEL_CHOICES.includes(c.ai_label)) return fail(400, 'bad_ai_label', 'That isn’t one of the AI label choices.');
+    if ('captions' in c && typeof c.captions !== 'boolean') return fail(400, 'bad_captions', 'Captions are on or off.');
+    if ('show_name' in c && typeof c.show_name !== 'boolean') return fail(400, 'bad_show_name', 'The name is shown or not.');
+    if ('brand_color' in c && !/^#[0-9A-Fa-f]{6}$/.test(String(c.brand_color))) return fail(400, 'bad_color', 'That colour isn’t one we can use. Use a colour like #1F3A2E.');
+    if (c.brand) {
+      const long = Object.keys(WORD_MAX).find((k) => String(c.brand[k] || '').length > WORD_MAX[k]);
+      if (long) return fail(400, 'bad_words', `The ${long === 'cta' ? 'call to action' : long} is too long for the end card: ${WORD_MAX[long]} characters at most.`);
+    }
+    const { brand, ...rest } = c;
+    ad.finish = { ...ad.finish, ...rest, ...(brand ? { brand: { ...ad.finish.brand, ...brand } } : {}) };
+    if (c.brand_color) { ad.finish.brand_color = c.brand_color.toUpperCase(); ad.finish.ink = inkOn(ad.finish.brand_color); }
+    staleIfMade(ad);
+    return later({ ad });
+  },
+  savePackage: (id, c = {}) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    if (Object.keys(c).some((k) => !['cut_6s', 'other_shape'].includes(k) || typeof c[k] !== 'boolean')) return fail(400, 'bad_package', 'That isn’t a version the advert can come in.');
+    ad.package = { ...ad.package, ...c, advert: true };
+    staleIfMade(ad);
+    return later({ ad });
+  },
+  saveLogo: (id, file) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    if (!file || !UPLOAD_TYPES.includes(file.type)) return fail(400, 'bad_image', 'That file isn’t a picture we can use. Use a PNG, JPEG or WebP.');
+    if (file.size > 5 * 1024 * 1024) return fail(413, 'too_large', 'That logo is bigger than 5 MB.');
+    ad.finish = { ...ad.finish, logo_url: LOGO };
+    staleIfMade(ad);
+    return later({ ad });
+  },
+  deleteLogo: (id) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    ad.finish = { ...ad.finish, logo_url: null };
+    staleIfMade(ad);
+    return later({ ad });
+  },
+  runFinish: (id) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    if (!filmedNow(ad)) return fail(409, 'not_shot', 'Film the advert first.');
+    if (running(ad)) return fail(409, 'busy', 'Something is being made for this advert. Wait for it, or stop it.');
+    startFinish(ad);
+    return later({ ad });
+  },
+};
+const CLEARED = { advert_url: null, cut_6s_url: null, other_shape_url: null, preview_url: null };
+// A new take films the scene's whole call again, with the same pictures (contract section 9).
+function runReshoot(ad, job, call) {
+  setTimeout(() => {
+    if (ad.job !== job || job.status !== 'processing') return;
+    const scs = call.map((n) => ad.scenes.find((x) => x.n === n));
+    if (scs.some((sc) => /refuse/i.test(sc.what) && !sc.clip.tried)) {
+      scs.forEach((sc) => { sc.clip = { ...sc.clip, status: 'ready', url: sc.clip.before, reason: 'This new take was turned down, so the take before is kept.', tried: true }; });
+      job.status = 'failed'; job.error = 'The new take didn’t work this time. The take before is kept, and the film is unchanged.';
+      return;
+    }
+    ad.takeN = (ad.takeN || 1) + 1;
+    scs.forEach((sc) => { sc.clip = { status: 'ready', url: `${SAMPLE_FILES}/clip-${ad.id}-${sc.n}-take${ad.takeN}.mp4`, reason: null }; });
+    ad.reshoots_left = Math.max(0, ad.reshoots_left - 1);
+    ad.outputs = { ...ad.outputs, ...CLEARED, film_url: `${SAMPLE_FILES}/film-${ad.id}-take${ad.takeN}.mp4` };
+    if (scs.some((sc) => sc.kind === 'montage')) keepPeople(ad);
+    job.status = 'complete'; job.progress = 1; job.message = 'The new take is in the film.';
+    ad.stage = 'shot';
+    startFinish(ad);
+  }, settings.filmMs);
 }
 const boardGuard = (ad) => notStudio(ad) || (filmingBegun(ad) ? fail(409, 'locked', 'The scenes are fixed once filming has begun.') : null);
 const sceneOf = (ad, n) => ad.scenes.find((x) => x.n === Number(n));
@@ -1113,6 +1288,27 @@ const boardRoutes = {
     if (!ad) return fail(404, 'not_found', 'That advert could not be found.');
     return later({ estimate: { ...reckon(ad), credits: creditsFor(ad) } });
   },
+  reshoot: (id, n, confirm) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    if (!['shot', 'finishing', 'finished'].includes(ad.stage)) return fail(409, 'not_shot', 'Film the advert first. New takes come after.');
+    const sc = sceneOf(ad, n);
+    if (!sc) return noScene();
+    if (running(ad)) return fail(409, 'busy', 'Something is being made for this advert. Wait for it, or stop it.');
+    if (ad.reshoots_left <= 0) return fail(409, 'too_many', 'This advert has had all its new takes.');
+    const call = callWith(ad.scenes, sc.n);
+    const montage = call.some((x) => sceneOf(ad, x).kind === 'montage');
+    const gone = ad.people_kept_until && Date.parse(ad.people_kept_until) <= Date.now();
+    if (!confirm && montage && ad.people === 'full' && gone) {
+      return fail(409, 'people_new', 'The people in this advert were kept for 24 hours and that time has passed. A new take of this scene will bring new people. Say yes to go ahead.');
+    }
+    call.forEach((x) => { const s2 = sceneOf(ad, x); s2.clip = { ...s2.clip, status: 'filming', before: s2.clip.url }; });
+    const job = { id: 90000 + (++jobN), kind: 'reshoot', status: 'processing', progress: 0, message: `A new take of ${call.length > 1 ? `scenes ${call[0]}–${call[call.length - 1]}` : `scene ${call[0]}`}`, error: null };
+    ad.job = job;
+    runReshoot(ad, job, call);
+    return later({ ad });
+  },
   shoot: (id) => {
     const ad = find(id);
     const bad = notStudio(ad);
@@ -1189,6 +1385,12 @@ const routes = {
       ad.job = { ...job, status: 'stopped', message: 'Filming was stopped. 5 seconds were filmed and paid for; the rest was given back.' };
       ad.stage = 'scene_review'; ad.locked = false;
       ad.scenes.forEach((sc) => { if (sc.clip.status === 'filming') sc.clip.status = 'waiting'; });
+    } else if (job.kind === 'reshoot') {
+      ad.job = { ...job, status: 'stopped', message: 'The new take was stopped. The take before is kept, and it wasn’t counted.' };
+      ad.scenes.forEach((sc) => { if (sc.clip.status === 'filming') sc.clip = { ...sc.clip, status: 'ready', url: sc.clip.before }; });
+    } else if (job.kind === 'finish') {
+      ad.job = { ...job, status: 'stopped', message: 'Finishing was stopped. The versions made before are kept.' };
+      ad.stage = ad.outputs.advert_url ? 'finished' : 'shot';
     } else {
       ad.job = { ...job, status: 'stopped', message: 'Stopped. What was already made is kept.' };
       (ad.scenes || []).forEach((sc) => { if (sc.picture.status === 'drawing') sc.picture.status = sc.picture.url ? 'ready' : 'waiting'; });
@@ -1212,6 +1414,7 @@ const routes = {
   ...castRoutes,
   ...ideaRoutes,
   ...boardRoutes,
+  ...finishRoutes,
   notYet: () => fail(409, 'not_ready', 'This part isn’t in the sample adverts yet.'),
 };
 

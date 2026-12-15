@@ -2,11 +2,13 @@
 // The account's brand kits (contract section 11): load them, make one, change one, delete one, and
 // the kit's logo and pictures. A change shows at once and is saved; if the server says no, it goes
 // back and the reason is shown. `status` is what the page says next to the kit's name.
+// A kit's own photo is checked after it arrives (status "checking"): while any is, that kit is
+// fetched again every second until the check is done (contract section 11, step 8b).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  adsAddKitPicture, adsBrandKits, adsCreateKit, adsDeleteKit, adsDeleteKitLogo, adsDeleteKitPicture,
-  adsError, adsKitLogo, adsPatchKit, adsRenameKitPicture,
+  adsAddKitPicture, adsBrandKits, adsCheckKitPicture, adsCreateKit, adsDeleteKit, adsDeleteKitLogo, adsDeleteKitPicture,
+  adsError, adsGetKit, adsKitLogo, adsKitUpload, adsPatchKit, adsRenameKitPicture,
 } from './adsApi';
 
 // A PATCH body laid over a kit, as the server will: words and finish are merged, not replaced.
@@ -57,6 +59,21 @@ export default function useBrandKits() {
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
 
+  // Kits with a photo being checked, fetched again every second until the checks are done.
+  const checking = kits.filter((k) => (k.pictures || []).some((p) => p.status === 'checking')).map((k) => k.id).join(',');
+  useEffect(() => {
+    if (!checking) return undefined;
+    const t = setTimeout(async () => {
+      for (const kid of checking.split(',')) {
+        try {
+          const r = await adsGetKit(Number(kid));
+          if (live.current && r && r.kit) putKit(r.kit);
+        } catch (e) { /* the next look tries again */ }
+      }
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [checking, kits, putKit]);
+
   // Run one save: counts as pending, shows "Saved" after, keeps the reason when it fails.
   const run = useCallback(async (work, fallback) => {
     setPending((n) => n + 1); setSaved(false); setError(null);
@@ -105,6 +122,8 @@ export default function useBrandKits() {
     setLogo: withKit(adsKitLogo, 'The logo could not be saved. Please try again.'),
     dropLogo: withKit(adsDeleteKitLogo, 'The logo could not be removed. Please try again.'),
     addPicture: withKit(adsAddKitPicture, 'The picture could not be kept. Please try again.'),
+    uploadPicture: withKit(adsKitUpload, 'The photo could not be added. Please try again.'),
+    checkPicture: withKit(adsCheckKitPicture, 'The photo could not be checked again. Please try again.'),
     renamePicture: withKit(adsRenameKitPicture, 'The name could not be saved. Please try again.'),
     removePicture: withKit(adsDeleteKitPicture, 'The picture could not be removed. Please try again.'),
   }), [withKit]);

@@ -118,6 +118,7 @@ function Message({ m, chat }) {
 
 const SUBTITLE = {
   board: 'Your scenes · nothing is filmed until Shoot',
+  filmed: 'Filmed · a new take is free',
   picture: 'Talking it through · nothing drawn yet',
   story: 'Working on your script',
   idea: 'Ad room',
@@ -129,11 +130,13 @@ const IDEA_SUBTITLE = {
 };
 const HINT = {
   board: 'Ask for a change to a scene, a line or who speaks…',
+  filmed: 'Ask about a scene, a take or the finish…',
   picture: 'Say what happens, who speaks, what the narrator says…',
   story: 'Change a line, add a speaker, set the narrator…',
   idea: 'Tell me what you’re advertising and who it’s for…',
 };
 const HELLO = {
+  filmed: 'Your advert is filmed. The pictures, words and people are fixed now; a new take films a scene again, free. Ask me about any scene.',
   board: 'Here are your scenes. Ask me to change a picture, a line or who speaks, and I’ll suggest a change you can apply. Nothing is filmed until you press Shoot.',
   picture: 'Tell me what happens around your picture, who speaks and what the narrator says. I’ll plan the scenes with you, and nothing is drawn until you say so.',
   story: 'Your words stay yours. Ask me to tighten a line, add a speaker, set the narrator, or set your words out as scenes.',
@@ -147,7 +150,8 @@ export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked 
   const stick = useRef(true);
   const door = (ad && ad.door) || 'picture';
   const onBoard = !!ad && ['scenes_planned', 'drawing', 'scene_review', 'shooting'].includes(ad.stage);
-  const say = onBoard ? 'board' : door;   // which words the chat shows (the board has its own)
+  const isFilmed = !!ad && ['shot', 'finishing', 'finished'].includes(ad.stage);
+  const say = isFilmed ? 'filmed' : onBoard ? 'board' : door;   // which words the chat shows (the board has its own)
   const notOk = ((ad && ad.check) || []).filter((c) => !c.ok).length;
   const tabs = [
     { key: 'chat', label: 'Chat' },
@@ -202,7 +206,7 @@ export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked 
     <aside className="ads-as" aria-label="Assistant">
       <div className="ads-as-head">
         <span className="ads-as-av" aria-hidden="true" />
-        <div><b>Assistant</b><small>{onBoard ? SUBTITLE.board : (door === 'idea' && ad.idea && IDEA_SUBTITLE[ad.idea.stage]) || SUBTITLE[door] || 'Your advert'}</small></div>
+        <div><b>Assistant</b><small>{isFilmed || onBoard ? SUBTITLE[say] : (door === 'idea' && ad.idea && IDEA_SUBTITLE[ad.idea.stage]) || SUBTITLE[door] || 'Your advert'}</small></div>
       </div>
       <div className="ads-as-tabs" role="tablist" aria-label="Assistant" ref={tabRow} onKeyDown={onTabKey}>
         {tabs.map((t) => (

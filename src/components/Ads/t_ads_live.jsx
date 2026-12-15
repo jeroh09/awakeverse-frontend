@@ -49,3 +49,16 @@ test('the board’s refusals read as plain sentences', () => {
   expect(A.adsError(e('credits_unavailable', 503))).toMatch(/nothing was started/);
   expect(A.adsCreditsBlocked({ response: { status: 402, data: { code: 'insufficient_credits', needed: 200, available: 10, short_by: 190 } } }).shortBy).toBe(190);
 });
+
+test('a kit’s own photo: multipart file, role, rights and name; Check again', async () => {
+  global.FormData = global.FormData || class { constructor() { this.m = []; } append(k, v) { this.m.push([k, v]); } };
+  await A.adsKitUpload(7, { name: 'jar.png' }, 'product', 'Jar');
+  const [url, form] = sent();
+  expect(url).toBe('/ads/brand-kits/7/uploads');
+  expect(form.get('role')).toBe('product');
+  expect(form.get('rights')).toBe('1');
+  expect(form.get('name')).toBe('Jar');
+  http.post.mockClear();
+  await A.adsCheckKitPicture(7, 'p_1');
+  expect(sent()).toEqual(['/ads/brand-kits/7/pictures/p_1/check', null]);
+});

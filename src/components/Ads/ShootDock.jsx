@@ -5,17 +5,22 @@
 // filmed changes. Shoot asks once more before any credits are used. A 402 shows a top-up card;
 // a 409 not_ready shows the blockers the server sent. While the advert is filmed: how many scenes
 // are done, that the page can be left, and Stop (what was filmed is kept and paid for; the rest
-// is given back).
+// is given back). Once filmed (U6): every scene filmed, the new takes left (free), "Go to the
+// finish", and while a new take is made, Stop (the take before is kept and it isn't counted).
 
 import React, { useEffect, useState } from 'react';
 import { adsCancelJob, adsCreditsBlocked, adsError, adsEstimate, adsShoot } from './adsApi';
+import { filmed as isFilmed } from './adsStages';
 import { running } from './SceneParts';
 
-export default function ShootDock({ ad, setAd }) {
+export default function ShootDock({ ad, setAd, onFinish = () => {} }) {
   const scenes = ad.scenes || [];
   const est = ad.estimate || {};
   const job = ad.job;
   const shooting = ad.stage === 'shooting' || (running(ad) && job.kind === 'shoot');
+  const wasFilmed = isFilmed(ad) && !shooting;
+  const retaking = running(ad) && job.kind === 'reshoot';
+  const finishing = running(ad) && job.kind === 'finish';
   const [credits, setCredits] = useState(null);   // null: being asked; undefined: not known
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -25,7 +30,7 @@ export default function ShootDock({ ad, setAd }) {
 
   // Ask for the price again when what will be filmed changes.
   const adId = ad.id;
-  const hasScenes = scenes.length > 0;
+  const hasScenes = scenes.length > 0 && !isFilmed(ad);
   const priceKey = `${est.shoot_seconds || 0}:${est.calls || 0}`;
   useEffect(() => {
     let live = true;
@@ -66,13 +71,41 @@ export default function ShootDock({ ad, setAd }) {
       const r = await adsCancelJob(ad.id);
       if (r && r.ad) setAd(r.ad);
     } catch (e) {
-      setError(adsError(e, 'Filming couldn’t be stopped. Please try again.'));
+      setError(adsError(e, 'That couldn’t be stopped. Please try again.'));
     } finally {
       setBusy(false);
     }
   };
 
   if (!scenes.length) return null;
+  if (wasFilmed) {
+    return (
+      <div className="ads-sb-dockwrap">
+        {error && <div className="ads-alert" role="alert">{error}</div>}
+        <div className="ads-sb-dock is-shooting">
+          <div className="ads-sb-meter">
+            <b>{scenes.filter((sc) => sc.clip && sc.clip.status === 'ready').length} <small>of {scenes.length} filmed</small></b>
+            <span className="ads-sb-segs" aria-hidden="true">
+              {scenes.map((sc) => <i key={sc.n} className={sc.clip && sc.clip.status === 'filming' ? 'is-now' : sc.clip && sc.clip.status === 'ready' ? 'is-ok' : undefined} />)}
+            </span>
+            <span className="ads-sb-block is-calm">
+              {retaking ? 'Making a new take. You can leave this page.' : finishing ? 'Putting the advert together…'
+                : `Filmed${ad.film_seconds_made ? ` · ${ad.film_seconds_made} s` : ''}`}
+            </span>
+          </div>
+          <div className="ads-sb-cost">
+            <b className="is-aqua">{ad.reshoots_left || 0}<small>new take{ad.reshoots_left === 1 ? '' : 's'} left</small></b>
+            <span>Free</span>
+          </div>
+          {retaking ? (
+            <button type="button" className="ads-button ads-sb-go" onClick={stop} disabled={busy}>Stop the new take</button>
+          ) : (
+            <button type="button" className="ads-button is-go ads-sb-go" onClick={onFinish}>Go to the finish →</button>
+          )}
+        </div>
+      </div>
+    );
+  }
   const segs = scenes.map((sc) => {
     if (shooting) return sc.clip && sc.clip.status === 'ready' ? 'ok' : sc.clip && sc.clip.status === 'filming' ? 'now' : '';
     return sc.approved ? 'ok' : sc.picture && sc.picture.status === 'drawing' ? 'now' : '';

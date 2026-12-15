@@ -117,3 +117,36 @@ export function metaOf(ad) {
 // Once filming has begun, who speaks, the words, the script and the scenes are fixed (contract
 // section 8: 409 locked). The assistant's tabs show them read-only then.
 export const filmingBegun = (ad) => !!ad && ['shooting', 'shot', 'finishing', 'finished'].includes(ad.stage);
+
+// Filmed: the advert has its film (a new take or a finish may follow).
+export const filmed = (ad) => !!ad && ['shot', 'finishing', 'finished'].includes(ad.stage);
+
+// How the scenes are cut into video calls (contract section 8): each run of montage moments is one
+// call of at most 15 s and 8 pictures; each label or screen shot is a call of its own. A new take
+// of a scene films its whole call again. → [[n, …], …] in order.
+export const CALL_SECONDS = 15;
+export const CALL_PICTURES = 8;
+export function callsOf(scenes) {
+  const calls = [];
+  let run = [];
+  let secs = 0;
+  const close = () => { if (run.length) calls.push(run); run = []; secs = 0; };
+  (scenes || []).forEach((sc) => {
+    if (sc.kind === 'label' || sc.kind === 'screen') { close(); calls.push([sc.n]); return; }
+    const s = Number(sc.seconds) || 0;
+    if (run.length && (secs + s > CALL_SECONDS || run.length >= CALL_PICTURES)) close();
+    run.push(sc.n); secs += s;
+  });
+  close();
+  return calls;
+}
+export const callWith = (scenes, n) => callsOf(scenes).find((c) => c.includes(n)) || [n];
+
+// "scene 4", "scenes 1–6", "scenes 1, 3 and 4" (a call is always a run, so a range is usual).
+export function scenesSaid(list) {
+  const ns = [...(list || [])].sort((a, b) => a - b);
+  if (ns.length === 1) return `scene ${ns[0]}`;
+  const run = ns.every((x, i) => i === 0 || x === ns[i - 1] + 1);
+  if (run) return `scenes ${ns[0]}–${ns[ns.length - 1]}`;
+  return `scenes ${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`;
+}

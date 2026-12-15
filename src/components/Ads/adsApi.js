@@ -186,12 +186,15 @@ export const adsUndoScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${
 // { estimate } with credits filled in (elsewhere `credits` is null)
 export const adsEstimate = (id) => pick(() => api.get(`/ads/${id}/estimate`).then(data), 'estimate', id);
 
-// ── 8–9. shoot, and redo one scene ──
+// ── 8–9. shoot, and a new take of one scene ──
+// A new take (202 { ad }, job reshoot) films again the whole call that holds scene n, with the
+// same pictures; free; reshoots_left counts down. 409 people_new (the 24 hours to keep the people
+// have passed): ask, then send again with confirm_new_people. Also 409 not_shot, busy, too_many.
 // → 202 { ad } (job shoot). 409 not_ready with `blockers`, ads_render_off, busy, already_shot;
 // 402 insufficient_credits (nothing held or sent); 503 credits_unavailable or queue_failed.
 export const adsShoot = (id) => pick(() => api.post(`/ads/${id}/shoot`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'shoot', id);
 export const adsReshoot = (id, n, confirmNewPeople = false) => pick(() => api.post(`/ads/${id}/scenes/${n}/reshoot`,
-  confirmNewPeople ? { confirm_new_people: true } : {}, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+  confirmNewPeople ? { confirm_new_people: true } : {}, { timeout: QUEUE_TIMEOUT }).then(data), 'reshoot', id, n, confirmNewPeople);
 
 // ── 12. Stop: whatever is being made (backend question 4). Filming stops after the clip being filmed
 // now (job stays processing with "Stopping after the clip being filmed now." until then); drawing,
@@ -220,23 +223,43 @@ export const adsDeleteKitLogo = (kid) => pick(() => api.delete(`/ads/brand-kits/
 // Keep a picture from an advert: { ad_id, source: 'product'|'scene'|'upload', n? (scene number or
 // upload id), role?: 'product'|'place', name? } → 201 { kit, picture_id }. 24 pictures at most.
 export const adsAddKitPicture = (kid, body) => pick(() => api.post(`/ads/brand-kits/${kid}/pictures`, body, { timeout: LLM_TIMEOUT }).then(data), 'kitPicture', kid, body);
+// A kit's own photo (contract section 11, "A kit's own photos"; step 8b): multipart file, role
+// (product | place), rights=1, name? → 201 { kit, picture_id }. Checked as an advert's upload is:
+// the new picture is in kit.pictures with status "checking"; poll the kit every second until it is
+// ready, painted (people repainted, with a note), refused or failed. PNG, JPEG or WebP, 10 MB at most.
+export const adsKitUpload = (kid, file, role, name) => {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('role', role);
+  form.append('rights', '1');
+  if (name) form.append('name', name);
+  return pick(() => api.post(`/ads/brand-kits/${kid}/uploads`, form,
+    { timeout: LLM_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }).then(data), 'kitUpload', kid, file, role, name);
+};
+// Check a failed or refused kit photo again → 202 { kit }.
+export const adsCheckKitPicture = (kid, pid) => pick(() => api.post(`/ads/brand-kits/${kid}/pictures/${pid}/check`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'kitPictureCheck', kid, pid);
 export const adsRenameKitPicture = (kid, pid, name) => pick(() => api.patch(`/ads/brand-kits/${kid}/pictures/${pid}`, { name }, { timeout: QUEUE_TIMEOUT }).then(data), 'kitPictureRename', kid, pid, name);
 export const adsDeleteKitPicture = (kid, pid) => pick(() => api.delete(`/ads/brand-kits/${kid}/pictures/${pid}`, { timeout: QUEUE_TIMEOUT }).then(data), 'kitPictureDelete', kid, pid);
 
 // ── 11. this advert's brand kit: copy a kit in (kit_id) or leave it (null) → { ad, told } ──
 export const adsSetBrand = (id, kitId) => pick(() => api.put(`/ads/${id}/brand`, { kit_id: kitId }, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
 
-// ── 10. finish and package ──
-export const adsSaveFinish = (id, choices) => pick(() => api.put(`/ads/${id}/finish`, choices, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsSavePackage = (id, choices) => pick(() => api.put(`/ads/${id}/package`, choices, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');   // { cut_6s?, other_shape? }
+// ── 10. finish and package (free; can be run again at will) ──
+// PUT finish: any of { end_card, ai_label, captions, show_name, brand_color, brand: { name, offer,
+// cta, url } } → { ad }; allowed at any time. 400 bad_end_card, bad_ai_label, bad_captions,
+// bad_show_name, bad_color, bad_words. PUT package { cut_6s?, other_shape? } → { ad }; 400
+// bad_package. The advert's own logo (POST, rights=1; DELETE → initials). finish/run → 202
+// { ad } (job finish); 409 not_shot, busy; 503 queue_failed.
+export const adsSaveFinish = (id, choices) => pick(() => api.put(`/ads/${id}/finish`, choices, { timeout: QUEUE_TIMEOUT }).then(data), 'saveFinish', id, choices);
+export const adsSavePackage = (id, choices) => pick(() => api.put(`/ads/${id}/package`, choices, { timeout: QUEUE_TIMEOUT }).then(data), 'savePackage', id, choices);   // { cut_6s?, other_shape? }
 export const adsSaveLogo = (id, file) => {
   const form = new FormData();
   form.append('logo', file);
   form.append('rights', '1');
-  return pick(() => api.post(`/ads/${id}/logo`, form, { timeout: LLM_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }).then(data), 'notYet');
+  return pick(() => api.post(`/ads/${id}/logo`, form, { timeout: LLM_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }).then(data), 'saveLogo', id, file);
 };
-export const adsDeleteLogo = (id) => pick(() => api.delete(`/ads/${id}/logo`, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
-export const adsRunFinish = (id) => pick(() => api.post(`/ads/${id}/finish/run`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'notYet');
+export const adsDeleteLogo = (id) => pick(() => api.delete(`/ads/${id}/logo`, { timeout: QUEUE_TIMEOUT }).then(data), 'deleteLogo', id);
+export const adsRunFinish = (id) => pick(() => api.post(`/ads/${id}/finish/run`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'runFinish', id);
 // Downloads (backend question 9). version: advert | cut_6s | other_shape | film.
 // adsDownload → { url, filename, save_url }: url is the public CDN file (play or link it);
 // save_url is a signed link, valid for an hour, that saves the file under filename.
@@ -268,6 +291,12 @@ const BY_CODE = {
   no_concept: 'Choose an idea first.',
   wrong_door: 'This step is for adverts started from an idea.',
   stale: 'The script changed since the scenes were planned. Plan them again first.',
+  not_shot: 'Film the advert first.',
+  bad_end_card: 'That isn’t one of the end card styles.',
+  bad_ai_label: 'That isn’t one of the AI label choices.',
+  bad_words: 'One of the end card’s words is too long.',
+  bad_package: 'That isn’t a version the advert can come in.',
+  bad_version: 'That version isn’t one of the advert’s.',
   nothing_to_draw: 'Every scene already has its picture.',
   nothing_to_undo: 'There’s no earlier picture to go back to.',
   bad_note: 'Say what should change.',

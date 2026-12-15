@@ -6,12 +6,17 @@
 // opens to watch only.
 // Talk: the picture and story doors (U2) and the idea door (U4), each with the assistant fixed on
 // the right. The board (U5): the scenes to approve and Shoot, with the same assistant; a card's
-// "Ask the assistant" starts a message about that scene. The finish comes in U7.
+// "Ask the assistant" starts a message about that scene. The finish (U7): FinishView, with the
+// same assistant.
+// Filmed (U6): the advert opens on the Finish place, and the board stays one step back (the
+// track's Pictures and Shoot steps, or "Scenes and new takes") for the clips and new takes. A new
+// take being made opens the board.
 // The advert is kept fresh by useAd (polling while something is being made); every change answers
 // with the whole advert, which replaces the one shown.
 
 import React, { useEffect, useState } from 'react';
 import AssistantPanel from './AssistantPanel';
+import FinishView from './FinishView';
 import IdeaTalk from './IdeaTalk';
 import PictureTalk from './PictureTalk';
 import SceneBoard from './SceneBoard';
@@ -21,19 +26,29 @@ import useAd from './useAd';
 import useAdChat from './useAdChat';
 import { WatchPanel } from './WatchOnly';
 
-export function AdTrack({ ad }) {
+export function AdTrack({ ad, view = null, onOpen = null }) {
   const at = trackAt(ad);
   const place = placeOf(ad);
-  const on = place === FINISH ? 'fin' : place === BOARD ? (at >= 3 ? 'shoot' : 'pics') : 'talk';
+  const shown = view || place;
+  const on = shown === FINISH ? 'fin' : shown === BOARD ? (at >= 3 ? 'shoot' : 'pics') : 'talk';
+  // Once filmed, the board (Pictures, Shoot) and the finish can be opened from the track.
+  const opens = (key) => !!onOpen && place === FINISH && ['pics', 'shoot', 'fin'].includes(key);
   return (
     <nav className="ads-track" aria-label="Where this advert is">
       {STEPS.map((s, i) => {
         const n = i + 1;
         const state = n < at ? 'done' : n === at ? 'now' : 'todo';
+        const cls = `is-${state} tone-${s.tone}${s.key === on ? ' is-on' : ''}`;
+        const inner = <><i />{state === 'done' ? '✓ ' : ''}{s.label}</>;
+        if (opens(s.key)) {
+          return (
+            <button key={s.key} type="button" className={`${cls} ads-track-open`} aria-current={s.key === on ? 'step' : undefined}
+                    onClick={() => onOpen(s.key === 'fin' ? FINISH : BOARD)}>{inner}</button>
+          );
+        }
         return (
-          <span key={s.key} className={`is-${state} tone-${s.tone}${s.key === on ? ' is-on' : ''}`}
-                title={state === 'todo' ? s.todo : undefined} aria-current={s.key === on ? 'step' : undefined}>
-            <i />{state === 'done' ? '✓ ' : ''}{s.label}
+          <span key={s.key} className={cls} title={state === 'todo' ? s.todo : undefined} aria-current={s.key === on ? 'step' : undefined}>
+            {inner}
           </span>
         );
       })}
@@ -46,21 +61,25 @@ const PLACE_WORDS = {
     story: 'The story door goes here: your script on its page, and who speaks.',
     picture: 'The picture door goes here: your pictures and how to use them.' },
   board: 'The scene board goes here: every picture to approve, then the clips as they are shot.',
-  finish: 'The finish goes here: end card, captions, package and downloads.',
 };
 
 // Where the work and the assistant sit side by side (built so far: the talk of every door, and
 // the scene board).
 const hasTalk = (ad) => !!ad && ad.studio !== false && placeOf(ad) === TALK && ['picture', 'story', 'idea'].includes(ad.door);
 const hasBoard = (ad) => !!ad && ad.studio !== false && placeOf(ad) === BOARD;
+// A filmed advert shows the board when asked (view) or while a new take is being made.
+const retaking = (ad) => !!(ad && ad.job && ad.job.kind === 'reshoot' && ['queued', 'processing'].includes(ad.job.status));
+const finishShown = (ad) => !!ad && ad.studio !== false && placeOf(ad) === FINISH;
+const boardShown = (ad, view) => hasBoard(ad) || (!!ad && ad.studio !== false && placeOf(ad) === FINISH && (view === BOARD || retaking(ad)));
 
 export default function AdvertShell({ id, onBack }) {
   const { ad, error, setAd, refresh } = useAd(id);
-  const chat = useAdChat(id, { onAd: setAd, enabled: hasTalk(ad) || hasBoard(ad) });
+  const [view, setView] = useState(null);           // once filmed: BOARD or FINISH, as the user chose
+  const chat = useAdChat(id, { onAd: setAd, enabled: hasTalk(ad) || boardShown(ad, view) || finishShown(ad) });
   const [planTold, setPlanTold] = useState([]);   // what planning said, shown on the board
   const [tab, setTab] = useState('chat');          // the assistant's tab
   const [about, setAbout] = useState(null);         // the scene the next message is about
-  useEffect(() => { setPlanTold([]); setTab('chat'); setAbout(null); }, [id]);
+  useEffect(() => { setPlanTold([]); setTab('chat'); setAbout(null); setView(null); }, [id]);
 
   if (error && !ad) {
     return (
@@ -99,7 +118,7 @@ export default function AdvertShell({ id, onBack }) {
             {metaOf(ad).map((m) => <span key={m} className="ads-tag">{m}</span>)}
           </div>
         </div>
-        <AdTrack ad={ad} />
+        <AdTrack ad={ad} view={boardShown(ad, view) ? BOARD : null} onOpen={setView} />
       </div>
       {told && (
         <div className={told.tone === 'warn' ? 'ads-alert' : 'ads-note'} role={told.tone === 'warn' ? 'alert' : 'status'}>
@@ -114,15 +133,29 @@ export default function AdvertShell({ id, onBack }) {
 
   // With the assistant: the header sits over the work only, so the assistant starts at the top
   // and fits the window, its message box always in view.
-  if (hasBoard(ad)) {
+  if (boardShown(ad, view)) {
     return (
       <div className="ads-pagewrap ads-advert">
         <div className="ads-work">
           <div className="ads-work-main">
             {head}
-            <SceneBoard ad={ad} setAd={setAd} onTold={setPlanTold} onAsk={(n) => { setAbout(n); setTab('chat'); }} />
+            <SceneBoard ad={ad} setAd={setAd} onTold={setPlanTold} onAsk={(n) => { setAbout(n); setTab('chat'); }}
+                        onFinish={() => setView(FINISH)} />
           </div>
           <AssistantPanel ad={ad} setAd={setAd} chat={chat} tab={tab} onTab={setTab} about={about} onAbout={setAbout} />
+        </div>
+      </div>
+    );
+  }
+  if (finishShown(ad)) {
+    return (
+      <div className="ads-pagewrap ads-advert">
+        <div className="ads-work">
+          <div className="ads-work-main">
+            {head}
+            <FinishView ad={ad} setAd={setAd} onBoard={() => setView(BOARD)} />
+          </div>
+          <AssistantPanel ad={ad} setAd={setAd} chat={chat} tab={tab} onTab={setTab} />
         </div>
       </div>
     );

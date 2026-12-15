@@ -3,8 +3,12 @@
 // 11): THE product of an advert, a scene's picture, or one of the user's own checked photos. So
 // "Add from an advert" opens a sheet: choose an advert, then one of its pictures. One product is
 // THE product: drawn exactly as it is in every new advert, never drawn again.
+// A photo can also be uploaded straight into the kit (step 8b, backend question 12), after "These
+// photos are ours to use". It is checked as an advert's upload is: Checking…, then Ready, Painted
+// (people repainted, with the note), or Can't be used / Not checked (with the note and Check
+// again). Only a ready or painted photo can be THE product.
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import AdsSheet from './AdsSheet';
 import AdPoster from './AdPoster';
 import { adsError, adsGet } from './adsApi';
@@ -90,7 +94,19 @@ function AddPictureSheet({ role, cards, onPick, onClose }) {
   );
 }
 
-function PictureTile({ pic, isProduct, canMakeProduct, onRename, onRemove, onMakeProduct }) {
+const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const MAX_BYTES = 10 * 1024 * 1024;
+const STATUS = {
+  checking: { label: 'Checking…', tone: 'sun' },
+  painted: { label: 'Painted', tone: 'sun' },
+  refused: { label: 'Can’t be used', tone: 'warn' },
+  failed: { label: 'Not checked', tone: 'warn' },
+};
+// A picture kept from an advert has no status, or `ready`: both are ready.
+export const usable = (pic) => !pic.status || pic.status === 'ready' || pic.status === 'painted';
+
+function PictureTile({ pic, isProduct, canMakeProduct, onRename, onRemove, onMakeProduct, onCheck }) {
+  const st = STATUS[pic.status];
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState(pic.name || '');
   const [asking, setAsking] = useState(false);
@@ -102,15 +118,19 @@ function PictureTile({ pic, isProduct, canMakeProduct, onRename, onRemove, onMak
   };
   return (
     <div className={`ads-bk-pic${isProduct ? ' is-product' : ''}`}>
-      <div className="ads-bk-picth">
+      <div className={`ads-bk-picth${pic.status === 'refused' ? ' is-dim' : ''}`}>
         <img src={pic.small_url || pic.url} alt={pic.name || ''} />
         {isProduct && <span className="ads-tag tone-sun">The product</span>}
+        {pic.status === 'checking' && <span className="ads-bk-spin" aria-hidden="true" />}
       </div>
       {naming
         ? <input className="ads-bk-input" value={name} autoFocus maxLength={80} aria-label="Picture name"
                  onChange={(e) => setName(e.target.value)} onBlur={saveName}
                  onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setName(pic.name || ''); setNaming(false); } }} />
         : <b title={pic.prompt || ''}>{pic.name || 'Untitled'}</b>}
+      {st && <span className={`ads-tag tone-${st.tone} ads-bk-st`}>{st.label}</span>}
+      {pic.note && <small className="ads-bk-small">{pic.note}</small>}
+      {pic.words && pic.words.length > 0 && <small className="ads-bk-small">Words we read: {pic.words.join(' · ')}</small>}
       {asking ? (
         <div className="ads-line">
           <span className="ads-dim">Remove it?</span>
@@ -119,7 +139,8 @@ function PictureTile({ pic, isProduct, canMakeProduct, onRename, onRemove, onMak
         </div>
       ) : (
         <div className="ads-line">
-          {canMakeProduct && !isProduct && <button type="button" className="ads-link" onClick={onMakeProduct}>Make it the product</button>}
+          {canMakeProduct && !isProduct && usable(pic) && <button type="button" className="ads-link" onClick={onMakeProduct}>Make it the product</button>}
+          {(pic.status === 'failed' || pic.status === 'refused') && <button type="button" className="ads-link" onClick={onCheck}>Check again</button>}
           <button type="button" className="ads-link" onClick={() => setNaming(true)}>Rename</button>
           <button type="button" className="ads-link" onClick={() => setAsking(true)}>Remove</button>
         </div>
@@ -128,30 +149,78 @@ function PictureTile({ pic, isProduct, canMakeProduct, onRename, onRemove, onMak
   );
 }
 
-export default function KitPictures({ kit, role, cards, max = 24, onAdd, onRename, onRemove, onMakeProduct }) {
+export default function KitPictures({ kit, role, cards, max = 24, onAdd, onRename, onRemove, onMakeProduct,
+  onUpload = async () => null, onCheck = () => {} }) {
   const [adding, setAdding] = useState(false);
+  const [mine, setMine] = useState(false);
+  const [sending, setSending] = useState([]);   // photos on their way: { key, name }
+  const [problem, setProblem] = useState(null);
+  const file = useRef(null);
+  const live = useRef(true);
+  useEffect(() => () => { live.current = false; }, []);
   const pics = (kit.pictures || []).filter((p) => p.role === role);
-  const full = (kit.pictures || []).length >= max;
+  const full = (kit.pictures || []).length + sending.length >= max;
   const what = role === 'place' ? 'place' : 'product';
+  const room = max - (kit.pictures || []).length - sending.length;
+  const upload = async (files) => {
+    setProblem(null);
+    const problems = [];
+    const ok = Array.from(files || []).filter((f) => {
+      if (!TYPES.includes(f.type)) { problems.push(`${f.name}: use a PNG, JPEG or WebP.`); return false; }
+      if (f.size > MAX_BYTES) { problems.push(`${f.name}: bigger than 10 MB.`); return false; }
+      return true;
+    });
+    const go = ok.slice(0, Math.max(0, room));
+    if (ok.length > go.length) problems.push(`A kit keeps ${max} pictures at most.`);
+    if (file.current) file.current.value = '';
+    for (const f of go) {
+      const key = `${f.name}-${Math.random()}`;
+      setSending((s) => [...s, { key, name: f.name }]);
+      const r = await onUpload(f, role);   // one at a time, so the kit kept is the newest
+      if (!live.current) return;
+      setSending((s) => s.filter((x) => x.key !== key));
+      if (!r) problems.push(`${f.name} wasn’t added.`);
+    }
+    if (problems.length && live.current) setProblem(problems.join(' '));
+  };
   return (
     <>
-      {pics.length === 0
+      {pics.length === 0 && sending.length === 0
         ? <p className="ads-dim ads-bk-none">{role === 'place' ? 'No places yet.' : 'No products yet.'}</p>
         : (
           <div className="ads-bk-pics">
             {pics.map((p) => (
               <PictureTile key={p.id} pic={p} isProduct={role === 'product' && kit.product_id === p.id}
                            canMakeProduct={role === 'product'} onMakeProduct={() => onMakeProduct(p.id)}
-                           onRename={(name) => onRename(p.id, name)} onRemove={() => onRemove(p.id)} />
+                           onRename={(name) => onRename(p.id, name)} onRemove={() => onRemove(p.id)} onCheck={() => onCheck(p.id)} />
+            ))}
+            {sending.map((x) => (
+              <div key={x.key} className="ads-bk-pic">
+                <div className="ads-bk-picth"><span className="ads-bk-spin" aria-hidden="true" /></div>
+                <b>{x.name}</b>
+                <span className="ads-tag ads-bk-st">Uploading…</span>
+              </div>
             ))}
           </div>
         )}
+      <label className="ads-bk-check">
+        <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+        <span>These photos are ours to use.</span>
+      </label>
       <div className="ads-line">
+        <input ref={file} type="file" accept={TYPES.join(',')} multiple hidden data-testid={`ads-bk-${role}-file`}
+               onChange={(e) => upload(e.target.files)} />
+        <button type="button" className="ads-button is-sm" onClick={() => file.current && file.current.click()} disabled={full || !mine}
+                title={!mine ? 'Tick “These photos are ours to use” first' : undefined}>
+          Upload a photo
+        </button>
         <button type="button" className="ads-button is-sm" onClick={() => setAdding(true)} disabled={full}>
           Add a {what} from an advert
         </button>
         {full && <small className="ads-bk-small">A kit keeps {max} pictures at most. Remove one to add another.</small>}
       </div>
+      <small className="ads-bk-small">PNG, JPEG or WebP, 10 MB at most. We read the words on each photo and look for people: people are repainted in a painterly style, so the video model can use it.</small>
+      {problem && <small className="ads-bk-small is-bad" role="alert">{problem}</small>}
       {adding && <AddPictureSheet role={role} cards={cards} onPick={onAdd} onClose={() => setAdding(false)} />}
     </>
   );

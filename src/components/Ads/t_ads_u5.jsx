@@ -117,7 +117,7 @@ describe('the board', () => {
     fireEvent.click(within(dock()).getByRole('button', { name: 'Shoot the advert' }));
     fireEvent.click(within(dock()).getByRole('button', { name: 'Shoot now' }));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Your scenes' })).toBeNull(), SLOW);
-    expect((await adNow(15003)).stage).toBe('shot');
+    expect(['shot', 'finishing']).toContain((await adNow(15003)).stage);   // finishing starts by itself
   });
 
   test('not enough credits: a top-up card, and nothing is started', async () => {
