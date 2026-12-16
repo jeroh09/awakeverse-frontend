@@ -77,6 +77,9 @@ export default function AdsMode() {
     else go({ page: 'start' });
   }, [ads, go]);
   const back = useCallback(() => { ads.refresh(); go({ page: 'adverts' }); }, [ads, go]);
+  // An advert was deleted (from its card or its own page): off the list, then Your adverts.
+  const deleted = useCallback((id) => { ads.drop(id); go({ page: 'adverts' }, { keepScroll: route.page === 'adverts' }); },
+    [ads, go, route.page]);
 
   return (
     <div className="ads-root" ref={root}>
@@ -91,10 +94,11 @@ export default function AdsMode() {
       {route.page === 'adverts' && (
         <AdvertsPage cards={ads.cards} loading={ads.loading} error={ads.error} hasMore={ads.hasMore}
                      loadingMore={ads.loadingMore} onMore={ads.loadMore} onOpen={openCard}
-                     onRetry={ads.refresh} onStart={() => go({ page: 'start' })} />
+                     onRetry={ads.refresh} onStart={() => go({ page: 'start' })} onDeleted={deleted} />
       )}
       {route.page === 'kit' && <BrandKitPage kitId={route.kid == null ? null : route.kid} onSelect={pickKit} cards={ads.cards} />}
-      {route.page === 'ad' && <AdvertShell key={route.id} id={route.id} onBack={back} onKit={() => go({ page: 'kit' })} />}
+      {route.page === 'ad' && <AdvertShell key={route.id} id={route.id} onBack={back} onKit={() => go({ page: 'kit' })}
+                                            onDeleted={deleted} />}
       {watching && <WatchOnly card={watching} onClose={() => setWatching(null)} />}
     </div>
   );

@@ -154,19 +154,25 @@ describe('AdsMode (sample adverts)', () => {
     expect(within(dialog).getByRole('button', { name: 'Download' })).toBeTruthy();
   });
 
-  test('a finished advert’s card plays its silent preview; the others show their still', async () => {
+  test('a finished advert’s card shows a still and never plays; a frame of its video if the still fails', async () => {
     window.history.replaceState(null, '', '/app#ads/adverts');
     render(<AdsMode />);
     await waitFor(() => expect(document.querySelectorAll('.ads-card')).toHaveLength(12));
+    expect(document.querySelector('.ads-cards video[autoplay]')).toBeNull();
     const summer = screen.getByRole('button', { name: 'Open SOLVARI summer' });
-    const v = summer.querySelector('video');
-    expect(v.getAttribute('src')).toMatch(/solvari-summer-preview\.mp4$/);
-    expect(v.muted).toBe(true);
-    expect(v.loop).toBe(true);
-    expect(screen.getByRole('button', { name: 'Open TALVO, bought in its own shop' }).querySelector('video')).toBeNull();
-    fireEvent.error(v);   // the preview won't load → its still
+    const img = summer.querySelector('img.ads-poster');
+    expect(img).toBeTruthy();
     expect(summer.querySelector('video')).toBeNull();
-    expect(summer.querySelector('img.ads-poster')).toBeTruthy();
+    fireEvent.error(img);   // the still won't load → one paused frame of the preview
+    const v = summer.querySelector('video');
+    expect(v.getAttribute('src')).toMatch(/solvari-summer-preview\.mp4#t=0\.8$/);
+    expect(v.autoplay).toBe(false);
+    expect(v.loop).toBe(false);
+    expect(v.muted).toBe(true);
+    expect(screen.getByRole('button', { name: 'Open TALVO, bought in its own shop' }).querySelector('video')).toBeNull();
+    fireEvent.error(v);     // the video won't load either → the coloured card
+    expect(summer.querySelector('video')).toBeNull();
+    expect(summer.querySelector('.ads-poster.is-blank')).toBeTruthy();
   });
 
   test('the advert page tells a stopped job and a failed one (the stage stays where the user should be)', async () => {

@@ -83,5 +83,8 @@ export default function useAds() {
     finally { if (live.current) setBusy(null); }
   }, []);
 
-  return { cards, loading, hasMore, loadingMore, loadMore, busy, error, refresh, create, remove, clearError: () => setError(null) };
+  // Take an advert off the list once it's been deleted elsewhere (DeleteAdSheet calls the server).
+  const drop = useCallback((id) => { setCards((c) => c.filter((x) => x.id !== id)); }, []);
+
+  return { cards, loading, hasMore, loadingMore, loadMore, busy, error, refresh, create, remove, drop, clearError: () => setError(null) };
 }

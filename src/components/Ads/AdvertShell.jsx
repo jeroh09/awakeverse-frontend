@@ -17,6 +17,7 @@
 import React, { useEffect, useState } from 'react';
 import AdBrand from './AdBrand';
 import AssistantPanel from './AssistantPanel';
+import DeleteAdSheet from './DeleteAdSheet';
 import FinishView from './FinishView';
 import IdeaTalk from './IdeaTalk';
 import PictureTalk from './PictureTalk';
@@ -73,7 +74,7 @@ const retaking = (ad) => !!(ad && ad.job && ad.job.kind === 'reshoot' && ['queue
 const finishShown = (ad) => !!ad && ad.studio !== false && placeOf(ad) === FINISH;
 const boardShown = (ad, view) => hasBoard(ad) || (!!ad && ad.studio !== false && placeOf(ad) === FINISH && (view === BOARD || retaking(ad)));
 
-export default function AdvertShell({ id, onBack, onKit = () => {} }) {
+export default function AdvertShell({ id, onBack, onKit = () => {}, onDeleted = () => {} }) {
   const { ad, error, setAd, refresh } = useAd(id);
   const [view, setView] = useState(null);           // once filmed: BOARD or FINISH, as the user chose
   const chat = useAdChat(id, { onAd: setAd, enabled: hasTalk(ad) || boardShown(ad, view) || finishShown(ad) });
@@ -81,6 +82,7 @@ export default function AdvertShell({ id, onBack, onKit = () => {} }) {
   const [tab, setTab] = useState('chat');          // the assistant's tab
   const [about, setAbout] = useState(null);         // the scene the next message is about
   const [brandTold, setBrandTold] = useState([]);   // what copying a brand kit said
+  const [deleting, setDeleting] = useState(false);  // asking "Delete this advert?"
   useEffect(() => { setPlanTold([]); setTab('chat'); setAbout(null); setView(null); setBrandTold([]); }, [id]);
 
   if (error && !ad) {
@@ -94,11 +96,20 @@ export default function AdvertShell({ id, onBack, onKit = () => {} }) {
   }
   if (!ad) return <div className="ads-pagewrap"><p className="ads-dim">Opening the advert…</p></div>;
 
+  // Back on the left, Delete advert on the right (it asks first: DeleteAdSheet).
+  const top = (
+    <div className="ads-adtop">
+      <button type="button" className="ads-back" onClick={onBack}>← Your adverts</button>
+      <button type="button" className="ads-link ads-adtop-del" onClick={() => setDeleting(true)}>Delete advert</button>
+      {deleting && <DeleteAdSheet ad={ad} onClose={() => setDeleting(false)} onDeleted={onDeleted} />}
+    </div>
+  );
+
   if (ad.studio === false) {
     return (
       <div className="ads-pagewrap ads-advert">
         <div className="ads-adhead">
-          <button type="button" className="ads-back" onClick={onBack}>← Your adverts</button>
+          {top}
           <div><h1>{ad.title || 'Old advert'}</h1></div>
         </div>
         <WatchPanel ad={ad} />
@@ -112,7 +123,7 @@ export default function AdvertShell({ id, onBack, onKit = () => {} }) {
   const head = (
     <>
       <div className="ads-adhead">
-        <button type="button" className="ads-back" onClick={onBack}>← Your adverts</button>
+        {top}
         <div>
           <h1>{ad.title || 'New advert'}</h1>
           <div className="ads-adsub">

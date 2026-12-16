@@ -1,42 +1,49 @@
 // src/components/Ads/AdPoster.jsx
-// An advert's picture on its card (backend question 8):
-// - a finished advert with `play` plays its preview_url: a 6-second silent loop, 480 on the short
-//   side, muted and looping over its still. Under reduced motion it plays only while pointed at.
-//   (advert_url is never played on a card: it is full size, with sound.)
-// - otherwise thumbnail_url: the film's still, else the first scene picture, the product or the
-//   logo;
-// - otherwise (nothing yet, or a file that won't load) a coloured card with the title's initials.
+// An advert's picture on its card (backend question 8). Nothing on a card ever plays (owner,
+// 16 Dec: "a thumbnail or video shot not playing"). In order:
+// - thumbnail_url: the finished advert's still (made at finish), else the film's still, else the
+//   first scene picture, the product or the logo;
+// - otherwise, for an advert with a file (preview_url, else advert_url), one frame of that video,
+//   paused: no autoplay, no loop, no sound, nothing on hover. It covers adverts finished before
+//   the server made stills, and a still that won't load;
+// - otherwise (nothing yet, or files that won't load) a coloured card with the title's initials.
 
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 
 const COLOURS = ['#FF7A3D', '#FF4F8B', '#FFC43D', '#2EC4B6', '#6E8BFF'];
 const pickColour = (s) => COLOURS[[...String(s || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % COLOURS.length];
 const initials = (t) => String(t || '?').split(/[\s,]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
-function reducedMotion() {
-  try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
-  catch (_) { return false; }
+// The frame shown from the video: a moment in, past any fade from black.
+const FRAME_AT = 0.8;
+const atFrame = (url) => (/#t=/.test(url) ? url : `${url}#t=${FRAME_AT}`);
+
+// Browsers that ignore #t= open on 0: seek there once the length is known. The frame then shows
+// without the video ever playing.
+function seekToFrame(e) {
+  const v = e.currentTarget;
+  try {
+    if (v.currentTime < 0.05) v.currentTime = Math.min(FRAME_AT, (v.duration || 0) / 2 || 0);
+    v.pause();
+  } catch (_) { /* none */ }
 }
-const tryPlay = (v) => { try { const p = v && v.play(); if (p && p.catch) p.catch(() => {}); } catch (_) { /* none */ } };
 
-export default function AdPoster({ card, play = false, className = '' }) {
+export default function AdPoster({ card, className = '' }) {
+  const [thumbBroken, setThumbBroken] = useState(false);
   const [videoBroken, setVideoBroken] = useState(false);
-  const [broken, setBroken] = useState(false);
-  const still = useRef(reducedMotion()).current;
   const thumb = card && card.thumbnail_url;
-  const preview = card && card.preview_url;
+  const video = card && (card.preview_url || card.advert_url);
 
-  if (play && preview && !videoBroken) {
+  if (thumb && !thumbBroken) {
+    return <img className={`ads-poster ${className}`} src={thumb} alt="" loading="lazy" onError={() => setThumbBroken(true)} />;
+  }
+  if (video && !videoBroken) {
     return (
-      <video className={`ads-poster ${className}`} src={preview} poster={(!broken && thumb) || undefined}
-             muted loop playsInline autoPlay={!still} preload="metadata" aria-hidden="true" tabIndex={-1}
-             onMouseEnter={still ? (e) => tryPlay(e.currentTarget) : undefined}
-             onMouseLeave={still ? (e) => { try { e.currentTarget.pause(); } catch (_) { /* none */ } } : undefined}
+      <video className={`ads-poster is-frame ${className}`} src={atFrame(video)} muted playsInline preload="metadata"
+             aria-hidden="true" tabIndex={-1}
+             onLoadedMetadata={seekToFrame} onPlay={(e) => { try { e.currentTarget.pause(); } catch (_) { /* none */ } }}
              onError={() => setVideoBroken(true)} />
     );
-  }
-  if (thumb && !broken) {
-    return <img className={`ads-poster ${className}`} src={thumb} alt="" loading="lazy" onError={() => setBroken(true)} />;
   }
   return (
     <span className={`ads-poster is-blank ${className}`} style={{ '--c': pickColour(card && card.title) }} aria-hidden="true">

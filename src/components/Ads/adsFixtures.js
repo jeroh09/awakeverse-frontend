@@ -1419,7 +1419,12 @@ const routes = {
     return later({ ad });
   },
   remove: (id) => {
-    if (!find(id)) return fail(404, 'not_found', 'That advert could not be found.');
+    const gone = find(id);
+    if (!gone) return fail(404, 'not_found', 'That advert could not be found.');
+    // as ads/routes.py ads_delete: refused while anything is being made for it
+    if (gone.job && ['queued', 'processing'].includes(gone.job.status)) {
+      return fail(409, 'busy', 'Something is being made for this advert. Stop it, or wait for it to finish, then delete it.');
+    }
     ADS = ADS.filter((a) => a.id !== Number(id));
     return later(true);
   },
