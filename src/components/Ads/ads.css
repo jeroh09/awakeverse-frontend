@@ -444,7 +444,10 @@ select.ads-bk-input { appearance: auto; }
 .ads-place b { color: var(--ads-ink); font: 600 15px var(--ads-head); }
 
 /* ── one advert's work: the screen on the left, the one assistant fixed on the right (U2) ── */
-.ads-work { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+.ads-work { display: grid; grid-template-columns: minmax(0, 1fr) clamp(360px, 26vw, 560px); gap: 14px; align-items: start; }
+/* An advert's page uses more of a wide screen (owner, 16 Dec): the page widens to 1880px and the
+   assistant grows with the window, from 360px to 560px, so it reaches towards the right edge. */
+.ads-pagewrap.ads-advert { max-width: 1880px; padding-right: max(2vw, 16px); }
 .ads-work-main { min-width: 0; display: grid; align-content: start; }
 .ads-work-main > .ads-alert, .ads-work-main > .ads-note { margin-bottom: 14px; }
 .ads-work > .ads-as { margin-top: 4px; }
