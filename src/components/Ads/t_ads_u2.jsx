@@ -204,14 +204,16 @@ describe('from a picture', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Place' }));
     await act(async () => { fireEvent.change(fileInput(), { target: { files: [png('shop_front.png')] } }); });
     await waitFor(() => expect(screen.getByText('Checking… · place')).toBeTruthy());
-    await waitFor(() => expect(screen.getByText('Ready · place')).toBeTruthy(), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'What shop_front.png is' }).value).toBe('place'), { timeout: 3000 });
+    expect(screen.getByText('shop_front.png').closest('.ads-tk-up').textContent).toMatch(/Ready/);
   });
 
   test('people are repainted, and we say so on the picture', async () => {
     await open(15001);
     fireEvent.click(screen.getByRole('checkbox', { name: 'These pictures are ours to use.' }));
     await act(async () => { fireEvent.change(fileInput(), { target: { files: [png('people_at_counter.png')] } }); });
-    await waitFor(() => expect(screen.getByText('Painted · product')).toBeTruthy(), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByText('Painted')).toBeTruthy(), { timeout: 3000 });
+    expect(screen.getByRole('combobox', { name: 'What people_at_counter.png is' }).value).toBe('product');
     expect(screen.getByText(/repainted in a painterly style, so the video model can use it/, { selector: 'small' })).toBeTruthy();
   });
 
@@ -221,7 +223,8 @@ describe('from a picture', () => {
     await act(async () => { fireEvent.change(fileInput(), { target: { files: [png('blurry.png')] } }); });
     const tile = (await screen.findByText('Not checked · product', {}, { timeout: 3000 })).closest('.ads-tk-up');
     fireEvent.click(within(tile).getByRole('button', { name: 'Check again' }));
-    await waitFor(() => expect(screen.getByText('blurry.png').closest('.ads-tk-up').textContent).toMatch(/Ready · product/), { timeout: 3000 });
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'What blurry.png is' }).value).toBe('product'), { timeout: 3000 });
+    expect(screen.getByText('blurry.png').closest('.ads-tk-up').textContent).toMatch(/Ready/);
   });
 
   test('a file that isn’t a picture is turned away here, before it is sent', async () => {

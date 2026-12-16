@@ -3,8 +3,9 @@
 // every change answers with ({ ad }) in place of the old one.
 //
 // Polling (contract section 2): every 1 s while pictures, clips or the user's own photos are
-// arriving (a draw, shoot or new take; an upload being checked), every 3 s while any other job is
-// queued or running (a finish). It stops by itself when nothing is happening.
+// arriving (a draw, shoot or new take; an upload being checked; a document from the chat's (+)
+// being read), every 3 s while any other job is queued or running (a finish). It stops by itself
+// when nothing is happening.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { adsError, adsGet } from './adsApi';
@@ -14,7 +15,8 @@ export function pollEvery(ad) {
   if (!ad || ad.studio === false) return null;
   const job = ad.job;
   const running = job && (job.status === 'queued' || job.status === 'processing');
-  const checking = (ad.uploads || []).some((u) => u.status === 'checking');
+  const checking = (ad.uploads || []).some((u) => u.status === 'checking')
+    || (ad.attachments || []).some((a) => a.status === 'checking');   // a document from the chat's (+) being read
   if (checking || (running && FAST.has(job.kind))) return 1000;
   if (running) return 3000;
   return null;

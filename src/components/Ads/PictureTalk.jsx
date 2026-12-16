@@ -5,9 +5,13 @@
 // so up front (owner, 13 Dec). Each picture is checked on the server; the advert is polled every
 // second meanwhile (useAd). "How should we use it?" has no field of its own on the server: each
 // choice asks the assistant, which answers with a plan to apply.
+// Pictures from the chat's (+) are listed here too (attach contract, 16 Dec): each picture shows
+// its role in a menu to change it (Product, Place, Logo, Brand look, Idea). Only product, logo,
+// place and brand pictures count towards the 12; ideas have no limit.
 
 import React, { useRef, useState } from 'react';
 import { adsCheckUpload, adsDeleteUpload, adsError, adsUpload } from './adsApi';
+import { RolePick, ROLE_WORD } from './AttachParts';
 import PlanFoot from './PlanFoot';
 
 const ROLES = [
@@ -16,7 +20,7 @@ const ROLES = [
   { key: 'place', label: 'Place' },
   { key: 'brand', label: 'Brand look' },
 ];
-const ROLE_WORD = { product: 'product', logo: 'logo', place: 'place', brand: 'brand look' };
+const COUNTED = ['product', 'logo', 'place', 'brand'];   // the 12; ideas (reference) and pictures still being looked at don't count
 const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_PICTURES = 12;
@@ -36,7 +40,7 @@ export const USES = [
     ask: 'Plan the scenes first, and end on my photo, exact, as the label shot.' },
 ];
 
-function Upload({ up, onRemove, onCheck }) {
+function Upload({ ad, up, setAd, onRemove, onCheck }) {
   const [asking, setAsking] = useState(false);
   const st = STATUS[up.status] || STATUS.checking;
   return (
@@ -47,7 +51,12 @@ function Upload({ up, onRemove, onCheck }) {
       </div>
       <div className="ads-tk-upb">
         <b title={up.name}>{up.name}</b>
-        <span className={`ads-tag tone-${st.tone}`}>{st.label} · {ROLE_WORD[up.role] || up.role}</span>
+        {up.status === 'ready' || up.status === 'painted' ? (
+          <span className="ads-line ads-tk-uprole">
+            <span className={`ads-tag tone-${st.tone}`}>{st.label}</span>
+            <RolePick ad={ad} up={up} setAd={setAd} compact />
+          </span>
+        ) : <span className={`ads-tag tone-${st.tone}`}>{st.label} · {ROLE_WORD[up.role] || up.role}</span>}
         {up.note && <small>{up.note}</small>}
         {up.words && up.words.length > 0 && <small className="ads-dim">Words we read: {up.words.join(' · ')}</small>}
         {asking ? (
@@ -75,7 +84,7 @@ export default function PictureTalk({ ad, setAd, chat, onTold }) {
   const [error, setError] = useState(null);
   const file = useRef(null);
   const uploads = ad.uploads || [];
-  const room = MAX_PICTURES - uploads.length - sending.length;
+  const room = MAX_PICTURES - uploads.filter((u) => COUNTED.includes(u.role)).length - sending.length;
 
   const add = async (files) => {
     setError(null);
@@ -127,7 +136,7 @@ export default function PictureTalk({ ad, setAd, chat, onTold }) {
         </div>
         <div className="ads-tk-ups">
           {uploads.map((up) => (
-            <Upload key={up.id} up={up}
+            <Upload key={up.id} ad={ad} up={up} setAd={setAd}
                     onRemove={(u) => run(() => adsDeleteUpload(ad.id, u.id))}
                     onCheck={(u) => run(() => adsCheckUpload(ad.id, u.id))} />
           ))}

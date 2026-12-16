@@ -7,9 +7,15 @@
 // Chat (contract section 5): the history, one reply streaming at a time (Stop ends it; nothing is
 // saved then), the suggestions, and the change cards. A card changes nothing until Apply. Each
 // card has a ring in its colour all the way round (owner, 14 Dec 12:28: no left-edge strip).
+//
+// The (+) in the message box (attach contract, 16 Dec) takes pictures and documents, in all three
+// doors; they can be pasted or dropped on the box too. Each shows as a chip above the box
+// (AttachParts.jsx) and Send waits until every chip is ready. A sent message shows what it
+// carried under the bubble.
 
 import React, { useEffect, useRef, useState } from 'react';
 import { parseMarkdown } from '../Film/filmMarkdown';
+import { ATTACH_ACCEPT, AttachChips, SentAttachments, useAttach } from './AttachParts';
 import CheckList from './CheckList';
 import { MAX_MESSAGE } from './useAdChat';
 import WhoSpeaks from './WhoSpeaks';
@@ -85,12 +91,13 @@ export function ChangeCard({ card, waiting = false, busy = false, note = null, o
   );
 }
 
-function Message({ m, chat }) {
+function Message({ m, chat, ad, setAd }) {
   if (m.role === 'user') {
     return (
       <div className={`ads-as-msg is-me${m.failed ? ' is-failed' : ''}`}>
         {m.about_scene ? <span className="ads-as-about">About scene {m.about_scene}</span> : null}
-        <div className="ads-as-bubble">{m.text}</div>
+        {m.text ? <div className="ads-as-bubble">{m.text}</div> : null}
+        <SentAttachments list={m.attachments} ad={ad} setAd={setAd} />
         {m.failed && (
           <div className="ads-as-notsent" role="alert">
             <span>Not sent. {m.failed}</span>
@@ -145,8 +152,11 @@ const HELLO = {
 
 export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked = 'chat', onTab = () => {}, about = null, onAbout = () => {} }) {
   const [text, setText] = useState('');
+  const [over, setOver] = useState(false);   // files dragged over the message box
   const thread = useRef(null);
   const box = useRef(null);
+  const picker = useRef(null);
+  const at = useAttach(ad, setAd);
   const stick = useRef(true);
   const door = (ad && ad.door) || 'picture';
   const onBoard = !!ad && ['scenes_planned', 'drawing', 'scene_review', 'shooting'].includes(ad.stage);
@@ -192,15 +202,24 @@ export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked 
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
   }, [text]);
 
+  const left = MAX_MESSAGE - text.length;
+  const carrying = at.chips.length > 0;
+  const canSend = (!!text.trim() || carrying) && left >= 0 && !at.waiting && !at.held && !at.stuck;
   const submit = async (e) => {
     if (e) e.preventDefault();
     const t = text.trim();
-    if (!t || chat.streaming || t.length > MAX_MESSAGE) return;
+    if (!canSend || chat.streaming) return;
+    const attached = at.attached();
     stick.current = true;
     setText('');
-    await chat.send(t, about);   // a message that doesn't go stays in the thread, with Try again
+    at.clear();
+    await chat.send(t, about, attached);   // a message that doesn't go stays in the thread, with Try again
   };
-  const left = MAX_MESSAGE - text.length;
+  const pick = (files) => { at.add(files); if (picker.current) picker.current.value = ''; };
+  const hasFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  const waitSays = at.held ? 'Tick that the pictures are yours to send them.'
+    : at.waiting ? 'Checking your files…'
+      : at.stuck ? 'Remove what can’t be sent first.' : null;
 
   return (
     <aside className="ads-as" aria-label="Assistant">
@@ -228,7 +247,7 @@ export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked 
         <div className="ads-as-thread" ref={thread} onScroll={onScroll} aria-live="polite">
           {chat.loading && <p className="ads-dim">Loading the chat…</p>}
           {!chat.loading && chat.messages.length === 0 && <div className="ads-as-hello">{HELLO[say]}</div>}
-          {chat.messages.map((m) => <Message key={m.id} m={m} chat={chat} />)}
+          {chat.messages.map((m) => <Message key={m.id} m={m} chat={chat} ad={ad} setAd={setAd} />)}
           {chat.error && <div className="ads-alert" role="alert">{chat.error}
             <button type="button" className="ads-link" onClick={chat.reload}>Try again</button></div>}
         </div>
@@ -239,22 +258,35 @@ export default function AssistantPanel({ ad, setAd = () => {}, chat, tab: asked 
             ))}
           </div>
         )}
-        <form className="ads-as-compose" onSubmit={submit}>
+        <form className={`ads-as-compose${over ? ' is-over' : ''}`} onSubmit={submit}
+              onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); setOver(true); } }}
+              onDragLeave={() => setOver(false)}
+              onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setOver(false); pick(e.dataTransfer.files); }}>
           {about != null && (
             <div className="ads-as-aboutnow">
               <span>About scene {about}</span>
               <button type="button" className="ads-close" onClick={() => onAbout(null)} aria-label={`Stop talking about scene ${about}`}>×</button>
             </div>
           )}
+          <AttachChips at={at} ad={ad} setAd={setAd} />
           <div className="ads-as-in">
+            <button type="button" className="ads-as-plus" onClick={() => picker.current && picker.current.click()} disabled={at.full}
+                    aria-label="Attach pictures or documents" title={at.full ? 'A message takes 10 files at most' : 'Attach pictures or documents'}>+</button>
+            <input ref={picker} type="file" accept={ATTACH_ACCEPT} multiple hidden data-testid="ads-as-file"
+                   onChange={(e) => pick(e.target.files)} />
             <textarea ref={box} rows={1} value={text} aria-label={about != null ? `Message the assistant about scene ${about}` : 'Message the assistant'}
                       placeholder={about != null ? `What should change in scene ${about}?` : HINT[say]}
                       onChange={(e) => setText(e.target.value)}
+                      onPaste={(e) => {   // a pasted screenshot or file is attached; pasted words stay words
+                        const files = e.clipboardData && e.clipboardData.files;
+                        if (files && files.length) { e.preventDefault(); pick(files); }
+                      }}
                       onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) submit(e); }} />
             {chat.streaming
               ? <button type="button" className="ads-as-send is-stop" onClick={chat.stop} aria-label="Stop the reply">■</button>
-              : <button type="submit" className="ads-as-send" aria-label="Send" disabled={!text.trim() || left < 0}>↑</button>}
+              : <button type="submit" className="ads-as-send" aria-label="Send" disabled={!canSend}>↑</button>}
           </div>
+          {carrying && waitSays && <small className="ads-as-left">{waitSays}</small>}
           {left < 400 && <small className={`ads-as-left${left < 0 ? ' is-over' : ''}`}>{left < 0 ? `${-left} characters too many` : `${left} characters left`}</small>}
         </form>
       </div>

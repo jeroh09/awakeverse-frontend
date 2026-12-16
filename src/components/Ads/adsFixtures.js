@@ -57,7 +57,7 @@ const word = (text, where, from, scenes, note) => ({ key: `w_sample${String(++wo
 const base = (over) => ({
   id: 0, title: '', door: 'picture', studio: true, stage: 'talk',
   length: 15, ratio: '9:16', look: 'photoreal', film_seconds: 12, end_card_seconds: 3, locked: false, look_locked: false,
-  idea: null, script: '', check: [], uploads: [], people: 'none', cast: [], words: [], product: null, scenes: [],
+  idea: null, script: '', check: [], uploads: [], attachments: [], people: 'none', cast: [], words: [], product: null, scenes: [],
   scenes_stale: false, estimate: null, job: null, people_kept_until: null, film_seconds_made: null, reshoots_left: 6,
   brand: null, branding: 'product_only', places: [],
   finish: { end_card: 'hold', ai_label: 'none', captions: true, show_name: true, brand_color: '#1F3A2E', ink: '#FFFFFF',
@@ -627,37 +627,88 @@ const notStudio = (ad) => (!ad ? fail(404, 'not_found', 'That advert could not b
   : ad.studio === false ? fail(409, 'read_only', 'This advert was made in the old Ad setup, so it can only be watched.') : null);
 let uploadN = 50;
 const UPLOAD_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const COUNTED = ['product', 'logo', 'place', 'brand'];   // the 12; ideas (reference) have no limit
+const counted = (ad, but = null) => ad.uploads.filter((u) => u !== but && COUNTED.includes(u.role)).length;
+// What the sample reader makes of a chat picture, from its name (attach contract section 2).
+function guessRole(ad, up) {
+  const name = String(up.name).toLowerCase();
+  let role = /logo/.test(name) ? 'logo' : /product|bottle|pack/.test(name) ? 'product' : /place|shop|street|cafe/.test(name) ? 'place' : 'reference';
+  if (role !== 'reference' && (filmingBegun(ad) || counted(ad, up) >= 12)) role = 'reference';
+  return role;
+}
 function finishCheck(ad, up) {
   setTimeout(() => {
     if (up.status !== 'checking') return;
     const name = String(up.name).toLowerCase();
+    if (up.role === 'auto') {
+      up.role = guessRole(ad, up);
+      up.what = up.role === 'reference' ? 'a rough sketch of a café counter at sunrise' : `A photo of the ${up.role}.`;
+    }
     if (name.includes('refuse')) {
       up.status = 'refused'; up.note = 'This photo shows real people we couldn’t repaint, so it can’t be used. Try one without people.';
     } else if (name.includes('blur') && !up.tried) {
       up.status = 'failed'; up.note = 'We couldn’t check this picture just now. Press Check again.'; up.tried = true;
+    } else if (name.includes('people') && up.role === 'reference') {
+      up.status = 'ready'; up.needs_paint = true;   // nothing is spent until it goes on a scene
+      up.note = 'There are people in this picture. They will be repainted painterly if it goes on a scene.';
     } else if (name.includes('people')) {
-      up.status = 'painted'; up.painted = true;
+      up.status = 'painted'; up.painted = true; up.needs_paint = false;
       up.note = 'People in this picture were repainted in a painterly style, so the video model can use it. Everything else is as you uploaded it.';
     } else {
-      up.status = 'ready'; up.note = null; up.words = up.role === 'logo' ? [] : ['SAMPLE'];
+      up.status = 'ready'; up.note = null; up.words = up.role === 'logo' || up.role === 'reference' ? [] : ['SAMPLE'];
     }
     if (up.role === 'product' && (up.status === 'ready' || up.status === 'painted')) ad.product = { url: up.url };
   }, settings.checkMs);
 }
+
+// ── documents from the chat's (+) (attach contract section 3) ──
+const DOC_KINDS = ['pdf', 'docx', 'doc', 'odt', 'pages', 'rtf', 'txt', 'md', 'markdown', 'csv', 'tsv'];
+const CODE_KINDS = ['py', 'js', 'jsx', 'ts', 'tsx', 'html', 'css', 'json', 'yaml', 'yml', 'xml', 'sh', 'sql'];
+const SAMPLE_DOC = 'NARRATOR (V.O.): Mornings start slower here.\nVISUAL: Steam rises from a cup on a café counter.\nNARRATOR (V.O.): Marro. Made for the first sip.';
+let attachN = 10;
+function finishRead(ad, at) {
+  setTimeout(() => {
+    if (at.status !== 'checking') return;
+    const name = String(at.name).toLowerCase();
+    if (name.includes('locked')) { at.status = 'refused'; at.note = 'This PDF is locked with a password, so it can’t be read. Save a copy without the password.'; return; }
+    if (name.includes('down') && !at.tried) { at.status = 'failed'; at.note = 'The reader didn’t answer just now. Press Check again.'; at.tried = true; return; }
+    at.text = SAMPLE_DOC;
+    at.status = 'ready'; at.note = null; at.chars = SAMPLE_DOC.length; at.excerpt = SAMPLE_DOC.slice(0, 1500); at.truncated = false;
+  }, settings.checkMs);
+}
+const publicDoc = (a) => { const { text, tried, ...rest } = a; return rest; };   // eslint-disable-line no-unused-vars
+const withDocs = (ad) => ({ ...ad, attachments: (ad.attachments || []).map(publicDoc) });
+// What a sent message carried, as the history shows it (left out once removed).
+const attachedOf = (ad, ids) => (ids || []).map((x) => {
+  const u = (ad.uploads || []).find((y) => y.id === x);
+  if (u) return { id: u.id, type: 'picture', name: u.name, role: u.role, small_url: u.small_url, url: u.url };
+  const a = (ad.attachments || []).find((y) => y.id === x);
+  return a ? { id: a.id, type: 'document', name: a.name, kind: a.kind } : null;
+}).filter(Boolean);
 
 const talkRoutes = {
   chat: (id) => {
     const ad = find(id);
     if (!ad) return fail(404, 'not_found', 'That advert could not be found.');
     const c = chatOf(id);
-    return later({ messages: c.messages, suggestions: ad.studio === false ? [] : c.suggestions });
+    const messages = c.messages.map((m) => (m.attachment_ids ? { ...m, attachments: attachedOf(ad, m.attachment_ids), attachment_ids: undefined } : m));
+    return later({ messages, suggestions: ad.studio === false ? [] : c.suggestions });
   },
-  chatStream: async (id, message, about, { onEvent, signal }) => {
+  chatStream: async (id, message, about, { onEvent, signal, attachments = [] }) => {
     const ad = find(id);
     const bad = notStudio(ad);
     if (bad) return bad;
-    if (!String(message || '').trim() || String(message).length > 4000) {
+    const ids = attachments || [];
+    if (ids.length > 10) return fail(400, 'too_many', 'A message can carry 10 pictures and documents at most.');
+    if ((!String(message || '').trim() && !ids.length) || String(message || '').length > 4000) {
       return fail(400, 'bad_message', 'Write a message of up to 4,000 characters.');
+    }
+    for (const x of ids) {
+      const u = (ad.uploads || []).find((y) => y.id === x);
+      const a = (ad.attachments || []).find((y) => y.id === x);
+      if (!u && !a) return fail(404, 'not_found', 'One of the attached files isn’t this advert’s.');
+      if (u && !['ready', 'painted'].includes(u.status)) return fail(409, 'not_ready', 'A picture is still being checked. Send it when it’s ready.');
+      if (a && a.status !== 'ready') return fail(409, 'not_ready', 'A document is still being read. Send it when it’s ready.');
     }
     const say = (e) => { if (!(signal && signal.aborted)) onEvent(copy(e)); };
     await wait(settings.delay);
@@ -676,7 +727,16 @@ const talkRoutes = {
       ideaOf(ad.idea);
       say({ type: 'ad', ad });
     }
-    const reply = ad.door === 'idea' && ad.idea && ad.idea.chosen == null ? roomReply(ad) : sampleReply(ad, message, about);
+    let reply = ad.door === 'idea' && ad.idea && ad.idea.chosen == null ? roomReply(ad) : sampleReply(ad, message, about);
+    if (ids.length) {   // the assistant sees what was attached on this turn
+      const pics = ids.map((x) => (ad.uploads || []).find((y) => y.id === x)).filter(Boolean);
+      const docs = ids.map((x) => (ad.attachments || []).find((y) => y.id === x)).filter(Boolean);
+      const seen = [
+        ...pics.map((u) => (u.role === 'reference' ? `your idea picture (${u.what || u.name})` : `your ${u.role} picture`)),
+        ...docs.map((a) => `“${a.name}”`),
+      ].join(', ');
+      reply = { ...reply, text: `I can see ${seen}. ${reply.text}` };
+    }
     const words = reply.text.split(/(?<= )/);
     for (const w of words) {
       if (signal && signal.aborted) return { stopped: true };
@@ -687,7 +747,7 @@ const talkRoutes = {
     if (reply.cards) say({ type: 'cards', cards: reply.cards });
     if (reply.told) say({ type: 'told', told: reply.told });
     const c = chatOf(id);
-    const mine = msgOf('user', message, { about_scene: about, at: new Date().toISOString() });
+    const mine = msgOf('user', String(message || '').trim(), { about_scene: about, at: new Date().toISOString(), ...(ids.length ? { attachment_ids: ids } : {}) });
     const theirs = msgOf('assistant', reply.text, { cards: reply.cards || [], told: reply.told || [], at: new Date().toISOString() });
     c.messages.push(mine, theirs);
     say({ type: 'done', message_id: theirs.id, response: reply.text, suggestions: c.suggestions });
@@ -756,26 +816,54 @@ const talkRoutes = {
     const told = ad.scenes.some((x) => x.kind === 'label') ? ['The close-up is a label shot of 4 s, so the other scenes share the rest.'] : [];
     return later({ ad, told });
   },
-  upload: (id, file, role) => {
+  upload: (id, file, role, { from } = {}) => {
     const ad = find(id);
     const bad = notStudio(ad);
     if (bad) return bad;
-    if (!['product', 'logo', 'place', 'brand'].includes(role)) return fail(400, 'bad_role', 'Choose what the picture is: product, logo, place or brand.');
-    if (ad.locked && role !== 'logo') return fail(409, 'locked', 'Once filming has begun, only a logo can be added.');
-    if (ad.uploads.length >= 12) return fail(409, 'too_many', 'An advert takes 12 pictures at most. Remove one to add another.');
+    const r = role || 'auto';   // no role: the chat's (+); the reader says what it is
+    if (!['product', 'logo', 'place', 'brand', 'reference', 'auto'].includes(r)) return fail(400, 'bad_role', 'Choose what the picture is: product, logo, place or brand.');
+    if (filmingBegun(ad) && !['logo', 'reference', 'auto'].includes(r)) return fail(409, 'locked', 'Once filming has begun, only a logo or an idea can be added.');
+    if (COUNTED.includes(r) && counted(ad) >= 12) return fail(409, 'too_many', 'An advert takes 12 pictures at most. Remove one to add another.');
+    if (ad.uploads.length >= 200) return fail(409, 'too_many', 'This advert has as many pictures as it can hold.');
     if (!file || !UPLOAD_TYPES.includes(file.type)) return fail(400, 'bad_image', 'That file isn’t a picture we can use. Use a PNG, JPEG or WebP.');
     if (file.size > 10 * 1024 * 1024) return fail(413, 'too_large', 'That picture is bigger than 10 MB.');
-    const img = poster('#2EC4B6', '#14576F', role.toUpperCase());
-    const up = { id: `u_s${++uploadN}`, role, name: file.name, url: img, small_url: img, status: 'checking', note: null, words: [], painted: false };
+    const img = poster('#2EC4B6', '#14576F', r === 'auto' ? 'IDEA' : r.toUpperCase());
+    const up = { id: `u_s${++uploadN}`, role: r, name: file.name, url: img, small_url: img, status: 'checking', note: null, words: [], painted: false,
+      what: null, needs_paint: false, from: from === 'chat' ? 'chat' : 'upload', place_on: null };
     ad.uploads.push(up);
     finishCheck(ad, up);
-    return later({ upload: up, ad });
+    return later({ upload: up, ad: withDocs(ad) });
+  },
+  uploadPatch: (id, uid, role) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    const up = ad.uploads.find((u) => u.id === uid);
+    if (!up) return fail(404, 'not_found', 'That picture could not be found.');
+    if (!['product', 'logo', 'place', 'brand', 'reference'].includes(role)) return fail(400, 'bad_role', 'Choose what the picture is: product, logo, place, brand or idea.');
+    if (up.status === 'checking') return fail(409, 'busy', 'This picture is being checked now.');
+    if (filmingBegun(ad) && !['logo', 'reference'].includes(role)) return fail(409, 'locked', 'Once filming has begun, a picture can only be the logo or an idea.');
+    if (COUNTED.includes(role) && !COUNTED.includes(up.role) && counted(ad) >= 12) return fail(409, 'too_many', 'The 12 product, logo, place and brand pictures are taken. Remove one first.');
+    if (up.role === 'product' && ad.product && ad.product.url === up.url) ad.product = null;
+    up.role = role;
+    const again = role === 'logo' || (up.needs_paint && ['product', 'place', 'brand'].includes(role));
+    if (again) {   // 202: checked again first (tidied as a logo, or its people repainted)
+      up.status = 'checking'; up.note = null;
+      setTimeout(() => {
+        if (role !== 'logo') { up.needs_paint = false; up.painted = true; up.status = 'painted'; up.note = 'People in this picture were repainted in a painterly style, so the video model can use it.'; }
+        else { up.status = 'ready'; up.words = []; }
+        if (up.role === 'product') ad.product = { url: up.url };
+      }, settings.checkMs);
+      return later({ ad: withDocs(ad) });
+    }
+    if (role === 'product') ad.product = { url: up.url };
+    return later({ ad: withDocs(ad) });
   },
   uploadDelete: (id, uid) => {
     const ad = find(id);
     const up = ad && ad.uploads.find((u) => u.id === uid);
     if (!up) return fail(404, 'not_found', 'That picture could not be found.');
-    if (ad.locked && up.role !== 'logo') return fail(409, 'locked', 'Once filming has begun, only a logo can be removed.');
+    if (ad.locked && !['logo', 'reference'].includes(up.role)) return fail(409, 'locked', 'Once filming has begun, only a logo or an idea can be removed.');
     ad.uploads = ad.uploads.filter((u) => u.id !== uid);
     if (up.role === 'product' && ad.product && ad.product.url === up.url) ad.product = null;
     return later({ ad });
@@ -789,6 +877,46 @@ const talkRoutes = {
     up.status = 'checking'; up.note = null;
     finishCheck(ad, up);
     return later({ ad });
+  },
+  attach: (id, file) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    ad.attachments = ad.attachments || [];
+    const kind = (/\.([A-Za-z0-9]+)$/.exec(String((file && file.name) || '')) || [])[1];
+    const k = kind ? kind.toLowerCase() : '';
+    if (file && (UPLOAD_TYPES.includes(file.type) || ['png', 'jpg', 'jpeg', 'webp'].includes(k))) return fail(400, 'is_picture', 'That file is a picture. Send it as a picture.');
+    if (!file || !DOC_KINDS.includes(k) || CODE_KINDS.includes(k)) return fail(400, 'bad_type', 'That kind of file can’t be attached. Attach a document or a picture.');
+    if (!file.size) return fail(400, 'bad_file', 'That file is empty.');
+    if (file.size > 10 * 1024 * 1024) return fail(413, 'too_large', 'That document is bigger than 10 MB.');
+    if (ad.attachments.length >= 100) return fail(409, 'too_many', 'This advert has as many documents as it can hold.');
+    const at = { id: `a_s${++attachN}`, kind: k, name: file.name, url: `${SAMPLE_FILES}/doc-${attachN}.${k}`, status: 'checking', note: null, chars: null, excerpt: null, truncated: false };
+    ad.attachments.push(at);
+    finishRead(ad, at);
+    return later({ attachment: publicDoc(at), ad: withDocs(ad) });
+  },
+  attachmentGet: (id, aid) => {
+    const ad = find(id);
+    const at = ad && (ad.attachments || []).find((a) => a.id === aid);
+    if (!at) return fail(404, 'not_found', 'That document could not be found.');
+    if (at.status !== 'ready') return fail(409, 'not_ready', 'That document hasn’t been read yet.');
+    return later({ attachment: publicDoc(at), text: at.text });
+  },
+  attachmentCheck: (id, aid) => {
+    const ad = find(id);
+    const at = ad && (ad.attachments || []).find((a) => a.id === aid);
+    if (!at) return fail(404, 'not_found', 'That document could not be found.');
+    if (at.status === 'checking') return fail(409, 'busy', 'This document is being read now.');
+    at.status = 'checking'; at.note = null;
+    finishRead(ad, at);
+    return later({ ad: withDocs(ad) });
+  },
+  attachmentDelete: (id, aid) => {
+    const ad = find(id);
+    const at = ad && (ad.attachments || []).find((a) => a.id === aid);
+    if (!at) return fail(404, 'not_found', 'That document could not be found.');
+    ad.attachments = ad.attachments.filter((a) => a.id !== aid);
+    return later({ ad: withDocs(ad) });
   },
 };
 
@@ -1320,7 +1448,27 @@ const boardRoutes = {
     if (!sc) return noScene();
     if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn. Wait for them, or stop them.');
     const up = ad.uploads.find((u) => u.id === uploadId);
-    if (!up || !['ready', 'painted'].includes(up.status) || up.role === 'logo') return fail(409, 'not_ready', 'That picture can’t be used for a scene: it isn’t checked, or it’s a logo.');
+    if (up && up.status === 'checking') return fail(409, 'busy', 'That picture is being checked now.');
+    if (!up || !['ready', 'painted'].includes(up.status) || up.role === 'logo' || up.role === 'auto') return fail(409, 'not_ready', 'That picture can’t be used for a scene: it isn’t checked, or it’s a logo.');
+    if (up.needs_paint) {   // 202: its people are repainted painterly first, then it lands on scene n
+      up.status = 'checking'; up.place_on = Number(n); up.note = null;
+      setTimeout(() => {
+        up.place_on = null;
+        if (/norepaint/i.test(up.name)) {
+          up.status = 'ready';
+          up.note = 'The people in this picture couldn’t be repainted, so it can’t go on a scene.';
+          return;
+        }
+        up.status = 'painted'; up.painted = true; up.needs_paint = false;
+        up.note = 'People in this picture were repainted in a painterly style, so the video model can use it.';
+        if (sc.picture.url) sc.picture.history = [...(sc.picture.history || []), sc.picture.url];
+        sc.picture = { ...sc.picture, status: 'ready', url: up.url, small_url: up.small_url || up.url, note: 'Your own picture.', versions: (sc.picture.versions || 0) + 1 };
+        sc.approved = false;
+        if (ad.stage === 'scenes_planned' && ad.scenes.every((x) => x.picture.status === 'ready')) ad.stage = 'scene_review';
+        reckon(ad);
+      }, settings.checkMs);
+      return later({ ad });
+    }
     if (sc.picture.url) sc.picture.history = [...(sc.picture.history || []), sc.picture.url];
     sc.picture = { ...sc.picture, status: 'ready', url: up.url, small_url: up.small_url || up.url, note: 'Your own picture.', versions: (sc.picture.versions || 0) + 1 };
     sc.approved = false;

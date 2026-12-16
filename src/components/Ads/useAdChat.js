@@ -5,11 +5,17 @@
 // A turn is saved by the server only when it completes. So a turn that errors or is stopped
 // leaves the user's message on screen marked "not sent", with Try again; nothing else changes.
 // While a reply streams, `done.response` (the reply as saved) replaces the streamed text.
+//
+// A message can carry what was attached with the chat's (+) (attach contract section 4): up to
+// MAX_ATTACHED checked pictures and read documents, given as the history shows them
+// ({ id, type: 'picture'|'document', name, role?, small_url?, url?, kind? }). Only their ids are
+// sent. With something attached the message text may be empty.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { adsApplyCard, adsChatHistory, adsChatStream, adsDismissCard, adsError } from './adsApi';
 
 export const MAX_MESSAGE = 4000;
+export const MAX_ATTACHED = 10;
 let localN = 0;
 const localId = (p) => { localN += 1; return `${p}-${localN}`; };
 const codeOf = (e) => e && e.response && e.response.data && e.response.data.code;
@@ -52,10 +58,11 @@ export default function useAdChat(id, { onAd = () => {}, enabled = true } = {}) 
   const patchMsg = (mid, change) => setMessages((list) => list.map((m) => (m.id === mid ? { ...m, ...change } : m)));
   const dropMsg = (mid) => setMessages((list) => list.filter((m) => m.id !== mid));
 
-  const send = useCallback(async (text, aboutScene = null) => {
+  const send = useCallback(async (text, aboutScene = null, attached = []) => {
     const message = String(text || '').trim();
-    if (!message || streaming || message.length > MAX_MESSAGE) return false;
-    const mine = { id: localId('me'), role: 'user', text: message, about_scene: aboutScene, cards: [], told: [], pending: true };
+    const list = (attached || []).filter((a) => a && a.id);
+    if ((!message && !list.length) || streaming || message.length > MAX_MESSAGE || list.length > MAX_ATTACHED) return false;
+    const mine = { id: localId('me'), role: 'user', text: message, about_scene: aboutScene, attachments: list, cards: [], told: [], pending: true };
     const reply = { id: localId('reply'), role: 'assistant', text: '', cards: [], told: [], live: true };
     setMessages((list) => [...list, mine, reply]);
     setStreaming(true);
@@ -86,7 +93,7 @@ export default function useAdChat(id, { onAd = () => {}, enabled = true } = {}) 
       }
     };
     try {
-      const r = await adsChatStream(id, message, aboutScene, { onEvent, signal: ctl ? ctl.signal : undefined });
+      const r = await adsChatStream(id, message, aboutScene, { onEvent, signal: ctl ? ctl.signal : undefined, attachments: list.map((a) => a.id) });
       if (r && r.stopped) failed = 'Stopped. Nothing was saved.';
       else if (!finished && !failed) failed = 'The reply was cut off. Nothing was saved.';
     } catch (e) {
@@ -104,7 +111,7 @@ export default function useAdChat(id, { onAd = () => {}, enabled = true } = {}) 
   const stop = useCallback(() => { if (abort.current) abort.current.abort(); }, []);
 
   // Send a message that didn't go again (it leaves the thread first, then is sent as new).
-  const retry = useCallback((m) => { dropMsg(m.id); return send(m.text, m.about_scene); }, [send]);
+  const retry = useCallback((m) => { dropMsg(m.id); return send(m.text, m.about_scene, m.attachments || []); }, [send]);
   const forget = useCallback((m) => dropMsg(m.id), []);
 
   const actOnCard = useCallback(async (card, how) => {

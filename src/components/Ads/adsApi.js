@@ -52,19 +52,42 @@ export const adsPatch = (id, body) => pick(() => api.patch(`/ads/${id}`, body, {
 export const adsDelete = (id) => pick(() => api.delete(`/ads/${id}`, { timeout: QUEUE_TIMEOUT }).then(() => true), 'remove', id);
 
 // ── 3. uploads (multipart; the user's own rights confirmed) ──
-export const adsUpload = (id, file, role) => {
+// role: product | logo | place | brand | reference. Left out (the chat's (+), attach contract
+// section 1) the picture is sent with no role and from=chat: Gemini looks at it and the role is
+// "auto" until it is checked. 409 too_many only for the 12 product, logo, place and brand pictures.
+export const adsUpload = (id, file, role, { from } = {}) => {
   const form = new FormData();
   form.append('file', file);
-  form.append('role', role);
+  if (role) form.append('role', role);
   form.append('rights', '1');
+  if (from) form.append('from', from);
   return pick(() => api.post(`/ads/${id}/uploads`, form,
-    { timeout: LLM_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }).then(data), 'upload', id, file, role);
+    { timeout: LLM_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }).then(data), 'upload', id, file, role, { from });
 };
+// A picture's role (attach contract section 2): 200 { ad } at once, or 202 { ad } when it is
+// checked again first (made the logo, or a picture with people made a product, place or brand).
+// 400 bad_role; 409 busy, too_many, locked.
+export const adsPatchUpload = (id, uid, role) => pick(() => api.patch(`/ads/${id}/uploads/${uid}`, { role }, { timeout: QUEUE_TIMEOUT }).then(data), 'uploadPatch', id, uid, role);
 export const adsDeleteUpload = (id, uid) => pick(() => api.delete(`/ads/${id}/uploads/${uid}`, { timeout: QUEUE_TIMEOUT }).then(data), 'uploadDelete', id, uid);
 // check a failed or refused picture again → 202 { ad }
 export const adsCheckUpload = (id, uid) => pick(() => api.post(`/ads/${id}/uploads/${uid}/check`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'uploadCheck', id, uid);
 // "animate my picture": one of the user's checked pictures becomes scene n's picture
 export const adsSceneFromUpload = (id, n, uploadId) => pick(() => api.post(`/ads/${id}/scenes/${n}/picture`, { upload_id: uploadId }, { timeout: QUEUE_TIMEOUT }).then(data), 'scenePicture', id, n, uploadId);
+
+// ── 3b. documents from the chat's (+) (attach contract section 3) ──
+// multipart file → 201 { attachment, ad }, attachment.status "checking"; the advert is polled
+// until it is ready, refused or failed. 400 bad_type, is_picture (send it as a picture instead),
+// bad_file; 413 too_large; 409 too_many; 502 storage_failed.
+export const adsAttach = (id, file) => {
+  const form = new FormData();
+  form.append('file', file);
+  return pick(() => api.post(`/ads/${id}/attachments`, form,
+    { timeout: LLM_TIMEOUT, headers: { 'Content-Type': 'multipart/form-data' } }).then(data), 'attach', id, file);
+};
+// → { attachment, text } (the whole text read); 409 not_ready until it is ready
+export const adsGetAttachment = (id, aid) => pick(() => api.get(`/ads/${id}/attachments/${aid}`, { timeout: QUEUE_TIMEOUT }).then(data), 'attachmentGet', id, aid);
+export const adsCheckAttachment = (id, aid) => pick(() => api.post(`/ads/${id}/attachments/${aid}/check`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'attachmentCheck', id, aid);
+export const adsDeleteAttachment = (id, aid) => pick(() => api.delete(`/ads/${id}/attachments/${aid}`, { timeout: QUEUE_TIMEOUT }).then(data), 'attachmentDelete', id, aid);
 
 // ── 4. the idea door: the Ad room (same bodies as the old /api/film/projects/<id>/ad/… routes) ──
 // ── 4. the idea door: the Ad room (bodies as the old /api/film/projects/<id>/ad/… routes). Each
@@ -106,9 +129,12 @@ export function ndjsonChunk(rest, chunk) {
 // Resolves when the stream ends; { stopped: true } if `signal` aborted it (nothing is saved then:
 // the server saves a turn only when it completes). Errors before the stream starts (400
 // bad_message, 404, 409 read_only) reject with the axios shape, so adsError() reads them.
-export const adsChatStream = async (id, message, aboutScene = null, { onEvent = () => {}, signal } = {}) => {
+// attachments: up to 10 ids of this advert's checked pictures (u_…) and read documents (a_…)
+// (attach contract section 4); the message may then be empty. 409 not_ready while one is checking.
+export const adsChatStream = async (id, message, aboutScene = null, { onEvent = () => {}, signal, attachments = [] } = {}) => {
   const about = Number.isInteger(aboutScene) && aboutScene > 0 ? aboutScene : null;
-  if (ADS_FIXTURES_ON) return fx('chatStream', id, message, about, { onEvent, signal });
+  const ids = (attachments || []).filter(Boolean);
+  if (ADS_FIXTURES_ON) return fx('chatStream', id, message, about, { onEvent, signal, attachments: ids });
   const csrf = document.cookie.match(/(?:^|;\s*)av_csrf=([^;]+)/)?.[1] || '';
   let response;
   try {
@@ -116,7 +142,7 @@ export const adsChatStream = async (id, message, aboutScene = null, { onEvent = 
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': decodeURIComponent(csrf) },
       credentials: 'include',
-      body: JSON.stringify({ message, about_scene: about }),
+      body: JSON.stringify({ message, about_scene: about, ...(ids.length ? { attachments: ids } : {}) }),
       signal,
     });
   } catch (e) {
@@ -322,6 +348,10 @@ const BY_CODE = {
   rights_required: 'Please confirm the picture is yours to use.',
   bad_image: 'That file isn’t a picture we can use. Use a PNG, JPEG or WebP.',
   too_large: 'That file is too big.',
+  bad_type: 'That kind of file can’t be attached. Attach a document (PDF, Word, text, Markdown, RTF, CSV, OpenDocument or Pages) or a picture (PNG, JPEG or WebP).',
+  is_picture: 'That file is a picture. Send it as a picture.',
+  bad_file: 'That file is empty, or isn’t really the kind of file its name says.',
+  bad_role: 'Choose what the picture is: product, place, logo, brand look or idea.',
   storage_failed: 'The file couldn’t be stored just now. Please try again.',
 };
 export function adsError(e, fallback = 'Something went wrong. Please try again.') {

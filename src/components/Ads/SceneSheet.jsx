@@ -125,7 +125,8 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false 
   const ready = p.status === 'ready' || (p.status === 'failed' && !!p.url);
   const stop = locked || drawing || !!busy || ad.scenes_stale;
   const said = note.trim();
-  const own = (ad.uploads || []).filter((u) => ['ready', 'painted'].includes(u.status) && u.role !== 'logo' && u.url);
+  const own = (ad.uploads || []).filter((u) => ['ready', 'painted'].includes(u.status) && u.role !== 'logo' && u.role !== 'auto' && u.url);
+  const repainting = (ad.uploads || []).find((u) => u.place_on === n && u.status === 'checking');
 
   const fix = () => run('fix', async () => { const r = await adsFixScene(ad.id, n, said); setNote(''); return r; },
     'The fix couldn’t be started. Please try again.');
@@ -194,7 +195,8 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false 
                   {mine && (
                     <div className="ads-sb-minerow">
                       {own.map((u) => (
-                        <button key={u.id} type="button" onClick={() => takeMine(u)} disabled={stop} aria-label={`Use ${u.name || 'this picture'} for scene ${n}`}>
+                        <button key={u.id} type="button" onClick={() => takeMine(u)} disabled={stop || !!repainting} aria-label={`Use ${u.name || 'this picture'} for scene ${n}`}
+                                title={u.needs_paint ? 'Its people are repainted painterly first' : undefined}>
                           <img src={u.small_url || u.url} alt="" />
                         </button>
                       ))}
@@ -202,6 +204,7 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false 
                   )}
                 </div>
               )}
+              {repainting && <div className="ads-note" role="status">Repainting the people in {repainting.name || 'your picture'} for this scene…</div>}
               {said409 && <div className="ads-alert" role="alert">{said409}</div>}
               <div className="ads-sb-shfoot">
                 <button type="button" className="ads-link" onClick={() => onAsk(n)}>Ask the assistant about this scene</button>

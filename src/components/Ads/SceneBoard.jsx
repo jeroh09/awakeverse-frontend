@@ -8,19 +8,26 @@
 // second (useAd), so each card turns ready as its picture lands.
 // Filmed (U6): the clips play on the cards (on hover; with controls in the sheet), the whole film
 // can be watched, and a card's New take opens its scene to film it again (contract section 9).
+// "Your pictures" (attach contract section 5): a tray of the user's checked pictures, ideas from
+// the chat included. Only the user puts one on a scene: drag it onto a card, or "Use on scene N".
+// A picture with people in it is repainted painterly first (202): it shows Repainting… and lands
+// on its scene when done.
 
 import React, { useState } from 'react';
 import AdsSheet from './AdsSheet';
-import { adsCancelJob, adsDrawScenes, adsPlanScenes, adsApproveScene, adsUnapproveScene } from './adsApi';
+import { adsCancelJob, adsDrawScenes, adsPlanScenes, adsApproveScene, adsSceneFromUpload, adsUnapproveScene } from './adsApi';
+import { ROLE_WORD } from './AttachParts';
 import { filmed as isFilmed, filmingBegun } from './adsStages';
 import { KIND, SceneClip, ScenePicture, drawingNow, keptUntil } from './SceneParts';
 import SceneSheet from './SceneSheet';
 import ShootDock from './ShootDock';
 import useAdChange from './useAdChange';
 
+const TRAY_DRAG = 'application/x-ads-upload';   // a tray picture being dragged onto a scene card
 const CLIP_SAYS = { filming: 'Filming…', ready: 'Filmed', failed: 'Not filmed', refused: 'Not filmed' };
 
-function SceneCard({ ad, sc, locked, busy, note, onOpen, onApprove, onUnapprove, onDraw, onTake }) {
+function SceneCard({ ad, sc, locked, busy, note, onOpen, onApprove, onUnapprove, onDraw, onTake, onDropPicture = null }) {
+  const [over, setOver] = useState(false);
   const p = sc.picture || {};
   const done = isFilmed(ad);
   const kind = KIND[sc.kind] || KIND.montage;
@@ -28,7 +35,10 @@ function SceneCard({ ad, sc, locked, busy, note, onOpen, onApprove, onUnapprove,
   const drawing = drawingNow(ad);
   const clip = sc.clip || {};
   return (
-    <div className={`ads-sb-card${sc.approved ? ' is-ok' : ''}${p.status === 'failed' ? ' is-warn' : ''}`}>
+    <div className={`ads-sb-card${sc.approved ? ' is-ok' : ''}${p.status === 'failed' ? ' is-warn' : ''}${over ? ' is-drop' : ''}`}
+         onDragOver={onDropPicture ? (e) => { if (Array.from(e.dataTransfer.types || []).includes(TRAY_DRAG)) { e.preventDefault(); setOver(true); } } : undefined}
+         onDragLeave={onDropPicture ? () => setOver(false) : undefined}
+         onDrop={onDropPicture ? (e) => { const uid = e.dataTransfer.getData(TRAY_DRAG); setOver(false); if (uid) { e.preventDefault(); onDropPicture(uid, sc.n); } } : undefined}>
       <button type="button" className="ads-sb-thumb" onClick={() => onOpen(sc.n)} aria-label={`Open scene ${sc.n}`}>
         {done || clip.status === 'ready' ? <SceneClip sc={sc} /> : <ScenePicture sc={sc} />}
         <span className="ads-sb-n">{sc.n}</span>
@@ -99,6 +109,48 @@ function peopleSaid(ad) {
   return ad.people === 'full' ? 'The 24 hours to keep the people have passed. A new take with people in it will bring new people.' : null;
 }
 
+// ── "Your pictures": the user's own checked pictures, to put on a scene ──
+export const trayPictures = (ad) => (ad.uploads || []).filter((u) => (
+  (['ready', 'painted'].includes(u.status) && u.role !== 'logo' && u.role !== 'auto' && (u.small_url || u.url))
+  || (u.status === 'checking' && u.place_on != null)));
+function PictureTray({ ad, scenes, disabled, busy, note, onPlace }) {
+  const pics = trayPictures(ad);
+  if (!pics.length) return null;
+  return (
+    <section className="ads-sb-tray" aria-label="Your pictures">
+      <div className="ads-sb-trayhead">
+        <b>Your pictures</b>
+        <span className="ads-dim">Drag one onto a scene, or choose its scene. Pictures with people are repainted painterly first.</span>
+      </div>
+      <div className="ads-sb-trayrow">
+        {pics.map((u) => {
+          const placing = u.status === 'checking';
+          return (
+            <div key={u.id} className={`ads-sb-traypic${placing ? ' is-placing' : ''}`} draggable={!disabled && !placing}
+                 onDragStart={(e) => { e.dataTransfer.setData(TRAY_DRAG, u.id); e.dataTransfer.effectAllowed = 'copy'; }}>
+              <span className="ads-sb-trayth">
+                {u.small_url || u.url ? <img src={u.small_url || u.url} alt="" /> : null}
+                {placing && <span className="ads-tk-spin" aria-hidden="true" />}
+              </span>
+              <span className="ads-sb-traytag">{ROLE_WORD[u.role] || u.role}{u.needs_paint ? ' · people' : ''}</span>
+              {placing
+                ? <small role="status">Repainting for scene {u.place_on}…</small>
+                : (
+                  <select value="" disabled={disabled || busy === `put${u.id}`} aria-label={`Use ${u.name || 'this picture'} on a scene`}
+                          onChange={(e) => { if (e.target.value) onPlace(u.id, Number(e.target.value)); }}>
+                    <option value="">{busy === `put${u.id}` ? 'Placing…' : 'Use on scene…'}</option>
+                    {scenes.map((sc) => <option key={sc.n} value={sc.n}>Scene {sc.n}</option>)}
+                  </select>
+                )}
+              {note(u.id) && <small className="ads-sb-note" role="alert">{note(u.id)}</small>}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () => {}, onFinish = () => {} }) {
   const [open, setOpen] = useState(null);   // the scene shown large
   const [take, setTake] = useState(false);  // opened for a new take
@@ -124,6 +176,9 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
   const done = isFilmed(ad);
   const people = filmingBegun(ad) ? peopleSaid(ad) : null;
   const openScene = (n, forTake = false) => { setTake(forTake); setOpen(n); };
+  const place = (uid, n) => run(`put${uid}`, () => adsSceneFromUpload(ad.id, n, uid), 'That picture couldn’t be put on the scene. Please try again.');
+  const placing = (ad.uploads || []).some((u) => u.status === 'checking' && u.place_on != null);
+  const trayOff = locked || drawing || ad.scenes_stale || placing || (!!busy && /^put/.test(busy));
 
   const topNote = notes.plan || notes.draw || notes.stop;
   return (
@@ -168,6 +223,9 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
       )}
       {topNote && <div className="ads-alert" role="alert">{topNote}</div>}
       {people && <div className="ads-note ads-sb-people">{people}</div>}
+      {!locked && scenes.length > 0 && (
+        <PictureTray ad={ad} scenes={scenes} disabled={trayOff} busy={busy} note={(uid) => notes[`put${uid}`]} onPlace={place} />
+      )}
       {scenes.length === 0
         ? <div className="ads-place"><b>No scenes yet</b><span>Plan the scenes from the chat or the script first.</span></div>
         : (
@@ -175,7 +233,8 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
             {scenes.map((sc) => (
               <SceneCard key={sc.n} ad={ad} sc={sc} locked={locked} busy={busy === `sc${sc.n}` || busy === `draw${sc.n}`}
                          note={notes[`sc${sc.n}`] || notes[`draw${sc.n}`]} onOpen={(n) => openScene(n)} onTake={(n) => openScene(n, true)}
-                         onApprove={approve} onUnapprove={unapprove} onDraw={(n) => draw([n])} />
+                         onApprove={approve} onUnapprove={unapprove} onDraw={(n) => draw([n])}
+                         onDropPicture={trayOff ? null : place} />
             ))}
           </div>
         )}
