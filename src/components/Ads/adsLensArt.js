@@ -42,9 +42,18 @@ export const LENS_SWATCH = {
 const FALLBACK = ['#243152', '#FFC43D', '#FF7A3D'];
 export const lensSwatch = (key) => LENS_SWATCH[key] || FALLBACK;
 
-// Lens images: one 768 × 512 WebP per lens in public/assets/film/ad-lenses/<lens_key>.webp. Turn
-// LENS_IMAGES_ON to true in the same deploy that adds the files. A server-sent `lens.image` wins.
-export const LENS_IMAGES_ON = false;
+// Lens cards are drawn, not pictured (owner, 15 Dec): the three colours as a soft gradient with a
+// finish for the group. An era is a film frame (grain, a warm leak, a dark edge), a city is lights out
+// of focus, a form is halftone print, a feeling is one soft glow and a beam. A group the catalogue
+// adds later gets the film finish.
+export const LENS_FINISH = { era: 'film', city: 'lights', form: 'print', feeling: 'beam' };
+export const lensFinish = (groupKey) => LENS_FINISH[groupKey] || 'film';
+
+// Lens pictures, either/or per card (owner, 15 Dec): put a 768 × 512 WebP named <lens_key>.webp in
+// public/assets/film/ad-lenses/ and that card shows it; a card with no file keeps its drawn art (the
+// drawing sits underneath, so a missing or broken file simply never covers it). No switch to flip.
+// Pictures the server sends (`lens.image`) are not used unless LENS_SERVER_IMAGES is true.
 export const LENS_IMAGE_DIR = '/assets/film/ad-lenses';
-export const lensImage = (lens) => (lens && lens.image)
-  || (LENS_IMAGES_ON && lens && lens.key ? `${LENS_IMAGE_DIR}/${lens.key}.webp` : null);
+export const LENS_SERVER_IMAGES = false;
+export const lensImage = (lens) => (!lens ? null
+  : (LENS_SERVER_IMAGES && lens.image) || (lens.key ? `${LENS_IMAGE_DIR}/${lens.key}.webp` : null));

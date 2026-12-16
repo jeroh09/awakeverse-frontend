@@ -697,7 +697,7 @@ textarea.ads-id-input { resize: vertical; min-height: 64px; }
 /* look */
 .ads-id-tabrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ads-id-count { margin-left: auto; font-size: 12px; color: var(--ads-t3); }
-.ads-id-lenses { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.ads-id-lenses { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
 .ads-id-lens {
   position: relative; display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; border: 0; border-radius: 14px;
   background: var(--ads-s2); box-shadow: 0 0 0 1px var(--ads-bd); transition: box-shadow .15s;
@@ -705,13 +705,38 @@ textarea.ads-id-input { resize: vertical; min-height: 64px; }
 .ads-id-lens:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--ads-t3); }
 .ads-id-lens.is-on { box-shadow: 0 0 0 1.5px #FFFFFF; }
 .ads-id-lens:disabled:not(.is-on) { opacity: .4; cursor: not-allowed; }
-.ads-id-lensart { display: flex; height: 54px; }
-.ads-id-lensart i { flex: 1; }
-.ads-id-lensart img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* a lens card's art: three colours as a soft gradient, then the group's finish (adsLensArt.js);
+   a picture, when its file exists, fades in over the top */
+.ads-id-lensart { position: relative; display: block; height: 96px; overflow: hidden; isolation: isolate; }
+.ads-id-lensart img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; z-index: 1; opacity: 0; transition: opacity .25s; }
+.ads-id-lensart img.is-in { opacity: 1; }
+.ads-id-lensart > i { position: absolute; inset: 0; pointer-events: none; }
+.ads-id-lensart .is-base { background:
+  radial-gradient(120% 90% at 15% 20%, var(--la) 0%, transparent 60%), radial-gradient(110% 100% at 85% 30%, var(--lb) 0%, transparent 62%),
+  radial-gradient(130% 110% at 55% 110%, var(--lc) 0%, transparent 65%), linear-gradient(135deg, var(--la), var(--lb) 55%, var(--lc)); }
+.ads-id-lensart .is-grain { opacity: .55; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.2 -.2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.ads-id-lensart .is-edge { background: radial-gradient(120% 95% at 50% 45%, transparent 45%, rgba(0, 0, 0, .6) 100%); }
+.ads-id-lensart .is-leak { background: radial-gradient(60% 80% at 0% 50%, rgba(255, 170, 90, .45), transparent 70%); mix-blend-mode: screen; }
+.ads-id-lensart .is-scratch { opacity: .18; background: linear-gradient(90deg, transparent 23%, rgba(255, 255, 255, .6) 23.2%, transparent 23.5%, transparent 71%, rgba(255, 255, 255, .4) 71.15%, transparent 71.4%); }
+.ads-id-lensart .is-haze { background: linear-gradient(180deg, rgba(255, 255, 255, .12), transparent 40%, rgba(0, 0, 0, .35)); }
+.ads-id-lensart .is-bokeh { mix-blend-mode: screen; filter: blur(1.5px); opacity: .75; background:
+  radial-gradient(circle at 22% 30%, color-mix(in srgb, var(--lc) 90%, #fff) 0 7px, transparent 14px),
+  radial-gradient(circle at 70% 22%, color-mix(in srgb, var(--lb) 80%, #fff) 0 10px, transparent 20px),
+  radial-gradient(circle at 84% 68%, color-mix(in srgb, var(--lc) 70%, #fff) 0 6px, transparent 13px),
+  radial-gradient(circle at 40% 76%, color-mix(in srgb, var(--lb) 60%, #fff) 0 12px, transparent 24px),
+  radial-gradient(circle at 58% 50%, rgba(255, 255, 255, .35) 0 4px, transparent 9px); }
+.ads-id-lensart.is-lights .is-grain { opacity: .3; } .ads-id-lensart.is-lights .is-edge { opacity: .7; }
+.ads-id-lensart .is-dots { opacity: .7; background-image: radial-gradient(circle, var(--la) 34%, transparent 36%); background-size: 7px 7px;
+  -webkit-mask: linear-gradient(115deg, transparent 25%, #000 85%); mask: linear-gradient(115deg, transparent 25%, #000 85%); }
+.ads-id-lensart .is-paper { background: linear-gradient(180deg, rgba(255, 250, 235, .08), rgba(255, 250, 235, 0)); mix-blend-mode: soft-light; }
+.ads-id-lensart.is-print .is-grain { opacity: .35; }
+.ads-id-lensart .is-glow { opacity: .55; mix-blend-mode: screen; background: radial-gradient(55% 60% at 50% 55%, color-mix(in srgb, var(--lc) 70%, #fff 30%), transparent 70%); }
+.ads-id-lensart .is-beam { background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, .28) 45%, transparent 62%); mix-blend-mode: soft-light; filter: blur(2px); }
+.ads-id-lensart.is-beam .is-grain { opacity: .25; }
 .ads-id-lensb { display: grid; gap: 1px; padding: 8px 10px 10px; }
 .ads-id-lensb b { font-size: 13px; font-weight: 600; }
 .ads-id-lensb small { color: var(--ads-t3); font-size: 11.5px; line-height: 1.35; }
-.ads-id-tick { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; color: #111111; display: grid; place-items: center; font-weight: 700; font-size: 11px; }
+.ads-id-tick { position: absolute; z-index: 2; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; color: #111111; display: grid; place-items: center; font-weight: 700; font-size: 11px; }
 .ads-id-chosen { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .ads-id-chosen .ads-id-label { margin-right: 4px; }
 .ads-id-tok { display: inline-flex; gap: 4px; align-items: center; border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 12.5px; background: var(--ads-s3); }

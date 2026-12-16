@@ -5,12 +5,32 @@
 
 import React, { useEffect, useState } from 'react';
 import { adsSaveLenses } from './adsApi';
-import { lensImage, lensSwatch } from './adsLensArt';
+import { lensFinish, lensImage, lensSwatch } from './adsLensArt';
 
 export function lensIndex(catalogue) {
   const m = {};
   ((catalogue && catalogue.groups) || []).forEach((g) => (g.lenses || []).forEach((l) => { m[l.key] = l; }));
   return m;
+}
+
+// A lens card's art: its three colours drawn with the group's finish, and over it the lens's picture
+// when there is a file for it (the layers are styled in ads.css under .ads-id-lensart).
+const LAYERS = {
+  film: ['leak', 'scratch', 'grain', 'edge'],
+  lights: ['haze', 'bokeh', 'grain', 'edge'],
+  print: ['dots', 'paper', 'grain'],
+  beam: ['glow', 'beam', 'grain'],
+};
+export function LensArt({ lens, finish = 'film', img = null, onBroken }) {
+  const [a, b, c] = lensSwatch(lens.key);
+  const [shown, setShown] = useState(false);   // the picture covers the drawing only once it has loaded
+  return (
+    <span className={`ads-id-lensart is-${finish}`} aria-hidden="true" style={{ '--la': a, '--lb': b, '--lc': c }}>
+      {['base', ...(LAYERS[finish] || LAYERS.film)].map((k) => <i key={k} className={`is-${k}`} />)}
+      {img && <img src={img} alt="" loading="lazy" className={shown ? 'is-in' : ''}
+                   onLoad={() => setShown(true)} onError={() => { setShown(false); if (onBroken) onBroken(); }} />}
+    </span>
+  );
 }
 
 export default function IdeaLook({ ad, catalogue, run, busy }) {
@@ -27,6 +47,7 @@ export default function IdeaLook({ ad, catalogue, run, busy }) {
   useEffect(() => { setCustom(sel.custom || ''); }, [sel.custom]);
   const shown = tab || (groups[0] && groups[0].key);
   const group = groups.find((g) => g.key === shown);
+  const finish = lensFinish(shown);
   const waiting = !!busy;
 
   const toggle = (key) => {
@@ -64,10 +85,7 @@ export default function IdeaLook({ ad, catalogue, run, busy }) {
             <button key={l.key} type="button" className={`ads-id-lens${on ? ' is-on' : ''}`} aria-pressed={on}
                     disabled={waiting || full} onClick={() => toggle(l.key)}
                     title={full ? `You can pick ${max}. Remove one first` : `${l.label}: ${l.hint}`}>
-              <span className="ads-id-lensart" aria-hidden="true">
-                {img ? <img src={img} alt="" loading="lazy" onError={() => setBroken((b) => ({ ...b, [l.key]: true }))} />
-                  : lensSwatch(l.key).map((c, i) => <i key={i} style={{ background: c }} />)}
-              </span>
+              <LensArt lens={l} finish={finish} img={img} onBroken={() => setBroken((b) => ({ ...b, [l.key]: true }))} />
               <span className="ads-id-lensb"><b>{l.label}</b><small>{l.hint}</small></span>
               {on && <span className="ads-id-tick" aria-hidden="true">✓</span>}
             </button>
