@@ -13,6 +13,9 @@
 // take being made opens the board.
 // The advert is kept fresh by useAd (polling while something is being made); every change answers
 // with the whole advert, which replaces the one shown.
+// While an advert is open, <body> carries the class `ads-advert-open` (ADVERT_OPEN_CLASS), so the
+// app can hide what floats over the assistant, such as the help/support mail button (owner,
+// 16 Dec: hidden on the advert pages as in Film mode, still shown on Your adverts, Start and Brand kit).
 
 import React, { useEffect, useState } from 'react';
 import AdBrand from './AdBrand';
@@ -74,8 +77,14 @@ const retaking = (ad) => !!(ad && ad.job && ad.job.kind === 'reshoot' && ['queue
 const finishShown = (ad) => !!ad && ad.studio !== false && placeOf(ad) === FINISH;
 const boardShown = (ad, view) => hasBoard(ad) || (!!ad && ad.studio !== false && placeOf(ad) === FINISH && (view === BOARD || retaking(ad)));
 
+export const ADVERT_OPEN_CLASS = 'ads-advert-open';
+
 export default function AdvertShell({ id, onBack, onKit = () => {}, onDeleted = () => {} }) {
   const { ad, error, setAd, refresh } = useAd(id);
+  useEffect(() => {
+    document.body.classList.add(ADVERT_OPEN_CLASS);
+    return () => document.body.classList.remove(ADVERT_OPEN_CLASS);
+  }, []);
   const [view, setView] = useState(null);           // once filmed: BOARD or FINISH, as the user chose
   const chat = useAdChat(id, { onAd: setAd, enabled: hasTalk(ad) || boardShown(ad, view) || finishShown(ad) });
   const [planTold, setPlanTold] = useState([]);   // what planning said, shown on the board

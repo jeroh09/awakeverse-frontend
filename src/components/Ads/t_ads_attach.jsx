@@ -207,3 +207,13 @@ describe('the board’s “Your pictures” tray', () => {
     expect(ad.scenes[0].approved).toBe(false);
   });
 });
+
+describe('the help button', () => {
+  test('an open advert marks <body> so the app hides its help button; leaving takes the mark off', async () => {
+    expect(document.body.classList.contains('ads-advert-open')).toBe(false);
+    await open(15001);
+    expect(document.body.classList.contains('ads-advert-open')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '← Your adverts' }));
+    await waitFor(() => expect(document.body.classList.contains('ads-advert-open')).toBe(false));
+  });
+});
