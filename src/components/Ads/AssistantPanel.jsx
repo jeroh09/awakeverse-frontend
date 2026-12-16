@@ -62,7 +62,7 @@ export function ChatText({ text }) {
 // ── a change card ──
 const KIND_TONE = {
   plan: 'pink', script: 'pink', cast: 'pink', people: 'aqua', words: 'tang',
-  length: 'ultra', look: 'ultra', title: 'ultra', picture_fix: 'sun', picture_redraw: 'sun',
+  length: 'ultra', look: 'ultra', title: 'ultra', cut_style: 'ultra', timing: 'ultra', picture_fix: 'sun', picture_redraw: 'sun',
 };
 const STATUS_SAYS = { applied: '✓ Applied', dismissed: 'Put aside', replaced: 'Replaced by a newer script' };
 export function ChangeCard({ card, waiting = false, busy = false, note = null, onApply, onDismiss }) {

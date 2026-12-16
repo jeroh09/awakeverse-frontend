@@ -58,6 +58,7 @@ const base = (over) => ({
   id: 0, title: '', door: 'picture', studio: true, stage: 'talk',
   length: 15, ratio: '9:16', look: 'photoreal', film_seconds: 12, end_card_seconds: 3, locked: false, look_locked: false,
   idea: null, script: '', check: [], uploads: [], attachments: [], people: 'none', cast: [], words: [], product: null, scenes: [],
+  cut_style: 'fast', cut_style_chosen: false,
   scenes_stale: false, estimate: null, job: null, people_kept_until: null, film_seconds_made: null, reshoots_left: 6,
   brand: null, branding: 'product_only', places: [],
   finish: { end_card: 'hold', ai_label: 'none', captions: true, show_name: true, brand_color: '#1F3A2E', ink: '#FFFFFF',
@@ -68,7 +69,7 @@ const base = (over) => ({
   ...over,
 });
 const scene = (n, kind, what, pic, over = {}) => ({
-  n, kind, what, seconds: 2.5, line: null,
+  n, kind, what, seconds: 2.5, join: 'cut', seconds_fixed: false, line: null,
   picture: { status: 'ready', url: pic, small_url: pic, note: null, versions: 1 },
   approved: false, clip: { status: 'waiting', url: null, reason: null }, ...over,
 });
@@ -117,7 +118,7 @@ const sampleAds = () => [
   }),
   base({
     id: 15003, title: 'TALVO, bought in its own shop', door: 'picture', stage: 'scene_review', length: 20, film_seconds: 17,
-    updated_at: at(5), people: 'hands',
+    updated_at: at(5), people: 'hands', cut_style: 'story', cut_style_chosen: true,
     uploads: [{ id: 'u_talvo1', role: 'product', name: 'talvo_speaker.jpg', url: P.talvo, small_url: P.talvo, status: 'ready', note: null, words: ['TALVO'], painted: false },
       { id: 'u_talvo2', role: 'logo', name: 'talvo_logo.png', url: P.talvo, small_url: P.talvo, status: 'ready', note: null, words: ['TALVO'], painted: false }],
     cast: [{ key: 'shop_assistant', name: 'Shop assistant', role: 'character', seen_as: 'hands', look: 'Oatmeal knit sleeves',
@@ -127,12 +128,12 @@ const sampleAds = () => [
       word('GOOD MORNING', 'screen_shot', 'photo', [7], 'On the speaker’s display.'),
       word('Shop now · talvo.com', 'end_card', 'brief', [], 'Drawn exactly.')],
     scenes: [
-      scene(1, 'montage', 'Street at dusk, TALVO above the door', scenePic(1, 1), { approved: true, line: { speaker: 'narrator', name: 'Narrator', text: 'Mornings start here.' } }),
-      scene(2, 'montage', 'Inside: an open floor, four speakers on stands', scenePic(2, 1), { approved: true }),
-      scene(3, 'montage', 'A hand touches the speaker’s glowing display', scenePic(3, 1), { approved: true }),
-      scene(4, 'montage', 'Paying: a phone held to the card reader', scenePic(4, 1), { approved: true }),
-      scene(5, 'montage', 'The TALVO bag handed across the counter', scenePic(5, 1), { approved: true, line: { speaker: 'shop_assistant', name: 'Shop assistant', text: 'Enjoy your mornings.' } }),
-      scene(6, 'montage', 'At home: the speaker on a shelf, morning light', scenePic(6, 1), { picture: { status: 'ready', url: scenePic(6, 2), small_url: scenePic(6, 2), note: null, versions: 2, history: [scenePic(6, 1)] } }),
+      scene(1, 'montage', 'Street at dusk, TALVO above the door', scenePic(1, 1), { seconds: 3, approved: true, line: { speaker: 'narrator', name: 'Narrator', text: 'Mornings start here.' } }),
+      scene(2, 'montage', 'Inside: an open floor, four speakers on stands', scenePic(2, 1), { seconds: 2, approved: true }),
+      scene(3, 'montage', 'A hand touches the speaker’s glowing display', scenePic(3, 1), { seconds: 1.5, join: 'flow', approved: true }),
+      scene(4, 'montage', 'Paying: a phone held to the card reader', scenePic(4, 1), { seconds: 2, approved: true }),
+      scene(5, 'montage', 'The TALVO bag handed across the counter', scenePic(5, 1), { seconds: 2.5, approved: true, line: { speaker: 'shop_assistant', name: 'Shop assistant', text: 'Enjoy your mornings.' } }),
+      scene(6, 'montage', 'At home: the speaker on a shelf, morning light', scenePic(6, 1), { seconds: 3, seconds_fixed: true, picture: { status: 'ready', url: scenePic(6, 2), small_url: scenePic(6, 2), note: null, versions: 2, history: [scenePic(6, 1)] } }),
       scene(7, 'screen', 'Close-up: TALVO, GOOD MORNING on the display', scenePic(7, 1), { seconds: 5,
         picture: { status: 'ready', url: scenePic(7, 1), small_url: scenePic(7, 1), end_url: poster('#141B2E', '#6E8BFF', 'GOOD MORNING'), note: null, versions: 1 }, line: { speaker: 'narrator', name: 'Narrator', text: 'TALVO. Your mornings, heard.' } }),
     ],
@@ -495,6 +496,13 @@ let cardN = 900;
 const cardOf = (kind, where, what, cost, over = {}) => ({
   id: `c_sample${++cardN}`, kind, where, what, cost, scene: null, status: 'offered', ...over,
 });
+const CUT_SAYS = {
+  fast: 'Cut it fast (short, even shots joined by hard cuts)',
+  story: 'Cut it story (each shot as long as its moment needs, about 2–8 s)',
+  flowing: 'Cut it flowing (few, long shots that flow into each other)',
+  freeform: 'Cut it freeform (you set every shot’s length and join)',
+};
+const cutCard = (key) => cardOf('cut_style', 'Cut style', CUT_SAYS[key], 'Nothing is drawn.', { value: key });
 let msgN = 800;
 const msgOf = (role, text, over = {}) => ({ id: `m_${++msgN}`, role, text, about_scene: null, cards: [], told: [], at: at(1), ...over });
 const sampleChats = () => ({
@@ -555,6 +563,23 @@ function sampleReply(ad, message, about = null) {
       : { text: `Here’s a fix for scene ${sc.n}. It keeps the picture and changes only what your note says.`,
         cards: [cardOf('picture_fix', `Scene ${sc.n} · picture`, `Fix: ${message}`, 'Changes this picture only. Free. Nothing is filmed.', { scene: sc.n, note: message })] };
   }
+  const shot = /\b(?:scene|shot)\s*(\d{1,2})\b(?:[^\d]*?(\d{1,2}(?:\.\d)?)\s*(?:s|sec|seconds?)\b)?/i.exec(message);
+  const wantsFlow = /\bflows?\b|\bno cut\b/i.test(message);
+  if (shot && (shot[2] || wantsFlow) && (ad.scenes || []).length) {
+    const sn = Number(shot[1]);
+    const t = { scene: sn };
+    if (shot[2]) t.seconds = Number(shot[2]);
+    if (wantsFlow) t.join = 'flow';
+    const said = [t.seconds != null ? `${t.seconds} s` : null, t.join === 'flow' ? 'flows on from the shot before' : null].filter(Boolean).join(', ');
+    return { text: `Scene ${sn} is set as you asked. The other shots are timed around it.`,
+      cards: [cardOf('timing', `Scene ${sn} · timing`, `Scene ${sn}: ${said}`, 'Nothing is drawn.', t)] };
+  }
+  const styleAsked = /\bcut (?:it )?(fast|story|flowing|freeform)\b|\b(fast|story|flowing|freeform) (?:cut|style)\b/i.exec(message);
+  if (styleAsked) {
+    const key = (styleAsked[1] || styleAsked[2]).toLowerCase();
+    return { text: `Cutting it ${key} changes only the timing. You can still set any shot yourself.`,
+      cards: [cutCard(key)] };
+  }
   const n = /\b(\d{1,2})\s*(?:s|sec|seconds?)\b/i.exec(message);
   if (n) {
     const value = Number(n[1]);
@@ -569,9 +594,9 @@ function sampleReply(ad, message, about = null) {
   if (!hasScenes(ad.script)) {
     return ad.door === 'story'
       ? { text: 'Here are your words set out as scenes. Nothing in them is changed.',
-        cards: [cardOf('script', 'Script · 6 scenes', 'Your words set out as six scenes, ready to plan', 'Changes the script only. Nothing is drawn.', { script: MARRO_SCENES })] }
-      : { text: 'Here is a plan around your picture: three scenes, ending on your photo as the label shot.',
-        cards: [cardOf('plan', 'Plan · 3 scenes', 'Café counter → hands and the bottle → your photo as the label shot', 'Changes the script only. Nothing is drawn.', { script: SOLVARI_PLAN })] };
+        cards: [cardOf('script', 'Script · 6 scenes', 'Your words set out as six scenes, ready to plan', 'Changes the script only. Nothing is drawn.', { script: MARRO_SCENES }), cutCard('story')] }
+      : { text: 'Here is a plan around your picture: three scenes, ending on your photo as the label shot. A quiet café suits shots that take their time, so I’d cut it **story**.',
+        cards: [cardOf('plan', 'Plan · 3 scenes', 'Café counter → hands and the bottle → your photo as the label shot', 'Changes the script only. Nothing is drawn.', { script: SOLVARI_PLAN }), cutCard('story')] };
   }
   return { text: 'That works with the scenes as they are. When you’re happy, plan the scenes: it’s free, and nothing is drawn until you say so.',
     told: ['I didn’t change any picture: there are none yet. Pictures come once the scenes are planned.'] };
@@ -595,7 +620,10 @@ function applyCard(ad, card) {
     case 'length':
       if (ad.locked) return fail(409, 'locked', 'The length is fixed once a concept is chosen or filming has begun.');
       ad.length = card.value; ad.film_seconds = card.value - ad.end_card_seconds;
+      if (ad.scenes.length) { timeByStyle(ad); reckon(ad); }
       return null;
+    case 'cut_style': return setCutStyle(ad, card.value);
+    case 'timing': return setShot(ad, card.scene, { seconds: card.seconds, join: card.join });
     case 'title': ad.title = card.value; return null;
     case 'look': ad.look = card.value; return null;
     case 'people': ad.people = card.value; return null;
@@ -801,8 +829,10 @@ const talkRoutes = {
       const what = lines[0].replace(/^\s*VISUAL:\s*/, '').trim();
       const spoken = lines.slice(1).map((l) => /^([A-Z][A-Z ]+?)(?: \(V\.O\.\))?:\s*(.+)$/.exec(l.trim())).find(Boolean);
       const label = /^close-up/i.test(what);
+      const asked = /\((\d+(?:\.\d)?)\s*s\)\s*$/.exec(what);   // freeform: "(8 s)" at the end of the VISUAL line
       return {
-        n: i + 1, kind: label ? 'label' : 'montage', what, seconds: label ? 4 : each,
+        n: i + 1, kind: label ? 'label' : 'montage', what: asked ? what.slice(0, asked.index).trim() : what, seconds: asked ? Number(asked[1]) : label ? 4 : each,
+        join: 'cut', seconds_fixed: !!asked,
         line: spoken ? { speaker: spoken[1].toLowerCase().replace(/ /g, '_'), name: spoken[1][0] + spoken[1].slice(1).toLowerCase(), text: spoken[2] } : null,
         picture: before.has(what) ? before.get(what).picture : { status: 'waiting', url: null, small_url: null, note: null, versions: 0 },
         approved: before.has(what) ? before.get(what).approved : false, clip: { status: 'waiting', url: null, reason: null },
@@ -810,6 +840,9 @@ const talkRoutes = {
     });
     ad.stage = ad.scenes.every((sc) => sc.picture.status === 'ready') ? 'scene_review' : 'scenes_planned';
     ad.scenes_stale = false;
+    timeByStyle(ad, { force: true });
+    joinByStyle(ad);
+    if (cutOf(ad) === 'freeform') ad.scenes.forEach((sc) => { sc.seconds_fixed = true; });
     reckon(ad);
     ad.check = checkFor(ad);
     ad.updated_at = new Date().toISOString();
@@ -1198,9 +1231,90 @@ function reckon(ad) {
     if (notApproved) blockers.push(`${notApproved} scene${notApproved > 1 ? 's are' : ' is'} not approved yet.`);
   }
   const speakers = new Set(S.filter((sc) => sc.line).map((sc) => sc.line.speaker)).size;
+  // the cuts contract of 16 Dec: what the shots add up to, the most the film may run, and notes
+  const planned = tenth(S.reduce((t, sc) => t + (Number(sc.seconds) || 0), 0));
+  const most = ad.film_seconds + LENGTH_ALLOWANCE;
+  const notesOut = [];
+  if (S.length && planned > ad.film_seconds && planned <= most) {
+    notesOut.push(`The shots add up to ${planned} s, ${tenth(planned - ad.film_seconds)} s past the ${ad.film_seconds} s planned. That is allowed when the story needs it.`);
+  } else if (S.length && planned < ad.film_seconds) {
+    notesOut.push(`The shots add up to ${planned} s, ${tenth(ad.film_seconds - planned)} s short of the ${ad.film_seconds} s planned. The advert is that much shorter.`);
+  }
+  parts.forEach((c) => {
+    const first = S.find((x) => x.n === c[0]);
+    if (first && first.join === 'flow') notesOut.push(`Scene ${first.n} is set to flow on, but the shots before it fill one filming call, so it starts with a cut.`);
+  });
+  if (S.length && planned > most && !['shot', 'finishing', 'finished'].includes(ad.stage)) {
+    blockers.push(`The shots add up to ${planned} s. This advert can run at most ${most} s of film, so shorten a shot by ${tenth(planned - most)} s.`);
+  }
   ad.estimate = { credits: null, film_seconds: ad.film_seconds, shoot_seconds: shoot, calls, shot_seconds: shot, end_card_seconds: ad.end_card_seconds,
-    speakers, lines: S.filter((sc) => sc.line).length, can_shoot: blockers.length === 0, blockers };
+    speakers, lines: S.filter((sc) => sc.line).length, can_shoot: blockers.length === 0, blockers,
+    planned_seconds: planned, max_film_seconds: most, timing_notes: notesOut };
   return ad.estimate;
+}
+
+// ── cut style and shot timing, as the server does it (ADS_CUTS_CONTRACT_2026-12-16) ──
+const CUTS = ['fast', 'story', 'flowing', 'freeform'];
+const LENGTH_ALLOWANCE = 5;    // the most film: film seconds plus this (17 for a 15 s advert)
+const tenth = (v) => Math.round(v * 10) / 10;
+const stillShot = (sc) => sc.kind === 'label' || sc.kind === 'screen';
+const flowOk = (S, i) => i > 0 && !!S[i] && !stillShot(S[i]) && !stillShot(S[i - 1]);
+const cutOf = (ad) => (CUTS.includes(ad.cut_style) ? ad.cut_style : 'fast');
+const busyWords = (sc) => String(sc.what || '').split(/\s+/).length + (sc.line && sc.line.text ? String(sc.line.text).split(/\s+/).length * 2 : 0);
+// The style's own lengths. Shots the user set keep theirs; the other moments share the rest.
+// Freeform moves nothing (unless forced, when it is planned and a shot has no length yet).
+function timeByStyle(ad, { force = false } = {}) {
+  const S = ad.scenes || [];
+  const style = cutOf(ad);
+  if (style === 'freeform' && !force) return;
+  S.forEach((sc) => { if (stillShot(sc) && !sc.seconds_fixed) sc.seconds = 4; });
+  const free = S.filter((sc) => !stillShot(sc) && !sc.seconds_fixed);
+  if (!free.length) return;
+  const taken = S.filter((sc) => !free.includes(sc)).reduce((t, sc) => t + (Number(sc.seconds) || 0), 0);
+  const rest = Math.max(free.length * 1.5, ad.film_seconds - taken);
+  if (style === 'story') {
+    const total = free.reduce((t, sc) => t + busyWords(sc), 0);
+    free.forEach((sc) => { sc.seconds = tenth(Math.min(8, Math.max(Math.min(2, rest / free.length), (rest * busyWords(sc)) / total))); });
+  } else {
+    const each = Math.min(15, Math.max(1.5, tenth(rest / free.length)));
+    free.forEach((sc) => { sc.seconds = each; });
+  }
+}
+// The style's own joins: flowing flows on wherever it can; fast and story cut.
+function joinByStyle(ad) {
+  const S = ad.scenes || [];
+  S.forEach((sc, i) => { sc.join = cutOf(ad) === 'flowing' && flowOk(S, i) ? 'flow' : 'cut'; });
+}
+function setCutStyle(ad, style) {
+  if (!CUTS.includes(style)) return fail(400, 'bad_cut_style', 'That isn’t one of the cut styles: fast, story, flowing or freeform.');
+  if (filmingBegun(ad)) return fail(409, 'locked', 'How the advert is cut is fixed once filming has begun.');
+  ad.cut_style = style; ad.cut_style_chosen = true;
+  if (style === 'freeform') (ad.scenes || []).forEach((sc) => { sc.seconds_fixed = true; });
+  else {
+    (ad.scenes || []).forEach((sc) => { sc.seconds_fixed = false; });
+    timeByStyle(ad); joinByStyle(ad);
+  }
+  if ((ad.scenes || []).length) reckon(ad);
+  return null;
+}
+function setShot(ad, n, { seconds, join } = {}) {
+  if (filmingBegun(ad)) return fail(409, 'locked', 'The scenes are fixed once filming has begun.');
+  const S = ad.scenes || [];
+  const i = S.findIndex((x) => x.n === Number(n));
+  if (i < 0) return fail(404, 'not_found', 'That scene isn’t in this advert.');
+  const sc = S[i];
+  if (seconds == null && join == null) return fail(400, 'bad_timing', 'Send the shot’s seconds, its join, or both.');
+  if (seconds != null) {
+    const [lo, hi] = stillShot(sc) ? [4, 15] : [1.5, 15];
+    const v = Number(seconds);
+    if (!Number.isFinite(v) || v < lo || v > hi) return fail(400, 'bad_seconds', `${stillShot(sc) ? 'A label or screen shot' : 'A moment'} can be ${lo} to ${hi} seconds long.`);
+  }
+  if (join != null && !['cut', 'flow'].includes(join)) return fail(400, 'bad_join', 'A join is a cut or a flow.');
+  if (join === 'flow' && !flowOk(S, i)) return fail(409, 'cannot_flow', 'Only a moment that follows another moment can flow on from it.');
+  if (seconds != null) { sc.seconds = tenth(Number(seconds)); sc.seconds_fixed = true; timeByStyle(ad); }
+  if (join != null) sc.join = join;
+  reckon(ad);
+  return null;
 }
 const creditsFor = (ad) => reckon(ad).shoot_seconds * 12;
 // Draw the pictures one at a time, as the server does; a stopped job leaves the rest.
@@ -1476,6 +1590,34 @@ const boardRoutes = {
     reckon(ad);
     return later({ ad });
   },
+  cutStyle: (id, style) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    const refused = setCutStyle(ad, style);
+    if (refused) return refused;
+    ad.updated_at = new Date().toISOString();
+    return later({ ad });
+  },
+  sceneTiming: (id, n, body = {}) => {
+    const ad = find(id);
+    const bad = notStudio(ad);
+    if (bad) return bad;
+    const refused = setShot(ad, n, body);
+    if (refused) return refused;
+    ad.updated_at = new Date().toISOString();
+    return later({ ad });
+  },
+  retime: (id) => {
+    const ad = find(id);
+    const bad = boardGuard(ad);
+    if (bad) return bad;
+    if (!(ad.scenes || []).length) return fail(409, 'not_ready', 'Plan the scenes first.');
+    ad.scenes.forEach((sc) => { sc.seconds_fixed = false; });
+    timeByStyle(ad, { force: true }); joinByStyle(ad);
+    reckon(ad);
+    return later({ ad });
+  },
   estimate: (id) => {
     const ad = find(id);
     if (!ad) return fail(404, 'not_found', 'That advert could not be found.');
@@ -1563,6 +1705,7 @@ const routes = {
       return fail(409, 'locked', 'The length, frame and look are fixed once shooting has begun.');
     }
     ['title', 'length', 'ratio', 'look'].forEach((k) => { if (k in body) ad[k] = body[k]; });
+    if ('length' in body) { ad.film_seconds = ad.length - ad.end_card_seconds; if (ad.scenes.length) { timeByStyle(ad); reckon(ad); } }
     ad.updated_at = new Date().toISOString();
     return later({ ad });
   },

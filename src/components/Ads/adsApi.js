@@ -210,6 +210,17 @@ export const adsFixScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scen
 export const adsRedrawScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scenes/${n}/redraw`, note ? { note } : {}, { timeout: QUEUE_TIMEOUT }).then(data), 'redraw', id, n, note);
 export const adsUndoScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/undo`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'undo', id, n);
 // { estimate } with credits filled in (elsewhere `credits` is null)
+// Cut style and shot timing (ADS_CUTS_CONTRACT_2026-12-16, section 2). Each answers { ad }, with
+// the other shots already re-timed. Timing may change while pictures are drawn.
+export const adsCutStyle = (id, style) => pick(() => api.put(`/ads/${id}/cut-style`, { style }, { timeout: QUEUE_TIMEOUT }).then(data), 'cutStyle', id, style);
+export const adsSceneTiming = (id, n, { seconds, join } = {}) => {
+  const body = {};
+  if (seconds != null) body.seconds = seconds;
+  if (join != null) body.join = join;
+  return pick(() => api.patch(`/ads/${id}/scenes/${n}`, body, { timeout: QUEUE_TIMEOUT }).then(data), 'sceneTiming', id, n, body);
+};
+export const adsRetime = (id) => pick(() => api.post(`/ads/${id}/scenes/retime`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'retime', id);
+
 export const adsEstimate = (id) => pick(() => api.get(`/ads/${id}/estimate`).then(data), 'estimate', id);
 
 // ── 8–9. shoot, and a new take of one scene ──
@@ -353,6 +364,11 @@ const BY_CODE = {
   bad_file: 'That file is empty, or isn’t really the kind of file its name says.',
   bad_role: 'Choose what the picture is: product, place, logo, brand look or idea.',
   storage_failed: 'The file couldn’t be stored just now. Please try again.',
+  bad_cut_style: 'That isn’t one of the cut styles: Fast, Story, Flowing or Freeform.',
+  bad_seconds: 'A moment can be 1.5 to 15 seconds long, and a label or screen shot 4 to 15.',
+  bad_join: 'A shot either cuts or flows on from the one before.',
+  cannot_flow: 'Only a moment that follows another moment can flow on from it.',
+  bad_timing: 'Say how long the shot should be, or how it joins the one before.',
 };
 export function adsError(e, fallback = 'Something went wrong. Please try again.') {
   const status = e && e.response && e.response.status;

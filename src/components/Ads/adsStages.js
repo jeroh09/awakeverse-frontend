@@ -121,9 +121,12 @@ export const filmingBegun = (ad) => !!ad && ['shooting', 'shot', 'finishing', 'f
 // Filmed: the advert has its film (a new take or a finish may follow).
 export const filmed = (ad) => !!ad && ['shot', 'finishing', 'finished'].includes(ad.stage);
 
-// How the scenes are cut into video calls (contract section 8): each run of montage moments is one
-// call of at most 15 s and 8 pictures; each label or screen shot is a call of its own. A new take
-// of a scene films its whole call again. → [[n, …], …] in order.
+// How the scenes are cut into video calls (contract section 8, and the cuts contract of 16 Dec,
+// section 5): shots go into calls of at most 15 s and 8 pictures, and a shot is never split. Each
+// label or screen shot is a call of its own. A run of shots that flow on from each other
+// (join: "flow") stays in one call when it fits, because a call is where one unbroken camera move
+// can happen; a chain too long for one call breaks where it must. A new take of a scene films its
+// whole call again. → [[n, …], …] in order.
 export const CALL_SECONDS = 15;
 export const CALL_PICTURES = 8;
 export function callsOf(scenes) {
@@ -131,11 +134,27 @@ export function callsOf(scenes) {
   let run = [];
   let secs = 0;
   const close = () => { if (run.length) calls.push(run); run = []; secs = 0; };
-  (scenes || []).forEach((sc) => {
-    if (sc.kind === 'label' || sc.kind === 'screen') { close(); calls.push([sc.n]); return; }
-    const s = Number(sc.seconds) || 0;
-    if (run.length && (secs + s > CALL_SECONDS || run.length >= CALL_PICTURES)) close();
-    run.push(sc.n); secs += s;
+  const list = scenes || [];
+  // the chains: a moment and the moments that flow on from it
+  const chains = [];
+  list.forEach((sc) => {
+    if (sc.kind === 'label' || sc.kind === 'screen') { chains.push({ still: true, shots: [sc] }); return; }
+    const last = chains[chains.length - 1];
+    if (sc.join === 'flow' && last && !last.still) last.shots.push(sc);
+    else chains.push({ still: false, shots: [sc] });
+  });
+  const secsOf = (sh) => sh.reduce((t, sc) => t + (Number(sc.seconds) || 0), 0);
+  chains.forEach((ch) => {
+    if (ch.still) { close(); calls.push([ch.shots[0].n]); return; }
+    const s = secsOf(ch.shots);
+    // a whole chain that doesn't fit after the shots before it starts a call of its own
+    if (run.length && (secs + s > CALL_SECONDS || run.length + ch.shots.length > CALL_PICTURES)
+        && s <= CALL_SECONDS && ch.shots.length <= CALL_PICTURES) close();
+    ch.shots.forEach((sc) => {
+      const one = Number(sc.seconds) || 0;
+      if (run.length && (secs + one > CALL_SECONDS || run.length >= CALL_PICTURES)) close();
+      run.push(sc.n); secs += one;
+    });
   });
   close();
   return calls;
@@ -150,3 +169,33 @@ export function scenesSaid(list) {
   if (run) return `scenes ${ns[0]}–${ns[ns.length - 1]}`;
   return `scenes ${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`;
 }
+
+// ── cut style and shot timing (the cuts contract of 16 Dec) ──
+// The four ways an advert can be cut, with the owner's one-line descriptions.
+export const CUT_STYLES = [
+  { key: 'fast', label: 'Fast', says: 'Short, even shots joined by hard cuts.' },
+  { key: 'story', label: 'Story', says: 'Each shot lasts as long as its moment needs, about 2–8 s, and cuts where a moment ends.' },
+  { key: 'flowing', label: 'Flowing', says: 'Few, long shots. Where it can, one shot flows into the next as one camera move.' },
+  { key: 'freeform', label: 'Freeform', says: 'You set every shot’s length and how it joins the one before.' },
+];
+export const cutStyleOf = (ad) => (ad && CUT_STYLES.some((c) => c.key === ad.cut_style) ? ad.cut_style : 'fast');
+export const cutStyleLabel = (ad) => {
+  const c = CUT_STYLES.find((x) => x.key === cutStyleOf(ad));
+  return ad && ad.cut_style_chosen === false && c.key === 'fast' ? 'Fast (default)' : c.label;
+};
+// How long a shot may be (PATCH …/scenes/<n>: 1.5–15 for a moment, 4–15 for a label or screen shot).
+export const isStill = (sc) => !!sc && (sc.kind === 'label' || sc.kind === 'screen');
+export const secondsRange = (sc) => (isStill(sc) ? [4, 15] : [1.5, 15]);
+// Only a moment that follows another moment can flow on (otherwise the server says cannot_flow):
+// never the first shot, a label or screen shot, or the shot right after one.
+export function canFlow(scenes, i) {
+  const list = scenes || [];
+  return i > 0 && !!list[i] && !isStill(list[i]) && !isStill(list[i - 1]);
+}
+// "2.5 s", "8 s": one decimal at most, none when it is whole.
+export const secs = (v) => `${Math.round((Number(v) || 0) * 10) / 10} s`;
+export const plannedOf = (ad) => {
+  const est = (ad && ad.estimate) || {};
+  if (typeof est.planned_seconds === 'number') return est.planned_seconds;
+  return Math.round(((ad && ad.scenes) || []).reduce((t, sc) => t + (Number(sc.seconds) || 0), 0) * 10) / 10;
+};

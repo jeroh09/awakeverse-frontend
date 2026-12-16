@@ -12,6 +12,9 @@
 // the chat included. Only the user puts one on a scene: drag it onto a card, or "Use on scene N".
 // A picture with people in it is repainted painterly first (202): it shows Repainting… and lands
 // on its scene when done.
+// How it's cut (cuts contract, 16 Dec): the cut style and the timeline strip sit above the wall
+// (CutBar); each card has its seconds, edited in place, and a card that can flow on from the one
+// before has a join toggle (cut ✂ / flow ↝) on its left edge.
 
 import React, { useState } from 'react';
 import AdsSheet from './AdsSheet';
@@ -21,12 +24,13 @@ import { filmed as isFilmed, filmingBegun } from './adsStages';
 import { KIND, SceneClip, ScenePicture, drawingNow, keptUntil } from './SceneParts';
 import SceneSheet from './SceneSheet';
 import ShootDock from './ShootDock';
+import CutBar, { JoinToggle, ShotSeconds, setTiming } from './CutParts';
 import useAdChange from './useAdChange';
 
 const TRAY_DRAG = 'application/x-ads-upload';   // a tray picture being dragged onto a scene card
 const CLIP_SAYS = { filming: 'Filming…', ready: 'Filmed', failed: 'Not filmed', refused: 'Not filmed' };
 
-function SceneCard({ ad, sc, locked, busy, note, onOpen, onApprove, onUnapprove, onDraw, onTake, onDropPicture = null }) {
+function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, onTime, onApprove, onUnapprove, onDraw, onTake, onDropPicture = null }) {
   const [over, setOver] = useState(false);
   const p = sc.picture || {};
   const done = isFilmed(ad);
@@ -35,51 +39,57 @@ function SceneCard({ ad, sc, locked, busy, note, onOpen, onApprove, onUnapprove,
   const drawing = drawingNow(ad);
   const clip = sc.clip || {};
   return (
-    <div className={`ads-sb-card${sc.approved ? ' is-ok' : ''}${p.status === 'failed' ? ' is-warn' : ''}${over ? ' is-drop' : ''}`}
-         onDragOver={onDropPicture ? (e) => { if (Array.from(e.dataTransfer.types || []).includes(TRAY_DRAG)) { e.preventDefault(); setOver(true); } } : undefined}
-         onDragLeave={onDropPicture ? () => setOver(false) : undefined}
-         onDrop={onDropPicture ? (e) => { const uid = e.dataTransfer.getData(TRAY_DRAG); setOver(false); if (uid) { e.preventDefault(); onDropPicture(uid, sc.n); } } : undefined}>
-      <button type="button" className="ads-sb-thumb" onClick={() => onOpen(sc.n)} aria-label={`Open scene ${sc.n}`}>
-        {done || clip.status === 'ready' ? <SceneClip sc={sc} /> : <ScenePicture sc={sc} />}
-        <span className="ads-sb-n">{sc.n}</span>
-        <span className={`ads-sb-kind tone-${kind.tone}`}>{kind.label}</span>
-        {sc.approved && <span className="ads-sb-seal" aria-label="Approved"><b aria-hidden="true">✓</b><span aria-hidden="true">Approved</span></span>}
-        {p.versions > 1 && <span className="ads-sb-drawn">Drawn {p.versions}×</span>}
-      </button>
-      <div className="ads-sb-body">
-        <p className="ads-sb-what" title={sc.what}>{sc.what}</p>
-        {sc.line && sc.line.text && (
-          <div className="ads-sb-line"><b>{sc.line.name || sc.line.speaker}</b>{sc.line.text}</div>
-        )}
-        {clip.reason && <span className="ads-sb-note">{clip.reason}</span>}
-        {locked ? (
-          <div className="ads-sb-acts is-filmed">
-            {clip.status && clip.status !== 'waiting'
-              ? <span className={`ads-sb-clip is-${clip.status}`}>{CLIP_SAYS[clip.status] || clip.status}</span>
-              : <span className="ads-sb-clip">Waiting to be filmed</span>}
-            {done && clip.status !== 'filming' && (
-              <button type="button" className="ads-sb-act ads-sb-take" onClick={() => onTake(sc.n)} disabled={!(ad.reshoots_left > 0)}>New take</button>
-            )}
+    <div className="ads-sb-cell">
+      <JoinToggle ad={ad} i={i} locked={locked} busy={timeBusy} onSet={onTime} />
+      <div className={`ads-sb-card${sc.approved ? ' is-ok' : ''}${p.status === 'failed' ? ' is-warn' : ''}${over ? ' is-drop' : ''}`}
+           onDragOver={onDropPicture ? (e) => { if (Array.from(e.dataTransfer.types || []).includes(TRAY_DRAG)) { e.preventDefault(); setOver(true); } } : undefined}
+           onDragLeave={onDropPicture ? () => setOver(false) : undefined}
+           onDrop={onDropPicture ? (e) => { const uid = e.dataTransfer.getData(TRAY_DRAG); setOver(false); if (uid) { e.preventDefault(); onDropPicture(uid, sc.n); } } : undefined}>
+        <button type="button" className="ads-sb-thumb" onClick={() => onOpen(sc.n)} aria-label={`Open scene ${sc.n}`}>
+          {done || clip.status === 'ready' ? <SceneClip sc={sc} /> : <ScenePicture sc={sc} />}
+          <span className="ads-sb-n">{sc.n}</span>
+          <span className={`ads-sb-kind tone-${kind.tone}`}>{kind.label}</span>
+          {sc.approved && <span className="ads-sb-seal" aria-label="Approved"><b aria-hidden="true">✓</b><span aria-hidden="true">Approved</span></span>}
+          {p.versions > 1 && <span className="ads-sb-drawn">Drawn {p.versions}×</span>}
+        </button>
+        <div className="ads-sb-body">
+          <div className="ads-sb-whatrow">
+            <p className="ads-sb-what" title={sc.what}>{sc.what}</p>
+            <ShotSeconds ad={ad} sc={sc} locked={locked} busy={timeBusy} onSet={onTime} />
           </div>
-        ) : (
-          <div className="ads-sb-acts">
-            {ready && !sc.approved && (
-              <button type="button" className="ads-sb-act is-ok" disabled={busy} onClick={() => onApprove(sc.n)}>Approve</button>
-            )}
-            {ready && sc.approved && (
-              <button type="button" className="ads-sb-act" disabled={busy} onClick={() => onUnapprove(sc.n)}>Not yet</button>
-            )}
-            {ready && <button type="button" className="ads-sb-act" onClick={() => onOpen(sc.n)}>Fix</button>}
-            {(p.status === 'waiting' || (p.status === 'failed' && !p.url)) && (
-              <button type="button" className="ads-sb-act" disabled={busy || drawing || ad.scenes_stale} onClick={() => onDraw(sc.n)}>
-                {p.status === 'failed' ? 'Draw again' : 'Draw this one'}
-              </button>
-            )}
-            {p.status === 'failed' && p.url && <button type="button" className="ads-sb-act" onClick={() => onOpen(sc.n)}>Look</button>}
-            {p.status === 'drawing' && <span className="ads-sb-wait">Drawing…</span>}
-          </div>
-        )}
-        {note && <span className="ads-sb-note" role="alert">{note}</span>}
+          {sc.line && sc.line.text && (
+            <div className="ads-sb-line"><b>{sc.line.name || sc.line.speaker}</b>{sc.line.text}</div>
+          )}
+          {clip.reason && <span className="ads-sb-note">{clip.reason}</span>}
+          {locked ? (
+            <div className="ads-sb-acts is-filmed">
+              {clip.status && clip.status !== 'waiting'
+                ? <span className={`ads-sb-clip is-${clip.status}`}>{CLIP_SAYS[clip.status] || clip.status}</span>
+                : <span className="ads-sb-clip">Waiting to be filmed</span>}
+              {done && clip.status !== 'filming' && (
+                <button type="button" className="ads-sb-act ads-sb-take" onClick={() => onTake(sc.n)} disabled={!(ad.reshoots_left > 0)}>New take</button>
+              )}
+            </div>
+          ) : (
+            <div className="ads-sb-acts">
+              {ready && !sc.approved && (
+                <button type="button" className="ads-sb-act is-ok" disabled={busy} onClick={() => onApprove(sc.n)}>Approve</button>
+              )}
+              {ready && sc.approved && (
+                <button type="button" className="ads-sb-act" disabled={busy} onClick={() => onUnapprove(sc.n)}>Not yet</button>
+              )}
+              {ready && <button type="button" className="ads-sb-act" onClick={() => onOpen(sc.n)}>Fix</button>}
+              {(p.status === 'waiting' || (p.status === 'failed' && !p.url)) && (
+                <button type="button" className="ads-sb-act" disabled={busy || drawing || ad.scenes_stale} onClick={() => onDraw(sc.n)}>
+                  {p.status === 'failed' ? 'Draw again' : 'Draw this one'}
+                </button>
+              )}
+              {p.status === 'failed' && p.url && <button type="button" className="ads-sb-act" onClick={() => onOpen(sc.n)}>Look</button>}
+              {p.status === 'drawing' && <span className="ads-sb-wait">Drawing…</span>}
+            </div>
+          )}
+          {note && <span className="ads-sb-note" role="alert">{note}</span>}
+        </div>
       </div>
     </div>
   );
@@ -156,6 +166,7 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
   const [take, setTake] = useState(false);  // opened for a new take
   const [film, setFilm] = useState(false);  // the whole film, playing
   const { busy, notes, run } = useAdChange(setAd);
+  const time = setTiming(run, ad);
   const scenes = ad.scenes || [];
   const locked = filmingBegun(ad);
   const drawing = drawingNow(ad);
@@ -226,13 +237,15 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
       {!locked && scenes.length > 0 && (
         <PictureTray ad={ad} scenes={scenes} disabled={trayOff} busy={busy} note={(uid) => notes[`put${uid}`]} onPlace={place} />
       )}
+      {scenes.length > 0 && <CutBar ad={ad} setAd={setAd} locked={locked} />}
       {scenes.length === 0
         ? <div className="ads-place"><b>No scenes yet</b><span>Plan the scenes from the chat or the script first.</span></div>
         : (
           <div className="ads-sb-wall">
-            {scenes.map((sc) => (
-              <SceneCard key={sc.n} ad={ad} sc={sc} locked={locked} busy={busy === `sc${sc.n}` || busy === `draw${sc.n}`}
-                         note={notes[`sc${sc.n}`] || notes[`draw${sc.n}`]} onOpen={(n) => openScene(n)} onTake={(n) => openScene(n, true)}
+            {scenes.map((sc, i) => (
+              <SceneCard key={sc.n} ad={ad} sc={sc} i={i} locked={locked} busy={busy === `sc${sc.n}` || busy === `draw${sc.n}`}
+                         timeBusy={!!busy && /^time/.test(busy)} onTime={time}
+                         note={notes[`sc${sc.n}`] || notes[`draw${sc.n}`] || notes[`time${sc.n}`]} onOpen={(n) => openScene(n)} onTake={(n) => openScene(n, true)}
                          onApprove={approve} onUnapprove={unapprove} onDraw={(n) => draw([n])}
                          onDropPicture={trayOff ? null : place} />
             ))}
