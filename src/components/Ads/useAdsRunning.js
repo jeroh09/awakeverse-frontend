@@ -105,6 +105,7 @@ export default function useAdsRunning({ enabled = true } = {}) {
 
   const noteEnded = useCallback(async (gone) => {
     for (const prev of gone) {
+      if (!Number.isInteger(Number(prev && prev.id)) || prev.id === null) continue;
       let ad = null;
       try { const r = await adsGet(prev.id); ad = r && r.ad; } catch (_) { ad = null; }
       const end = endingOf(ad, prev);
@@ -121,7 +122,8 @@ export default function useAdsRunning({ enabled = true } = {}) {
     try {
       const r = await adsRunning();
       if (!live.current) return;
-      const list = Array.isArray(r && r.ads) ? r.ads : [];
+      // Only items with a whole-number id: anything else could never be opened (and would ask for /ads/undefined).
+      const list = (Array.isArray(r && r.ads) ? r.ads : []).filter((x) => x && Number.isInteger(Number(x.id)) && x.id !== null);
       const now = new Map(list.map((x) => [x.id, x]));
       const gone = [...last.current.values()].filter((x) => !now.has(x.id));
       last.current = now;
