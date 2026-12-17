@@ -81,7 +81,7 @@ describe('the assistant', () => {
     const card = within(panel).getByText('Make it 10 s', { selector: '.ads-as-cx' }).closest('.ads-as-card');
     fireEvent.click(within(card).getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(within(card).getByText('✓ Applied')).toBeTruthy());
-    await waitFor(() => expect(screen.getByText('10 s')).toBeTruthy());   // the header shows the new length
+    await waitFor(() => expect(document.querySelector('.ads-cmd-det').textContent).toMatch(/· 10 s ·/));   // the bar shows the new length
   });
 
   test('a suggestion is sent as a message', async () => {

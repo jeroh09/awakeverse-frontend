@@ -34,6 +34,7 @@ import './components/LauncherOverlay/LauncherOverlay.css';
 import './styles.css';
 import { ADS_UI_ON } from './components/Ads/adsConfig';
 import useAdsAvailable from './components/Ads/useAdsAvailable';
+import AdsRunningBar from './components/Ads/AdsRunningBar';
 
 // Ads (Ad studio): loaded only when it is opened, so with Ads off or unused none of its code, CSS
 // or fonts load. ADS_UI_ON false → this file behaves exactly as before.
@@ -72,7 +73,8 @@ export default function ChatApp() {
     activeChatCharacter,
     setActiveChatCharacter,
     activePodcastContext,
-    setActivePodcastContext
+    setActivePodcastContext,
+    activePodcastRender
   } = useAppView();
 
   const {
@@ -548,6 +550,15 @@ export default function ChatApp() {
       {/* Universal render-status pill — visible regardless of currentView,
           suppressed only while already on Podcast Studio itself. */}
       <PodcastRenderPill />
+
+      {/* Adverts being drawn, filmed or finished: on every view; pressing one opens that advert in
+          Ads. It leaves out the advert already on screen. Hidden for accounts without Ads. */}
+      {ADS_UI_ON && adsAvail.status === 'on' && (
+        <AdsRunningBar
+          onOpen={() => { if (currentView !== VIEW_STATES.ADS) switchView(VIEW_STATES.ADS); }}
+          abovePill={!!activePodcastRender && currentView !== VIEW_STATES.PODCAST_STUDIO /* the podcast pill shows then */}
+        />
+      )}
     </div>
   );
 }

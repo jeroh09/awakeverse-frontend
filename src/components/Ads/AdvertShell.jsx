@@ -18,48 +18,19 @@
 // 16 Dec: hidden on the advert pages as in Film mode, still shown on Your adverts, Start and Brand kit).
 
 import React, { useEffect, useState } from 'react';
-import AdBrand from './AdBrand';
 import AssistantPanel from './AssistantPanel';
-import DeleteAdSheet from './DeleteAdSheet';
+import { AdTrack, BarSlot, PageBar, StepMenu } from './CommandBar';
 import FinishView from './FinishView';
 import IdeaTalk from './IdeaTalk';
 import PictureTalk from './PictureTalk';
 import SceneBoard from './SceneBoard';
 import StoryTalk from './StoryTalk';
-import { BOARD, DOOR_LABEL, FINISH, STEPS, TALK, jobTold, metaOf, placeOf, trackAt } from './adsStages';
+import { BOARD, FINISH, TALK, jobTold, placeOf } from './adsStages';
 import useAd from './useAd';
 import useAdChat from './useAdChat';
 import { WatchPanel } from './WatchOnly';
 
-export function AdTrack({ ad, view = null, onOpen = null }) {
-  const at = trackAt(ad);
-  const place = placeOf(ad);
-  const shown = view || place;
-  const on = shown === FINISH ? 'fin' : shown === BOARD ? (at >= 3 ? 'shoot' : 'pics') : 'talk';
-  // Once filmed, the board (Pictures, Shoot) and the finish can be opened from the track.
-  const opens = (key) => !!onOpen && place === FINISH && ['pics', 'shoot', 'fin'].includes(key);
-  return (
-    <nav className="ads-track" aria-label="Where this advert is">
-      {STEPS.map((s, i) => {
-        const n = i + 1;
-        const state = n < at ? 'done' : n === at ? 'now' : 'todo';
-        const cls = `is-${state} tone-${s.tone}${s.key === on ? ' is-on' : ''}`;
-        const inner = <><i />{state === 'done' ? '✓ ' : ''}{s.label}</>;
-        if (opens(s.key)) {
-          return (
-            <button key={s.key} type="button" className={`${cls} ads-track-open`} aria-current={s.key === on ? 'step' : undefined}
-                    onClick={() => onOpen(s.key === 'fin' ? FINISH : BOARD)}>{inner}</button>
-          );
-        }
-        return (
-          <span key={s.key} className={cls} title={state === 'todo' ? s.todo : undefined} aria-current={s.key === on ? 'step' : undefined}>
-            {inner}
-          </span>
-        );
-      })}
-    </nav>
-  );
-}
+export { AdTrack };   // it lives in CommandBar.jsx now, with the bar's Step menu
 
 const PLACE_WORDS = {
   talk: { idea: 'The idea door goes here: the brief, the look, three ideas and the script.',
@@ -79,7 +50,7 @@ const boardShown = (ad, view) => hasBoard(ad) || (!!ad && ad.studio !== false &&
 
 export const ADVERT_OPEN_CLASS = 'ads-advert-open';
 
-export default function AdvertShell({ id, onBack, onKit = () => {}, onDeleted = () => {} }) {
+export default function AdvertShell({ id, onBack, onKit = () => {} }) {
   const { ad, error, setAd, refresh } = useAd(id);
   useEffect(() => {
     document.body.classList.add(ADVERT_OPEN_CLASS);
@@ -91,8 +62,9 @@ export default function AdvertShell({ id, onBack, onKit = () => {}, onDeleted = 
   const [tab, setTab] = useState('chat');          // the assistant's tab
   const [about, setAbout] = useState(null);         // the scene the next message is about
   const [brandTold, setBrandTold] = useState([]);   // what copying a brand kit said
-  const [deleting, setDeleting] = useState(false);  // asking "Delete this advert?"
-  useEffect(() => { setPlanTold([]); setTab('chat'); setAbout(null); setView(null); setBrandTold([]); }, [id]);
+  const [menu, setMenu] = useState(null);           // the bar's open menu (talk and finish)
+  const [slot, setSlot] = useState(null);           // the end of the talk bar, where Plan the scenes goes
+  useEffect(() => { setPlanTold([]); setTab('chat'); setAbout(null); setView(null); setBrandTold([]); setMenu(null); }, [id]);
 
   if (error && !ad) {
     return (
@@ -105,22 +77,10 @@ export default function AdvertShell({ id, onBack, onKit = () => {}, onDeleted = 
   }
   if (!ad) return <div className="ads-pagewrap"><p className="ads-dim">Opening the advert…</p></div>;
 
-  // Back on the left, Delete advert on the right (it asks first: DeleteAdSheet).
-  const top = (
-    <div className="ads-adtop">
-      <button type="button" className="ads-back" onClick={onBack}>← Your adverts</button>
-      <button type="button" className="ads-link ads-adtop-del" onClick={() => setDeleting(true)}>Delete advert</button>
-      {deleting && <DeleteAdSheet ad={ad} onClose={() => setDeleting(false)} onDeleted={onDeleted} />}
-    </div>
-  );
-
   if (ad.studio === false) {
     return (
       <div className="ads-pagewrap ads-advert">
-        <div className="ads-adhead">
-          {top}
-          <div><h1>{ad.title || 'Old advert'}</h1></div>
-        </div>
+        <h1 className="ads-adname">{ad.title || 'Old advert'}</h1>
         <WatchPanel ad={ad} />
       </div>
     );
@@ -147,20 +107,14 @@ export default function AdvertShell({ id, onBack, onKit = () => {}, onDeleted = 
       )}
     </>
   );
+  // Every advert page (owner, 17 Dec): only the advert's name, then one bar. "Your adverts" is in the
+  // Ads bar at the top, and an advert is deleted from Your adverts.
+  const name = <h1 className="ads-adname">{ad.title || 'New advert'}</h1>;
   const head = (
     <>
-      <div className="ads-adhead">
-        {top}
-        <div>
-          <h1>{ad.title || 'New advert'}</h1>
-          <div className="ads-adsub">
-            <span className="ads-dim">{DOOR_LABEL[ad.door] || ''}</span>
-            {metaOf(ad).map((m) => <span key={m} className="ads-tag">{m}</span>)}
-            <AdBrand ad={ad} setAd={setAd} onTold={setBrandTold} onKit={onKit} />
-          </div>
-        </div>
-        <AdTrack ad={ad} view={boardShown(ad, view) ? BOARD : null} onOpen={setView} />
-      </div>
+      {name}
+      <PageBar ad={ad} setAd={setAd} view={finishShown(ad) ? FINISH : null} menu={menu} onMenu={setMenu}
+               onPlace={setView} onTold={setBrandTold} onKit={onKit} onSlot={hasTalk(ad) ? setSlot : null} />
       {notesShown}
     </>
   );
@@ -170,29 +124,17 @@ export default function AdvertShell({ id, onBack, onKit = () => {}, onDeleted = 
   // The board fits one window (owner, 16 Dec): the header, the cut bar, the pictures tray and the
   // dock stay put, and only the scenes scroll, inside the board (ads.css, .ads-advert.is-fit).
   if (boardShown(ad, view)) {
-    // One line for the advert (back, title, length · frame · look, brand kit, delete); the track
-    // moves into the board's command bar, as its Step menu.
-    const line = (
-      <>
-        <div className="ads-adline">
-          <button type="button" className="ads-back" onClick={onBack}>← Your adverts</button>
-          <h1>{ad.title || 'New advert'}</h1>
-          <span className="ads-adline-meta">{[DOOR_LABEL[ad.door], ...metaOf(ad)].filter(Boolean).join(' · ')}</span>
-          <AdBrand ad={ad} setAd={setAd} onTold={setBrandTold} onKit={onKit} />
-          <button type="button" className="ads-link ads-adtop-del" onClick={() => setDeleting(true)}>Delete advert</button>
-          {deleting && <DeleteAdSheet ad={ad} onClose={() => setDeleting(false)} onDeleted={onDeleted} />}
-        </div>
-        {notesShown}
-      </>
-    );
     return (
       <div className="ads-pagewrap ads-advert is-fit">
         <div className="ads-work">
           <div className="ads-work-main">
-            {line}
+            {name}
+            {notesShown}
             <SceneBoard ad={ad} setAd={setAd} onTold={setPlanTold} onAsk={(n) => { setAbout(n); setTab('chat'); }}
                         onFinish={() => setView(FINISH)}
-                        track={<AdTrack ad={ad} view={BOARD} onOpen={setView} />} />
+                        stepMenu={({ open, onOpen, status }) => (
+                          <StepMenu ad={ad} view={BOARD} open={open} onOpen={onOpen} status={status} onPlace={setView} />
+                        )} />
           </div>
           <AssistantPanel ad={ad} setAd={setAd} chat={chat} tab={tab} onTab={setTab} about={about} onAbout={setAbout} />
         </div>
@@ -216,12 +158,14 @@ export default function AdvertShell({ id, onBack, onKit = () => {}, onDeleted = 
     return (
       <div className="ads-pagewrap ads-advert">
         <div className="ads-work">
-          <div className="ads-work-main">
-            {head}
-            {ad.door === 'story' && <StoryTalk ad={ad} setAd={setAd} onTold={setPlanTold} onSaved={() => setTab('check')} />}
-            {ad.door === 'picture' && <PictureTalk ad={ad} setAd={setAd} chat={chat} onTold={setPlanTold} />}
-            {ad.door === 'idea' && <IdeaTalk ad={ad} setAd={setAd} chat={chat} onTold={setPlanTold} />}
-          </div>
+          <BarSlot.Provider value={slot}>
+            <div className="ads-work-main">
+              {head}
+              {ad.door === 'story' && <StoryTalk ad={ad} setAd={setAd} onTold={setPlanTold} onSaved={() => setTab('check')} />}
+              {ad.door === 'picture' && <PictureTalk ad={ad} setAd={setAd} chat={chat} onTold={setPlanTold} />}
+              {ad.door === 'idea' && <IdeaTalk ad={ad} setAd={setAd} chat={chat} onTold={setPlanTold} />}
+            </div>
+          </BarSlot.Provider>
           <AssistantPanel ad={ad} setAd={setAd} chat={chat} tab={tab} onTab={setTab} />
         </div>
       </div>

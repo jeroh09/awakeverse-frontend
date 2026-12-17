@@ -1442,3 +1442,16 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
   .ads-cmd > .ads-cut-strip { order: 5; flex-basis: 100%; }
   .ads-adline h1 { max-width: 100%; }
 }
+/* every advert page: only the name, then the bar (owner, 17 Dec) */
+.ads-adname { font-size: clamp(20px, 1.9vw, 26px); margin: 4px 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ads-work-main > .ads-cmd { margin-bottom: 12px; }
+.ads-cmd-det { font-weight: 500; color: var(--ads-t2); }
+.ads-cmd-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; margin: 0; align-items: center; font-size: 12.5px; }
+.ads-cmd-dl dt { color: var(--ads-t3); }
+.ads-cmd-dl dd { margin: 0; }
+.ads-advert.is-fit .ads-adname { margin: 0 0 8px; }
+.ads-cmd-slot { margin-left: auto; position: relative; display: flex; align-items: center; gap: 10px; }
+.ads-cmd-slot:empty { display: none; }
+.ads-cmd-slot .ads-button { min-height: 34px; }
+.ads-cmd-need { font-size: 12px; color: #FFE09A; white-space: nowrap; }
+.ads-cmd-err { position: absolute; right: 0; top: calc(100% + 10px); width: 320px; z-index: 30; }

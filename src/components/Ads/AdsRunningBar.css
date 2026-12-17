@@ -1,0 +1,85 @@
+/* src/components/Ads/AdsRunningBar.css
+   The app-wide bar for adverts being made. It lives outside .ads-root (it shows on every view), so
+   every rule sits under .ads-run and it carries its own copies of the Ads colours.
+   Placement: bottom right, the same corner and edge as the podcast render pill (PodcastRenderPill:
+   bottom 20px, right 20px, z-index 500). When that pill is showing, ChatApp passes abovePill and
+   this bar sits above it (.is-above), so the two never overlap. */
+
+.ads-run {
+  --run-bg: rgba(20, 27, 46, .94); --run-s2: #1C2640; --run-ink: #F1F5F9; --run-t2: #94A3B8;
+  --run-bd: rgba(148, 163, 184, .24);
+  --run-tang: #FF7A3D; --run-sun: #FFC43D; --run-aqua: #2EC4B6;
+  position: fixed; right: 20px; bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 500; width: min(320px, calc(100vw - 40px));
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  animation: ads-run-in .25s ease-out;
+  font: 13px/1.35 Figtree, Inter, system-ui, sans-serif; color: var(--run-ink);
+  pointer-events: none;
+}
+/* above the podcast pill (about 48px tall) with a 12px gap */
+.ads-run.is-above { bottom: calc(max(20px, env(safe-area-inset-bottom)) + 60px); }
+@keyframes ads-run-in { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.ads-run * { box-sizing: border-box; min-width: 0; }
+.ads-run > * { pointer-events: auto; }
+.ads-run .tone-tang { --c: var(--run-tang); }
+.ads-run .tone-sun { --c: var(--run-sun); }
+.ads-run .tone-aqua { --c: var(--run-aqua); }
+.ads-run .tone-warn { --c: var(--run-sun); }
+
+.ads-run-row, .ads-run-open {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 48px; padding: 6px 12px 6px 6px; border-radius: 14px; text-align: left;
+  font: inherit; color: inherit; cursor: pointer;
+}
+.ads-run-row {
+  border: 1px solid var(--run-bd); background: rgba(10, 15, 30, .92);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .02) inset;
+  transition: border-color .15s, transform .15s;
+}
+.ads-run-row:hover { border-color: var(--c, var(--run-t2)); }
+.ads-run-row:active { transform: scale(.99); }
+.ads-run-row.is-ended { padding: 0 6px 0 0; cursor: default; }
+.ads-run-open { border: 0; background: none; padding: 8px 8px 8px 8px; flex: 1 1 auto; }
+.ads-run :focus-visible { outline: 3px solid var(--run-sun); outline-offset: 2px; }
+
+.ads-run-thumb {
+  position: relative; flex: 0 0 auto; width: 34px; height: 34px; border-radius: 9px; overflow: hidden;
+  background: var(--run-s2); box-shadow: 0 0 0 2px var(--c, var(--run-bd));
+}
+.ads-run-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ads-run-spin {
+  position: absolute; inset: 7px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, .25);
+  border-top-color: var(--c, #fff); animation: ads-run-spin 1s linear infinite;
+  background: rgba(10, 15, 26, .35);
+}
+@keyframes ads-run-spin { to { transform: rotate(360deg); } }
+
+.ads-run-txt { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; }
+.ads-run-txt b { font-weight: 700; color: var(--c, var(--run-ink)); white-space: nowrap; }
+.ads-run-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ads-run-txt small { flex: 1 0 100%; color: var(--run-t2); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ads-run-go { flex: 0 0 auto; font-size: 22px; line-height: 1; color: var(--run-t2); }
+
+.ads-run-prog {
+  position: absolute; left: 0; bottom: 0; height: 3px; background: var(--c, var(--run-tang));
+  transition: width .6s ease; border-radius: 0 3px 3px 0;
+}
+.ads-run-x {
+  flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; border: 0; background: none;
+  color: var(--run-t2); font: 22px/1 Figtree, system-ui, sans-serif; cursor: pointer;
+}
+.ads-run-x:hover { background: rgba(148, 163, 184, .14); color: var(--run-ink); }
+
+.ads-run-more {
+  align-self: flex-end; border: 1px solid var(--run-bd); background: var(--run-bg); color: var(--run-t2);
+  border-radius: 999px; padding: 4px 12px; min-height: 30px; font: 600 13px/1 Figtree, system-ui, sans-serif;
+  cursor: pointer; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.ads-run-more:hover { color: var(--run-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ads-run-spin { animation: none; border-top-color: rgba(255, 255, 255, .25); }
+  .ads-run-prog, .ads-run-row { transition: none; }
+  .ads-run { animation: none; }
+}

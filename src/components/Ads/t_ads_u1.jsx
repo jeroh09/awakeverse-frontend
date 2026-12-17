@@ -137,7 +137,7 @@ describe('AdsMode (sample adverts)', () => {
     const track = screen.getByRole('navigation', { name: 'Where this advert is' });
     expect(within(track).getByText(/Pictures/).closest('span').className).toMatch(/is-now/);
     expect(screen.getByRole('heading', { name: 'Your scenes' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '← Your adverts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Your adverts' }));   // the Ads bar at the top
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Your adverts' })).toBeTruthy());
   });
 
@@ -215,7 +215,7 @@ describe('AdsMode (sample adverts)', () => {
     expect(within(dialog).getByText(/turned painterly/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Get started' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'New advert' })).toBeTruthy());
-    expect(within(document.querySelector('.ads-adhead')).getByText('From a picture')).toBeTruthy();
+    expect(document.querySelector('.ads-cmd-det').textContent).toMatch(/^From a picture · /);
     expect(window.location.hash).toMatch(/^#ads\/ad\/\d+$/);
   });
 

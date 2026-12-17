@@ -223,12 +223,12 @@ describe('the command bar', () => {
     expect(pill(/Your pictures/).getAttribute('aria-expanded')).toBe('false');
   });
 
-  test('the advert sits on one line above the bar; filmed, the step is Shoot', async () => {
+  test('above the bar only the advert’s name; filmed, the step is Shoot', async () => {
     await openBoard(15003);
-    const line = document.querySelector('.ads-adline');
-    expect(within(line).getByRole('heading', { name: 'TALVO, bought in its own shop' })).toBeTruthy();
-    expect(within(line).getByText('From a picture · 20 s · Vertical 9:16 · Photoreal')).toBeTruthy();
-    expect(within(line).getByRole('button', { name: 'Delete advert' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'TALVO, bought in its own shop' }).className).toBe('ads-adname');
+    expect(screen.queryByRole('button', { name: 'Delete advert' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '← Your adverts' })).toBeNull();
+    expect(within(bar()).queryByRole('button', { name: /From a picture/ })).toBeNull();   // the board’s tools take its place
     cleanup();
     await openBoard(15004);
     expect(pill(/^Step 3 · Shoot/)).toBeTruthy();
@@ -268,16 +268,26 @@ describe('the chat and the talk screen', () => {
     expect((await adNow(15003)).scenes[1]).toMatchObject({ seconds: 8, seconds_fixed: true });
   });
 
-  test('a style can be chosen in a talk screen’s foot, before the scenes are planned', async () => {
+  test('a new advert has the same bar: step, details and cut, so a style can be chosen before planning', async () => {
     const put = jest.spyOn(api, 'adsCutStyle');
     window.history.replaceState(null, '', '/app#ads/ad/15001');
     render(<AdsMode />);
-    const pick = await screen.findByRole('combobox', { name: 'Cut style' });
-    expect(pick.value).toBe('fast');
-    expect(within(pick).getByRole('option', { name: 'Fast (default)' })).toBeTruthy();
-    fireEvent.change(pick, { target: { value: 'flowing' } });
+    const tools = await screen.findByRole('toolbar', { name: 'The advert’s tools' });
+    expect(within(tools).getByRole('button', { name: /^Step 1 · Talk/ })).toBeTruthy();
+    expect(within(tools).getByRole('button', { name: 'Plan the scenes →' })).toBeTruthy();   // the next step ends the bar
+    const details = within(tools).getByRole('button', { name: /^From a picture · 15 s · 9:16 · Photoreal/ });
+    fireEvent.click(details);
+    expect(details.getAttribute('aria-expanded')).toBe('true');
+    const panel = document.getElementById('ads-cmd-details');
+    expect(within(panel).getByText('Vertical 9:16')).toBeTruthy();
+    expect(within(panel).getByRole('button', { name: 'Brand kit: SOLVARI. Change it' })).toBeTruthy();
+    const cutPill = within(tools).getByRole('button', { name: /^Cut ?Fast \(default\)/ });
+    fireEvent.click(cutPill);
+    expect(details.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(within(cut()).getByRole('radio', { name: /^Flowing/ }));
     await waitFor(() => expect(put).toHaveBeenCalledWith(15001, 'flowing'));
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Cut style' }).value).toBe('flowing'));
+    await waitFor(() => expect(within(tools).getByRole('button', { name: /^Cut ?Flowing/ })).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'Delete advert' })).toBeNull();
   });
 
   test('freeform plans use the lengths written into the script exactly; flowing plans flow where they can', async () => {

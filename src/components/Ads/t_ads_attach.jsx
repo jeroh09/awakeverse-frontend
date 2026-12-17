@@ -213,7 +213,7 @@ describe('the help button', () => {
     expect(document.body.classList.contains('ads-advert-open')).toBe(false);
     await open(15001);
     expect(document.body.classList.contains('ads-advert-open')).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: '← Your adverts' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Your adverts' }));   // the Ads bar at the top
     await waitFor(() => expect(document.body.classList.contains('ads-advert-open')).toBe(false));
   });
 });

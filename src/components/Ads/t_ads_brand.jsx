@@ -124,10 +124,12 @@ test('no kits yet: the sheet says so and leads to the Brand kit page', async () 
 
 test('once filming has begun the kit is fixed: the chip can’t be opened, and the server says no', async () => {
   await expect(api.adsSetBrand(15005, 9)).rejects.toMatchObject({ response: { status: 409, data: { code: 'locked' } } });
-  window.history.replaceState(null, '', '/app#ads/ad/15004');
+  // the kit shows in the bar's Details menu on the talk and finish pages (on the board the board's
+  // tools take its place, owner 17 Dec): a filmed advert's finish page shows it fixed
+  window.history.replaceState(null, '', '/app#ads/ad/15005');
   render(<AdsMode />);
-  await screen.findByRole('heading', { name: 'Your scenes' });
-  await act(async () => { await new Promise((r) => setTimeout(r, 50)); });   // the dock's first answers land
+  await screen.findByRole('heading', { level: 1, name: 'SOLVARI summer' });
+  await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
   expect(screen.queryByRole('button', { name: /Change it$/ })).toBeNull();
-  expect(screen.getByText('No brand kit').getAttribute('title')).toBe('The brand kit is fixed once filming has begun.');
+  expect(screen.getByText('Brand kit: SOLVARI').getAttribute('title')).toBe('The brand kit is fixed once filming has begun.');
 });

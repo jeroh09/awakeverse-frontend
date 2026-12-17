@@ -12,8 +12,6 @@
 //   pause, never on every keystroke. The answer is the whole advert, with the other shots re-timed.
 // - JoinToggle: between two cards, cut ✂ or flow ↝. Not shown where the server would say
 //   cannot_flow (the first shot, a label or screen shot, the shot right after one).
-// - CutStyleSelect: the compact picker in a talk screen's foot, so a style can be chosen before the
-//   scenes are planned (the planner then plans for it).
 
 import React, { useEffect, useRef, useState } from 'react';
 import { adsCutStyle, adsRetime, adsSceneTiming } from './adsApi';
@@ -204,25 +202,6 @@ export function JoinToggle({ ad, i, locked, busy, onSet }) {
             onClick={() => onSet(sc.n, { join: next })}>
       <span aria-hidden="true">{flow ? '↝' : '✂'}</span>
     </button>
-  );
-}
-
-// ── the compact picker in a talk screen's foot ──
-export function CutStyleSelect({ ad, setAd }) {
-  const { busy, notes, run } = useAdChange(setAd);
-  const now = cutStyleOf(ad);
-  const c = CUT_STYLES.find((x) => x.key === now);
-  return (
-    <label className="ads-cut-select" title={c.says}>
-      <span>Cut</span>
-      <select value={now} disabled={!!busy} aria-label="Cut style"
-              onChange={(e) => run('style', () => adsCutStyle(ad.id, e.target.value), 'The cut style couldn’t be changed. Please try again.')}>
-        {CUT_STYLES.map((x) => (
-          <option key={x.key} value={x.key}>{x.label}{x.key === now && ad.cut_style_chosen === false ? ' (default)' : ''}</option>
-        ))}
-      </select>
-      {notes.style && <small className="ads-sb-note" role="alert">{notes.style}</small>}
-    </label>
   );
 }
 

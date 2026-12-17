@@ -164,7 +164,7 @@ function PictureTray({ ad, scenes, disabled, busy, note, onPlace, onDragged = ()
   );
 }
 
-export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () => {}, onFinish = () => {}, track = null }) {
+export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () => {}, onFinish = () => {}, stepMenu = null }) {
   const [open, setOpen] = useState(null);   // the scene shown large
   const [take, setTake] = useState(false);  // opened for a new take
   const [film, setFilm] = useState(false);  // the whole film, playing
@@ -197,7 +197,6 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
   const trayOff = locked || drawing || ad.scenes_stale || placing || (!!busy && /^put/.test(busy));
 
   const topNote = notes.plan || notes.draw || notes.stop;
-  const stepNow = locked || done ? { n: 3, label: 'Shoot', tone: 'shoot' } : { n: 2, label: 'Pictures', tone: 'pics' };
   const status = done
     ? (ad.reshoots_left > 0
       ? `Filmed. A new take of a scene is free: ${ad.reshoots_left} left.`
@@ -211,11 +210,7 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
     <div className="ads-sb">
       <h2 className="ads-sr">Your scenes</h2>
       <div className="ads-cmd" role="toolbar" aria-label="The board’s tools">
-        <BarMenu id="step" open={menu === 'step'} onOpen={setMenu} title={status}
-                 label={<><i className={`ads-cmd-dot tone-${stepNow.tone}`} aria-hidden="true" />Step {stepNow.n} · {stepNow.label}</>}>
-          <p className="ads-cmd-say">{status}</p>
-          {track}
-        </BarMenu>
+        {stepMenu && stepMenu({ open: menu === 'step', onOpen: setMenu, status })}
         {scenes.length > 0 && (
           <BarMenu id="cut" open={menu === 'cut'} onOpen={setMenu} wide
                    label={<><span className="ads-cmd-k">Cut</span>{cutStyleLabel(ad)}</>}>

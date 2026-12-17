@@ -66,20 +66,15 @@ describe('delete an advert', () => {
     await expect(F.call('remove', card.id)).rejects.toMatchObject({ response: { status: 409, data: { code: 'busy' } } });
   });
 
-  test('from the advert’s own page: Delete advert, then back on Your adverts without it', async () => {
+  test('an advert’s own page has no Delete (owner, 17 Dec): adverts are deleted from Your adverts', async () => {
     window.history.replaceState(null, '', '/app#ads/adverts');
     render(<AdsMode />);
     await waitFor(() => expect(document.querySelectorAll('.ads-card')).toHaveLength(12));
     const first = await idle();
     fireEvent.click(screen.getByRole('button', { name: `Open ${first}` }));
     await waitFor(() => expect(screen.getByRole('heading', { name: first })).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: 'Delete advert' }));
-    const sheet = screen.getByRole('dialog', { name: `Delete “${first}”?` });
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Your adverts' })).toBeTruthy());
-    expect(window.location.hash).toBe('#ads/adverts');
-    await waitFor(() => expect(document.querySelectorAll('.ads-card').length).toBeGreaterThan(0));
-    expect(titles()).not.toContain(first);
+    expect(screen.queryByRole('button', { name: 'Delete advert' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '← Your adverts' })).toBeNull();
   });
 
   test('a failed delete stays open and says why in plain words', async () => {
