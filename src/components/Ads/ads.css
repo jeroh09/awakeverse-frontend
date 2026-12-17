@@ -1251,29 +1251,26 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
 @media (max-width: 600px) { .ads-at-chip { width: 172px; } .ads-sb-traypic { width: 92px; } }
 
 /* ── How it's cut (cuts contract, 16 Dec): style picker, timeline strip, seconds and joins ── */
-.ads-cut { display: grid; gap: 10px; padding: 12px 14px; border-radius: 18px; background: var(--ads-s1); box-shadow: 0 0 0 1px var(--ads-bd); }
-.ads-cut-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.ads-cut-head b { font: 600 13.5px var(--ads-head); }
-.ads-cut-head .ads-dim { font-size: 12px; }
-.ads-cut-styles { display: grid; gap: 8px; }
-.ads-cut-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.ads-cut-style { display: grid; gap: 2px; align-content: start; text-align: left; padding: 8px 10px; border-radius: 12px;
-  border: 1px solid var(--ads-bd); background: var(--ads-s2); transition: border-color .15s, background .15s; }
-.ads-cut-style b { font-size: 12.5px; font-weight: 700; }
-.ads-cut-style b small { font-weight: 500; color: var(--ads-t3); font-size: 11px; }
-.ads-cut-style span { font-size: 11px; line-height: 1.35; color: var(--ads-t3); }
-.ads-cut-style:hover:not(:disabled) { border-color: var(--ads-t3); }
-.ads-cut-style.is-on { border-color: color-mix(in srgb, var(--ads-ultra) 75%, transparent);
-  background: color-mix(in srgb, var(--ads-ultra) 14%, var(--ads-s2)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ads-ultra) 45%, transparent); }
-.ads-cut-style.is-on span { color: var(--ads-t2); }
+.ads-cut { flex: none; display: grid; gap: 6px; padding: 8px 12px 9px; border-radius: 16px; background: var(--ads-s1); box-shadow: 0 0 0 1px var(--ads-bd); }
+.ads-cut-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.ads-cut-head > b { font: 600 13px var(--ads-head); }
+.ads-cut-row { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--ads-s2); box-shadow: inset 0 0 0 1px var(--ads-bd); }
+.ads-cut-style { border: 0; background: none; border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 600; color: var(--ads-t2); transition: background .15s, color .15s; }
+.ads-cut-style small { font-weight: 500; color: var(--ads-t3); font-size: 11px; }
+.ads-cut-style:hover:not(:disabled) { color: var(--ads-ink); }
+.ads-cut-style.is-on { background: color-mix(in srgb, var(--ads-ultra) 28%, var(--ads-s3)); color: var(--ads-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ads-ultra) 60%, transparent); }
 .ads-cut-style:disabled { cursor: default; }
 .ads-cut-style:disabled:not(.is-on) { opacity: .45; }
-.ads-cut-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12px; padding: 8px 10px; border-radius: 12px;
+.ads-cut-total { margin-left: auto; font-size: 12px; color: var(--ads-t2); }
+.ads-cut-total b { color: var(--ads-ink); }
+.ads-cut-total.is-over, .ads-cut-total.is-over b { color: #FFE09A; }
+.ads-cut-says { font-size: 11.5px; color: var(--ads-t3); }
+.ads-cut-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12px; padding: 6px 10px; border-radius: 12px;
   background: color-mix(in srgb, var(--ads-sun) 9%, var(--ads-s2)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ads-sun) 35%, transparent); }
 .ads-cut-ask > span { flex: 1 1 220px; }
 /* the strip: each shot as wide as its seconds; a tick at the seconds planned and at the most allowed */
 .ads-cut-strip { position: relative; padding-top: 2px; }
-.ads-cut-track { position: relative; display: flex; gap: 0; height: 34px; }
+.ads-cut-track { position: relative; display: flex; gap: 0; height: 30px; }
 .ads-cut-seg { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 0 6px; overflow: hidden; white-space: nowrap;
   border-radius: 8px; margin-left: 3px; background: color-mix(in srgb, var(--ads-pink) 22%, var(--ads-s2));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ads-pink) 40%, transparent); }
@@ -1291,11 +1288,8 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
 .ads-cut-mark { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 1.5px dashed var(--ads-t2); pointer-events: none; }
 .ads-cut-mark.is-most { border-left: 1.5px solid var(--ads-t3); }
 .ads-cut-strip.is-over .ads-cut-mark.is-most { border-left-color: var(--ads-sun); }
-.ads-cut-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; font-size: 12px; color: var(--ads-t2); }
-.ads-cut-sum b { color: var(--ads-ink); }
-.ads-cut-sum .is-over, .ads-cut-sum .is-over b { color: #FFE09A; }
 .ads-cut-over { font-size: 12px; color: #FFE09A; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--ads-sun) 10%, var(--ads-s2)); }
-.ads-cut-notes { margin: 0; padding: 0 0 0 16px; display: grid; gap: 2px; font-size: 12px; color: var(--ads-t2); }
+.ads-cut-notes { margin: 0; padding: 0 0 0 16px; display: grid; gap: 1px; font-size: 11.5px; color: var(--ads-t2); max-height: 4.6em; overflow-y: auto; }
 /* on a card: the seconds, edited in place */
 .ads-sb-whatrow { display: flex; align-items: flex-start; gap: 8px; }
 .ads-sb-whatrow .ads-sb-what { flex: 1; }
@@ -1324,7 +1318,8 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
 .ads-cut-select select { background: var(--ads-s2); color: var(--ads-ink); border: 1px solid var(--ads-bd); border-radius: 999px; padding: 5px 10px; font: inherit; }
 .ads-cut-select .ads-sb-note { position: absolute; top: calc(100% + 4px); left: 0; width: max-content; max-width: 240px; }
 @media (max-width: 720px) {
-  .ads-cut-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ads-cut-row { flex-wrap: wrap; border-radius: 14px; }
+  .ads-cut-total { margin-left: 0; flex-basis: 100%; }
   .ads-cut-seg small { display: none; }
   .ads-join { left: -14px; }
 }
@@ -1332,3 +1327,44 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
   /* two cards a row: the first of a row has no card to its left, so its toggle sits on the card */
   .ads-sb-wall > .ads-sb-cell:nth-child(2n+1) > .ads-join { left: 8px; top: 38px; }
 }
+
+/* ── The board fits one window (owner, 16 Dec): the header, cut bar, tray and dock stay put and the
+   scenes scroll inside the board. Only where the assistant sits beside the board and the window is
+   tall enough; elsewhere the page scrolls as before. ── */
+@media (min-width: 1061px) and (min-height: 600px) {
+  .ads-pagewrap.ads-advert.is-fit { height: calc(100dvh - var(--ads-bar-h, 64px)); padding-bottom: 12px; display: flex; flex-direction: column; }
+  .ads-advert.is-fit > .ads-work { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+  .ads-advert.is-fit .ads-work-main { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .ads-advert.is-fit .ads-work-main > * { flex: none; }
+  .ads-advert.is-fit .ads-adhead { margin-bottom: 8px; }
+  .ads-advert.is-fit .ads-work-main > .ads-alert, .ads-advert.is-fit .ads-work-main > .ads-note { margin-bottom: 8px; padding-top: 7px; padding-bottom: 7px; }
+  .ads-advert.is-fit .ads-work > .ads-as { position: static; height: auto; min-height: 0; margin-top: 0; }
+  .ads-advert.is-fit .ads-work-main > .ads-sb { flex: 1 1 auto; min-height: 0; gap: 8px; }
+  .ads-advert.is-fit .ads-sb > * { flex: none; }
+  /* the wall is the one thing that scrolls; room on the left for the join toggles and the rings */
+  .ads-advert.is-fit .ads-sb > .ads-sb-wall { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    margin: 0 -6px 0 -20px; padding: 4px 6px 6px 20px; scrollbar-width: thin; }
+  .ads-advert.is-fit .ads-sb > .ads-place { flex: 1 1 auto; }
+  .ads-advert.is-fit .ads-sb-dockwrap { position: static; }
+  /* a tighter header and board, so the scenes get the room */
+  .ads-advert.is-fit .ads-adhead { margin-top: 0; gap: 2px 16px; }
+  .ads-advert.is-fit .ads-adhead h1 { font-size: clamp(18px, 1.6vw, 22px); }
+  .ads-advert.is-fit .ads-sb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+  .ads-advert.is-fit .ads-sb-head h2 { font-size: 15px; }
+  .ads-advert.is-fit .ads-cut-track { height: 24px; }
+  .ads-advert.is-fit .ads-cut-seg small { font-size: 10px; }
+  .ads-advert.is-fit .ads-sb-thumb { aspect-ratio: 4 / 5; }
+  .ads-advert.is-fit .ads-sb-body { gap: 6px; padding: 8px 10px 10px; }
+  .ads-advert.is-fit .ads-sb-seal { width: 46px; height: 46px; font-size: 9.5px; }
+}
+/* the tray once the scenes have pictures: one slim row, the user's pictures second */
+.ads-sb-tray { flex: none; }
+.ads-sb-tray.is-small { display: flex; align-items: center; gap: 10px; padding: 6px 10px; }
+.ads-sb-tray.is-small .ads-sb-trayhead { flex: none; width: 150px; display: grid; gap: 0; }
+.ads-sb-tray.is-small .ads-sb-trayhead .ads-dim { font-size: 11px; line-height: 1.3; }
+.ads-sb-tray.is-small .ads-sb-trayrow { flex: 1; }
+.ads-sb-tray.is-small .ads-sb-traypic { width: auto; display: grid; grid-template-columns: 40px 104px; align-items: center; gap: 2px 6px; }
+.ads-sb-tray.is-small .ads-sb-traypic > small { grid-column: 1 / -1; }
+.ads-sb-tray.is-small .ads-sb-trayth { height: 40px; width: 40px; border-radius: 8px; }
+.ads-sb-tray.is-small .ads-sb-traytag { display: none; }
+.ads-sb-tray.is-small .ads-sb-traypic select { font-size: 11px; padding-top: 1px; padding-bottom: 1px; }

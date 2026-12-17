@@ -127,7 +127,7 @@ export default function IdeaBrief({ ad, run, busy, lengths, ratios }) {
       </div>
 
       <div className="ads-id-two">
-        <section className="ads-id-box">
+        <div className="ads-id-box">
           <div className="ads-id-boxh"><h2>The essentials</h2><small>{missing.length ? `${missing.length} needed` : 'Done'}</small></div>
           <div className="ads-id-field">
             <span className="ads-id-label">What kind of thing is it?</span>
@@ -140,9 +140,9 @@ export default function IdeaBrief({ ad, run, busy, lengths, ratios }) {
             </div>
           </div>
           {ESSENTIALS.map((f) => field(f, true))}
-        </section>
+        </div>
 
-        <section className="ads-id-box">
+        <div className="ads-id-box">
           <div className="ads-id-boxh"><h2>Length and frame</h2></div>
           <div className="ads-id-field">
             <span className="ads-id-label">Length</span>
@@ -173,7 +173,7 @@ export default function IdeaBrief({ ad, run, busy, lengths, ratios }) {
             </div>
           </div>
           <p className="ads-id-lock">{locked ? 'Fixed: an idea was chosen.' : 'Fixed once you choose an idea.'}</p>
-        </section>
+        </div>
       </div>
 
       <div className={`ads-id-box ads-id-more${moreOpen ? ' is-open' : ''}`}>

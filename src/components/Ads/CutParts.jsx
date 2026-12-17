@@ -21,41 +21,27 @@ import useAdChange from './useAdChange';
 
 const PAUSE_MS = 900;   // how long typing must stop before a length is sent
 
-// ── the style picker ──
-function StylePicker({ ad, locked, busy, onPick }) {
+// ── the style picker: four buttons in a row; the chosen style's description is said under the strip ──
+function StylePicker({ ad, locked, busy, onPick, onAsk }) {
   const now = cutStyleOf(ad);
-  const [ask, setAsk] = useState(null);   // a style that would clear the lengths the user set
   const pinned = (ad.scenes || []).filter((sc) => sc.seconds_fixed).length;
   const pick = (key) => {
     if (key === now && ad.cut_style_chosen !== false) return;
-    if (key !== 'freeform' && pinned > 0) { setAsk(key); return; }   // the style's own timing clears them
+    if (key !== 'freeform' && pinned > 0) { onAsk(key); return; }   // the style's own timing clears them
     onPick(key);
   };
-  const asked = CUT_STYLES.find((c) => c.key === ask);
   return (
-    <div className="ads-cut-styles">
-      <div className="ads-cut-row" role="radiogroup" aria-label="Cut style">
-        {CUT_STYLES.map((c) => {
-          const on = c.key === now;
-          return (
-            <button key={c.key} type="button" role="radio" aria-checked={on}
-                    className={`ads-cut-style is-${c.key}${on ? ' is-on' : ''}`}
-                    disabled={locked || !!busy} onClick={() => pick(c.key)} title={c.says}>
-              <b>{c.label}{on && ad.cut_style_chosen === false ? <small> (default)</small> : null}</b>
-              <span>{c.says}</span>
-            </button>
-          );
-        })}
-      </div>
-      {asked && (
-        <div className="ads-cut-ask" role="group" aria-label={`Cut it ${asked.label.toLowerCase()}?`}>
-          <span>{`${asked.label} times every shot again, so the ${pinned === 1 ? 'length you set goes' : `${pinned} lengths you set go`}.`}</span>
-          <div className="ads-line">
-            <button type="button" className="ads-button is-sm is-go" onClick={() => { setAsk(null); onPick(asked.key); }}>Cut it {asked.label.toLowerCase()}</button>
-            <button type="button" className="ads-button is-sm" onClick={() => setAsk(null)}>Keep my lengths</button>
-          </div>
-        </div>
-      )}
+    <div className="ads-cut-row" role="radiogroup" aria-label="Cut style">
+      {CUT_STYLES.map((c) => {
+        const on = c.key === now;
+        return (
+          <button key={c.key} type="button" role="radio" aria-checked={on} aria-description={c.says}
+                  className={`ads-cut-style is-${c.key}${on ? ' is-on' : ''}`}
+                  disabled={locked || !!busy} onClick={() => pick(c.key)} title={c.says}>
+            {c.label}{on && ad.cut_style_chosen === false ? <small> (default)</small> : null}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -90,50 +76,60 @@ export function TimingStrip({ ad }) {
 
 export default function CutBar({ ad, setAd, locked = false }) {
   const { busy, notes, run } = useAdChange(setAd);
+  const [ask, setAsk] = useState(null);   // a style that would clear the lengths the user set
   const scenes = ad.scenes || [];
   const est = ad.estimate || {};
   const planned = plannedOf(ad);
   const film = Number(est.film_seconds || ad.film_seconds) || 0;
   const most = Number(est.max_film_seconds) || 0;
-  const pinned = scenes.some((sc) => sc.seconds_fixed);
+  const pinned = scenes.filter((sc) => sc.seconds_fixed).length;
   const style = cutStyleOf(ad);
+  const says = (CUT_STYLES.find((c) => c.key === style) || {}).says;
+  const asked = CUT_STYLES.find((c) => c.key === ask);
   const pick = (key) => run('style', () => adsCutStyle(ad.id, key), 'The cut style couldn’t be changed. Please try again.');
   const reset = () => run('retime', () => adsRetime(ad.id), 'The timing couldn’t be put back. Please try again.');
   const notesNow = Array.isArray(est.timing_notes) ? est.timing_notes : [];
+  const over = most > 0 && planned > most;
   return (
-    <section className="ads-cut" aria-label="How it’s cut">
+    <div className="ads-cut" role="region" aria-label="How it’s cut">
       <div className="ads-cut-head">
         <b>How it’s cut</b>
-        <span className="ads-dim">
-          {locked ? 'Fixed while the advert is filmed.' : 'Choose a style, or set any shot yourself. Nothing is drawn or charged.'}
-        </span>
+        <StylePicker ad={ad} locked={locked} busy={busy} onPick={pick} onAsk={setAsk} />
+        {scenes.length > 0 && (
+          <span className={`ads-cut-total${over ? ' is-over' : ''}`}>
+            <b>{secs(planned)}</b> of shots · {secs(film)} planned{most > 0 ? ` · up to ${secs(most)}` : ''}
+          </span>
+        )}
+        {!locked && pinned > 0 && style !== 'freeform' && (
+          <button type="button" className="ads-link" onClick={reset} disabled={!!busy}>
+            {busy === 'retime' ? 'Putting it back…' : 'Reset timing'}
+          </button>
+        )}
       </div>
-      <StylePicker ad={ad} locked={locked} busy={busy} onPick={pick} />
-      {scenes.length > 0 && (
-        <>
-          <TimingStrip ad={ad} />
-          <div className="ads-cut-sum">
-            <span className={most > 0 && planned > most ? 'is-over' : undefined}>
-              <b>{secs(planned)}</b> of shots · {secs(film)} planned{most > 0 ? ` · up to ${secs(most)}` : ''}
-            </span>
-            {!locked && pinned && style !== 'freeform' && (
-              <button type="button" className="ads-link" onClick={reset} disabled={!!busy}>
-                {busy === 'retime' ? 'Putting it back…' : 'Reset timing'}
-              </button>
-            )}
+      {asked && (
+        <div className="ads-cut-ask" role="group" aria-label={`Cut it ${asked.label.toLowerCase()}?`}>
+          <span>{`${asked.label} times every shot again, so the ${pinned === 1 ? 'length you set goes' : `${pinned} lengths you set go`}.`}</span>
+          <div className="ads-line">
+            <button type="button" className="ads-button is-sm is-go" onClick={() => { setAsk(null); pick(asked.key); }}>Cut it {asked.label.toLowerCase()}</button>
+            <button type="button" className="ads-button is-sm" onClick={() => setAsk(null)}>Keep my lengths</button>
           </div>
-          {most > 0 && planned > most && !locked && (
-            <div className="ads-cut-over" role="alert">
-              {`That is ${secs(planned - most)} past the most this advert can film. Shorten a shot${pinned && style !== 'freeform' ? ', or reset the timing' : ''} before shooting.`}
-            </div>
-          )}
-          {notesNow.length > 0 && (
-            <ul className="ads-cut-notes">{notesNow.map((t) => <li key={t}>{t}</li>)}</ul>
-          )}
-        </>
+        </div>
+      )}
+      {scenes.length > 0 && <TimingStrip ad={ad} />}
+      <p className="ads-cut-says">
+        {locked ? 'Fixed while the advert is filmed.' : says}
+        {!locked && ' Set any shot yourself on its card. Nothing is drawn or charged.'}
+      </p>
+      {over && !locked && (
+        <div className="ads-cut-over" role="alert">
+          {`That is ${secs(planned - most)} past the most this advert can film. Shorten a shot${pinned && style !== 'freeform' ? ', or reset the timing' : ''} before shooting.`}
+        </div>
+      )}
+      {notesNow.length > 0 && (
+        <ul className="ads-cut-notes">{notesNow.map((t) => <li key={t}>{t}</li>)}</ul>
       )}
       {(notes.style || notes.retime) && <div className="ads-alert" role="alert">{notes.style || notes.retime}</div>}
-    </section>
+    </div>
   );
 }
 

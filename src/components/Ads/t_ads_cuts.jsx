@@ -137,7 +137,7 @@ describe('the board', () => {
     await openBoard(15003);
     fireEvent.change(seconds(1), { target: { value: '12' } });
     fireEvent.blur(seconds(1));
-    await waitFor(() => expect(within(cut()).getByText(/of shots/).className).toBe('is-over'));
+    await waitFor(() => expect(within(cut()).getByText(/of shots/).className).toMatch(/is-over/));
     const dock = document.querySelector('.ads-sb-dock');
     await waitFor(() => expect(within(dock).getByRole('button', { name: 'Shoot the advert' }).disabled).toBe(true));
     const ad = await adNow(15003);

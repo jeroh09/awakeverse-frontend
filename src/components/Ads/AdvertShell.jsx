@@ -162,9 +162,11 @@ export default function AdvertShell({ id, onBack, onKit = () => {}, onDeleted = 
 
   // With the assistant: the header sits over the work only, so the assistant starts at the top
   // and fits the window, its message box always in view.
+  // The board fits one window (owner, 16 Dec): the header, the cut bar, the pictures tray and the
+  // dock stay put, and only the scenes scroll, inside the board (ads.css, .ads-advert.is-fit).
   if (boardShown(ad, view)) {
     return (
-      <div className="ads-pagewrap ads-advert">
+      <div className="ads-pagewrap ads-advert is-fit">
         <div className="ads-work">
           <div className="ads-work-main">
             {head}

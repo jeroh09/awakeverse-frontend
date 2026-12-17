@@ -125,12 +125,14 @@ export const trayPictures = (ad) => (ad.uploads || []).filter((u) => (
   || (u.status === 'checking' && u.place_on != null)));
 function PictureTray({ ad, scenes, disabled, busy, note, onPlace }) {
   const pics = trayPictures(ad);
+  // Once the scenes have drawn pictures, the user's own are secondary: a slim row (owner, 16 Dec).
+  const small = scenes.some((sc) => sc.picture && sc.picture.url);
   if (!pics.length) return null;
   return (
-    <section className="ads-sb-tray" aria-label="Your pictures">
+    <div className={`ads-sb-tray${small ? ' is-small' : ''}`} role="region" aria-label="Your pictures">
       <div className="ads-sb-trayhead">
         <b>Your pictures</b>
-        <span className="ads-dim">Drag one onto a scene, or choose its scene. Pictures with people are repainted painterly first.</span>
+        <span className="ads-dim">{small ? 'Drag one onto a scene to use it there.' : 'Drag one onto a scene, or choose its scene. Pictures with people are repainted painterly first.'}</span>
       </div>
       <div className="ads-sb-trayrow">
         {pics.map((u) => {
@@ -157,7 +159,7 @@ function PictureTray({ ad, scenes, disabled, busy, note, onPlace }) {
           );
         })}
       </div>
-    </section>
+    </div>
   );
 }
 
