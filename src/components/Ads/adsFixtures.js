@@ -11,7 +11,7 @@
 // adverts has more than one page of 12. The list pages with a cursor, as the server's does.
 // Changes made here (create, patch, delete) last until the page is reloaded.
 
-import { callWith, callsOf } from './adsStages';
+import { callsOf } from './adsStages';
 
 // delay: every answer; streamMs: between the chat's lines; checkMs: how long a picture is "checked".
 // drawMs, filmMs, finishMs: a picture, a clip, a finish. credits: what the user has.
@@ -69,7 +69,7 @@ const base = (over) => ({
   ...over,
 });
 const scene = (n, kind, what, pic, over = {}) => ({
-  n, kind, what, seconds: 2.5, join: 'cut', seconds_fixed: false, line: null,
+  n, kind, what, action: what, seconds: 2.5, join: 'cut', seconds_fixed: false, line: null,
   picture: { status: 'ready', url: pic, small_url: pic, note: null, versions: 1 },
   approved: false, clip: { status: 'waiting', url: null, reason: null }, ...over,
 });
@@ -154,7 +154,7 @@ const sampleAds = () => [
       scene(3, 'montage', 'A watering can tips, the leaves lift', P.verdo, { approved: true, clip: { status: 'filming', url: null, reason: null } }),
       scene(4, 'montage', 'Friday: the plant, tall and green', P.verdo, { approved: true }),
     ],
-    job: { id: 14501, kind: 'shoot', status: 'processing', progress: 0.5, message: 'Filming your scenes', error: null },
+    job: { id: 14501, kind: 'shoot', status: 'processing', progress: 0.5, message: 'Filming scene 3 (3 of 4)', phase: 'filming', error: null },
     outputs: outputs({ thumbnail_url: P.verdo }),
   }),
   base({
@@ -203,7 +203,7 @@ const sampleOlder = () => [
 const card = (a) => ({
   id: a.id, title: a.title, door: a.door, stage: a.stage, length: a.length, ratio: a.ratio, look: a.look,
   thumbnail_url: a.outputs.thumbnail_url, advert_url: a.outputs.advert_url, preview_url: a.outputs.preview_url,
-  job: a.job ? { kind: a.job.kind, status: a.job.status, progress: a.job.progress } : null,
+  job: a.job ? { kind: a.job.kind, status: a.job.status, progress: a.job.progress, message: a.job.message || '', phase: a.job.phase || null } : null,
   updated_at: a.updated_at, studio: a.studio,
 });
 const find = (id) => ADS.find((a) => a.id === Number(id));
@@ -585,6 +585,20 @@ const wait = (ms) => new Promise((res) => setTimeout(res, ms));
 
 // What the sample assistant says to a message: a reply, and maybe a card or a "told" line.
 function sampleReply(ad, message, about = null) {
+  if (['shot', 'finished'].includes(ad.stage) && (ad.scenes || []).length) {
+    // Filmed (17 Dec): a picture card or a scene_action card for one scene, never "the script is fixed".
+    const named = /\b(?:scene|shot)\s*(\d{1,2})\b/i.exec(message);
+    const n = about != null ? Number(about) : named ? Number(named[1]) : null;
+    const fsc = n != null ? ad.scenes.find((x) => x.n === n) : null;
+    if (!fsc) return { text: 'Which scene should change? Say its number, or open the scene on the board and ask from there.' };
+    if (/\b(picture|look|colou?r|light|brighter|darker|draw|background)\b/i.test(message)) {
+      return { text: `Here’s a fix for scene ${fsc.n}’s picture. The old clip stays until you film a new take of it.`,
+        cards: [cardOf('picture_fix', `Scene ${fsc.n} · picture`, `Fix: ${message}`, 'Changes this picture only. Free. The film changes with a new take.', { scene: fsc.n, note: message })] };
+    }
+    const value = `${fsc.action || fsc.what}. ${message.replace(/^\s*(?:in\s+)?(?:scene|shot)\s*\d{1,2}\s*[,:.-]?\s*/i, '')}`.trim();
+    return { text: `Here is scene ${fsc.n} with that change. Apply it, then film a new take of that scene: it’s free, and only that scene is filmed again.`,
+      cards: [cardOf('scene_action', `Scene ${fsc.n} · what happens`, value, 'Changes what happens in this scene. The film changes with a new take.', { scene: fsc.n, value })] };
+  }
   const sc = about != null ? (ad.scenes || []).find((x) => x.n === Number(about)) : null;
   if (sc && sc.picture.status === 'ready' && !filmingBegun(ad)) {
     const fresh = /\b(again|fresh|new picture|start over)\b/i.test(message);
@@ -676,9 +690,17 @@ function applyCard(ad, card) {
     case 'picture_redraw': {
       const sc = (ad.scenes || []).find((x) => x.n === card.scene);
       if (!sc || sc.picture.status !== 'ready') return fail(409, 'not_ready', 'There are no pictures to change yet.');
-      if (filmingBegun(ad)) return fail(409, 'locked', 'The scenes are fixed once filming has begun.');
+      if (['shooting', 'finishing'].includes(ad.stage)) return fail(409, 'locked', 'Wait for the filming or the finish, then change the scene.');
       if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn. Wait for them, or stop them.');
       startDraw(ad, [sc.n], `${card.kind === 'picture_fix' ? 'Fixed' : 'Drawn again'}: ${card.note}`);
+      return null;
+    }
+    case 'scene_action': {   // 17 Dec: what happens in one scene of a filmed advert
+      const sc = (ad.scenes || []).find((x) => x.n === card.scene);
+      if (!sc) return fail(404, 'not_found', 'That scene isn’t in this advert.');
+      if (['shooting', 'finishing'].includes(ad.stage)) return fail(409, 'locked', 'Wait for the filming or the finish, then change the scene.');
+      sc.action = card.value;
+      if (filmedNow(ad)) sc.clip = { ...sc.clip, changed: true };
       return null;
     }
     default:
@@ -1385,6 +1407,9 @@ function runDraw(ad, list, job, note = null) {
     job.progress = i / list.length;
     if (i < list.length) { setTimeout(step, settings.drawMs); return; }
     job.status = 'complete'; job.message = 'The pictures are drawn.';
+    if (filmedNow(ad)) {   // a filmed scene changed: its old clip stays until a new take (17 Dec)
+      list.forEach((n) => { const x = ad.scenes.find((y) => y.n === n); if (x && x.picture.status === 'ready') x.clip = { ...x.clip, changed: true }; });
+    }
     if (ad.stage === 'drawing' || ad.stage === 'scenes_planned') ad.stage = 'scene_review';
     reckon(ad);
   };
@@ -1409,8 +1434,9 @@ function runShoot(ad, job) {
     if (next) next.clip.status = 'filming';
     i += 1;
     job.progress = i / order.length;
+    if (next) { job.message = `Filming scene ${next.n} (${i + 1} of ${order.length})`; job.phase = 'filming'; }
     if (i < order.length) { setTimeout(step, settings.filmMs); return; }
-    job.status = 'complete'; job.message = 'Filmed.';
+    job.status = 'complete'; job.message = 'Filmed.'; job.phase = null;
     ad.stage = 'shot'; ad.film_seconds_made = ad.film_seconds;
     ad.outputs = { ...ad.outputs, film_url: `${SAMPLE_FILES}/film-${ad.id}.mp4`, thumbnail_url: ad.scenes[0].picture.url };
     keepPeople(ad);
@@ -1426,7 +1452,7 @@ function keepPeople(ad) {
 // The finish (contract section 10): free, by itself after a film or a new take.
 function startFinish(ad) {
   const was = ad.stage;
-  const job = { id: ++jobN, kind: 'finish', status: 'processing', progress: 0, message: 'Putting the advert together', error: null, was };
+  const job = { id: ++jobN, kind: 'finish', status: 'processing', progress: 0, message: 'Adding the finishing touches, about 4 minutes left', phase: 'finishing_touches', error: null, was };
   ad.job = job; ad.stage = 'finishing';
   setTimeout(() => {
     if (ad.job !== job || job.status !== 'processing') return;
@@ -1438,7 +1464,7 @@ function startFinish(ad) {
     const k = `${ad.id}-${ad.reshoots_left}-${++finishN}`;
     ad.outputs = { ...ad.outputs, advert_url: `${SAMPLE_FILES}/advert-${k}.mp4`, preview_url: `${SAMPLE_FILES}/preview-${k}.mp4`,
       cut_6s_url: ad.package.cut_6s ? `${SAMPLE_FILES}/cut6-${k}.mp4` : null, other_shape_url: ad.package.other_shape ? `${SAMPLE_FILES}/wide-${k}.mp4` : null };
-    job.status = 'complete'; job.progress = 1; job.message = 'Finished.';
+    job.status = 'complete'; job.progress = 1; job.message = 'Finished.'; job.phase = null;
     if (ad.package.other_shape && /\bnowide\b/i.test(ad.finish.brand.offer || '')) {   // an extra version that fails
       ad.outputs.other_shape_url = null;
       job.message = 'The other shape couldn’t be made this time. Press Finish to try again.';
@@ -1512,25 +1538,31 @@ const finishRoutes = {
 const CLEARED = { advert_url: null, cut_6s_url: null, other_shape_url: null, preview_url: null };
 // A new take films the scene's whole call again, with the same pictures (contract section 9).
 function runReshoot(ad, job, call) {
+  setTimeout(() => {   // the clip is in: the film is joined again (17 Dec: job.phase joining)
+    if (ad.job === job && job.status === 'processing') { job.message = 'Putting the film together'; job.phase = 'joining'; job.progress = 0.8; }
+  }, settings.filmMs * 0.6);
   setTimeout(() => {
     if (ad.job !== job || job.status !== 'processing') return;
     const scs = call.map((n) => ad.scenes.find((x) => x.n === n));
     if (scs.some((sc) => /refuse/i.test(sc.what) && !sc.clip.tried)) {
       scs.forEach((sc) => { sc.clip = { ...sc.clip, status: 'ready', url: sc.clip.before, reason: 'This new take was turned down, so the take before is kept.', tried: true }; });
-      job.status = 'failed'; job.error = 'The new take didn’t work this time. The take before is kept, and the film is unchanged.';
+      job.status = 'failed'; job.phase = null; job.error = 'The new take didn’t work this time. The take before is kept, and the film is unchanged.';
       return;
     }
     ad.takeN = (ad.takeN || 1) + 1;
-    scs.forEach((sc) => { sc.clip = { status: 'ready', url: `${SAMPLE_FILES}/clip-${ad.id}-${sc.n}-take${ad.takeN}.mp4`, reason: null }; });
+    scs.forEach((sc) => { sc.clip = { status: 'ready', url: `${SAMPLE_FILES}/clip-${ad.id}-${sc.n}-take${ad.takeN}.mp4`, reason: null, changed: false }; });
     ad.reshoots_left = Math.max(0, ad.reshoots_left - 1);
     ad.outputs = { ...ad.outputs, ...CLEARED, film_url: `${SAMPLE_FILES}/film-${ad.id}-take${ad.takeN}.mp4` };
     if (scs.some((sc) => sc.kind === 'montage')) keepPeople(ad);
-    job.status = 'complete'; job.progress = 1; job.message = 'The new take is in the film.';
+    job.status = 'complete'; job.progress = 1; job.message = 'The new take is in the film.'; job.phase = null;
     ad.stage = 'shot';
     startFinish(ad);
   }, settings.filmMs);
 }
 const boardGuard = (ad) => notStudio(ad) || (filmingBegun(ad) ? fail(409, 'locked', 'The scenes are fixed once filming has begun.') : null);
+// A filmed advert's scenes can change again (17 Dec), but not while it is filmed or finished.
+const changeGuard = (ad) => notStudio(ad) || (['shooting', 'finishing'].includes(ad.stage)
+  ? fail(409, 'locked', 'Wait for the filming or the finish, then change the scene.') : null);
 const sceneOf = (ad, n) => ad.scenes.find((x) => x.n === Number(n));
 const noScene = () => fail(404, 'not_found', 'That scene isn’t in this advert.');
 const boardRoutes = {
@@ -1548,7 +1580,7 @@ const boardRoutes = {
   },
   approve: (id, n) => {
     const ad = find(id);
-    const bad = boardGuard(ad);
+    const bad = changeGuard(ad);
     if (bad) return bad;
     const sc = sceneOf(ad, n);
     if (!sc) return noScene();
@@ -1558,7 +1590,7 @@ const boardRoutes = {
   },
   unapprove: (id, n) => {
     const ad = find(id);
-    const bad = boardGuard(ad);
+    const bad = changeGuard(ad);
     if (bad) return bad;
     const sc = sceneOf(ad, n);
     if (!sc) return noScene();
@@ -1567,7 +1599,7 @@ const boardRoutes = {
   },
   fix: (id, n, note) => {
     const ad = find(id);
-    const bad = boardGuard(ad);
+    const bad = changeGuard(ad);
     if (bad) return bad;
     const sc = sceneOf(ad, n);
     if (!sc) return noScene();
@@ -1579,7 +1611,7 @@ const boardRoutes = {
   },
   redraw: (id, n, note) => {
     const ad = find(id);
-    const bad = boardGuard(ad);
+    const bad = changeGuard(ad);
     if (bad) return bad;
     const sc = sceneOf(ad, n);
     if (!sc) return noScene();
@@ -1589,7 +1621,7 @@ const boardRoutes = {
   },
   undo: (id, n) => {
     const ad = find(id);
-    const bad = boardGuard(ad);
+    const bad = changeGuard(ad);
     if (bad) return bad;
     const sc = sceneOf(ad, n);
     if (!sc) return noScene();
@@ -1652,6 +1684,23 @@ const boardRoutes = {
     reckon(ad);
     return later({ ad });
   },
+  sceneAction: (id, n, action) => {
+    const ad = find(id);
+    const bad = changeGuard(ad);
+    if (bad) return bad;
+    const sc = sceneOf(ad, n);
+    if (!sc) return noScene();
+    const v = String(action || '').trim();
+    if (!v) return fail(400, 'bad_action', 'Say what happens in this scene.');
+    if (v.length > 600) return fail(400, 'bad_action', 'That is too long: at most 600 characters.');
+    if (running(ad)) return fail(409, 'busy', 'Something is being made for this advert. Wait for it, or stop it.');
+    if (v !== sc.action) {
+      sc.action = v;
+      if (filmedNow(ad)) sc.clip = { ...sc.clip, changed: true };
+    }
+    ad.updated_at = new Date().toISOString();
+    return later({ ad });
+  },
   cutStyle: (id, style) => {
     const ad = find(id);
     const bad = notStudio(ad);
@@ -1694,14 +1743,18 @@ const boardRoutes = {
     if (!sc) return noScene();
     if (running(ad)) return fail(409, 'busy', 'Something is being made for this advert. Wait for it, or stop it.');
     if (ad.reshoots_left <= 0) return fail(409, 'too_many', 'This advert has had all its new takes.');
-    const call = callWith(ad.scenes, sc.n);
+    // Only scene n is filmed again, then the film is joined again (17 Dec).
+    if (sc.clip && sc.clip.changed && !(sc.approved && sc.picture.status === 'ready')) {
+      return fail(409, 'not_ready', 'Approve this scene’s new picture first, then film its new take.');
+    }
+    const call = [sc.n];
     const montage = call.some((x) => sceneOf(ad, x).kind === 'montage');
     const gone = ad.people_kept_until && Date.parse(ad.people_kept_until) <= Date.now();
     if (!confirm && montage && ad.people === 'full' && gone) {
       return fail(409, 'people_new', 'The people in this advert were kept for 24 hours and that time has passed. A new take of this scene will bring new people. Say yes to go ahead.');
     }
     call.forEach((x) => { const s2 = sceneOf(ad, x); s2.clip = { ...s2.clip, status: 'filming', before: s2.clip.url }; });
-    const job = { id: 90000 + (++jobN), kind: 'reshoot', status: 'processing', progress: 0, message: `A new take of ${call.length > 1 ? `scenes ${call[0]}–${call[call.length - 1]}` : `scene ${call[0]}`}`, error: null };
+    const job = { id: 90000 + (++jobN), kind: 'reshoot', status: 'processing', progress: 0, message: `Filming scene ${sc.n} (1 of 1)`, phase: 'filming', error: null };
     ad.job = job;
     runReshoot(ad, job, call);
     return later({ ad });
@@ -1721,7 +1774,7 @@ const boardRoutes = {
         { needed, available: settings.credits, short_by: short, title: 'Top up to film', message: `Filming needs ${needed} credits. You have ${settings.credits}.`, action: 'top_up' });
     }
     ad.stage = 'shooting'; ad.locked = true; ad.look_locked = true;
-    const job = { id: 90000 + (++jobN), kind: 'shoot', status: 'processing', progress: 0, message: 'Filming your scenes', error: null };
+    const job = { id: 90000 + (++jobN), kind: 'shoot', status: 'processing', progress: 0, message: `Filming scene ${ad.scenes[0].n} (1 of ${ad.scenes.length})`, phase: 'filming', error: null };
     ad.job = job;
     ad.scenes.forEach((sc, i) => { sc.clip = { status: i === 0 ? 'filming' : 'waiting', url: null, reason: null }; });
     reckon(ad);

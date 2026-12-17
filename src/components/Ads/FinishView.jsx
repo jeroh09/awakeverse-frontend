@@ -106,8 +106,9 @@ function FinishDock({ ad, setAd, onBoard }) {
     try { const r = await fn(); if (r && r.ad) setAd(r.ad); } catch (e) { setError(adsError(e, fallback)); } finally { setBusy(false); }
   };
   let title; let says; let warn = false;
-  if (finishing) { title = 'Finishing…'; says = 'Adding the end card, captions and versions.'; }
-  else if (other) { title = 'Wait a moment'; says = 'A new take is being made. The advert is finished again by itself after it.'; }
+  const jobSays = running(ad) && job.message ? String(job.message).trim() : null;   // the server's own words (17 Dec)
+  if (finishing) { title = 'Finishing…'; says = jobSays || 'Adding the end card, captions and versions.'; }
+  else if (other) { title = 'Wait a moment'; says = jobSays ? `${jobSays}. The advert is finished again by itself after it.` : 'A new take is being made. The advert is finished again by itself after it.'; }
   else if (!made) { title = 'Ready to finish'; says = 'Adds the end card, captions and versions. Free.'; }
   else if (ad.finish_stale) { title = 'Changes to bring in'; says = 'Finish again to bring in your latest choices. Free.'; warn = true; }
   else if (missing.length) { title = 'Finished, nearly'; says = job.message || `${missing.map((v) => v.label).join(' and ')} couldn’t be made this time. Finish again to try.`; warn = true; }

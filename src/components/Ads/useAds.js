@@ -3,6 +3,9 @@
 // GET /api/ads?limit=12 → { ads, next_cursor, has_more }; then ?limit=12&cursor=<next_cursor> for
 // the next page (backend question 6). A server from before step 7c ignores limit and sends the
 // whole list with no cursor: then everything is already here and Your adverts shows it 12 at a time.
+// The shelf is never stale (17 Dec): the list is asked again every time Your adverts (or Start)
+// opens, and every 12 s while a card shows a working state (AdsMode). Those looks keep the pages
+// already loaded: the first page replaces its own cards, the rest stay under it.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { adsCreate, adsDelete, adsError, adsList } from './adsApi';
@@ -19,6 +22,11 @@ const joined = (shown, page) => {
   return [...shown, ...page.filter((c) => !seen.has(c.id))];
 };
 
+// A card that is being made: drawing, shooting or finishing, or a job still running.
+export const cardWorking = (c) => !!c && c.studio !== false && (['drawing', 'shooting', 'finishing'].includes(c.stage)
+  || !!(c.job && ['queued', 'processing'].includes(c.job.status)));
+export const SHELF_POLL = { ms: 12000 };   // an object, so a test can shorten it
+
 export default function useAds() {
   const [cards, setCards] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -31,11 +39,18 @@ export default function useAds() {
   useEffect(() => () => { live.current = false; }, []);
 
   // The first page again (after a create, a delete, or coming back from an advert).
-  const refresh = useCallback(async () => {
+  // keep: a fresh look that keeps the later pages already loaded (on opening the shelf, and its polls).
+  const refresh = useCallback(async ({ keep = false } = {}) => {
     try {
       const page = pageOf(await adsList({ limit: ADS_PAGE_SIZE }));
       if (!live.current) return;
-      setCards(page.list); setCursor(page.cursor); setHasMore(page.more); setError(null);
+      if (keep) {
+        setCards((shown) => (shown.length > page.list.length ? joined(page.list, shown) : page.list));
+        setCursor((c) => c || page.cursor); setHasMore((m) => m || page.more);
+      } else {
+        setCards(page.list); setCursor(page.cursor); setHasMore(page.more);
+      }
+      setError(null);
     } catch (e) {
       if (live.current) setError(adsError(e, 'Your adverts could not be loaded. Please try again.'));
     } finally {

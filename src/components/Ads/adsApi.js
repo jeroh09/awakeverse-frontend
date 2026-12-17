@@ -218,6 +218,9 @@ export const adsUnapproveScene = (id, n) => pick(() => api.post(`/ads/${id}/scen
 export const adsFixScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scenes/${n}/fix`, { note }, { timeout: QUEUE_TIMEOUT }).then(data), 'fix', id, n, note);
 export const adsRedrawScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scenes/${n}/redraw`, note ? { note } : {}, { timeout: QUEUE_TIMEOUT }).then(data), 'redraw', id, n, note);
 export const adsUndoScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/undo`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'undo', id, n);
+// Change what happens in a scene (scene-change contract, 17 Dec): 200 with the advert; 400 bad_action when empty;
+// at most 600 characters. On a filmed advert it marks scene.clip.changed (film a new take to see it).
+export const adsSceneAction = (id, n, action) => pick(() => api.patch(`/ads/${id}/scenes/${n}/action`, { action }, { timeout: QUEUE_TIMEOUT }).then(data), 'sceneAction', id, n, action);
 // { estimate } with credits filled in (elsewhere `credits` is null)
 // Cut style and shot timing (ADS_CUTS_CONTRACT_2026-12-16, section 2). Each answers { ad }, with
 // the other shots already re-timed. Timing may change while pictures are drawn.

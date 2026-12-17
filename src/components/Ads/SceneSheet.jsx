@@ -8,17 +8,21 @@
 // "Ask the assistant" closes the sheet and starts a message about this scene.
 // The scene is read from the advert each time, so a picture that lands while open shows at once.
 // Once filmed (U6): the clip plays here with its controls (or the picture), and "Make a new take"
-// films the scene's whole call again with the same pictures (contract section 9): free, counted
+// films that scene again, then the film is joined again (17 Dec; it was the scene's whole call): free, counted
 // by reshoots_left. If the 24 hours to keep the people have passed, the server answers 409
 // people_new; its sentence is shown, and "Yes, go ahead" sends the take again with
 // confirm_new_people. A label or screen shot never asks.
+// Change a filmed scene (17 Dec, scene-change contract): Change this scene opens three ways to
+// change it (SceneChange). A changed scene says so, keeps its old clip, and its new take waits for
+// the new picture to be approved (409 not_ready otherwise): only that scene is filmed again.
 
 import React, { useEffect, useRef, useState } from 'react';
 import AdsSheet from './AdsSheet';
 import DropMenu, { needsMenu } from './DropMenu';
 import { adsApproveScene, adsError, adsFixScene, adsRedrawScene, adsReshoot, adsSceneFromUpload, adsUnapproveScene, adsUndoScene } from './adsApi';
-import { callWith, filmed as isFilmed, filmingBegun, scenesSaid } from './adsStages';
+import { filmed as isFilmed, filmingBegun } from './adsStages';
 import { KIND, ScenePicture, drawingNow, running } from './SceneParts';
+import { APPROVE_FIRST, CHANGED_SAYS, ChangeScene, changedNow, takeReady } from './SceneChange';
 import useAdChange from './useAdChange';
 
 const MAX_NOTE = 600;
@@ -51,7 +55,7 @@ function ClipOrPicture({ sc }) {
   );
 }
 
-// A new take of the scene's call: asked once, then sent; a people_new answer asks again.
+// A new take of the scene: asked once, then sent; a people_new answer asks again.
 function NewTake({ ad, sc, setAd, first }) {
   const [asking, setAsking] = useState(false);
   const [people, setPeople] = useState(null);   // the server's people_new sentence
@@ -59,10 +63,9 @@ function NewTake({ ad, sc, setAd, first }) {
   const [error, setError] = useState(null);
   const live = useRef(true);
   useEffect(() => () => { live.current = false; }, []);
-  const call = callWith(ad.scenes || [], sc.n);
   const left = ad.reshoots_left || 0;
   const now = running(ad);
-  const filmingThis = (ad.scenes || []).some((x) => call.includes(x.n) && x.clip && x.clip.status === 'filming');
+  const filmingThis = !!(sc.clip && sc.clip.status === 'filming');
   const send = async (confirm) => {
     setBusy(true); setError(null);
     try {
@@ -78,10 +81,14 @@ function NewTake({ ad, sc, setAd, first }) {
       if (live.current) setBusy(false);
     }
   };
-  const says = `A new take films ${scenesSaid(call)} again, with the same pictures${call.length > 1 ? ': they are filmed together in one go' : ''}. It’s free, and the finished advert is made again afterwards.`;
+  const changed = changedNow(sc);
+  const waitApprove = changed && !takeReady(sc);
+  const says = changed
+    ? `A new take films scene ${sc.n} again with its change, then the film is joined again. It’s free, and the old clip stays until the new one is in.`
+    : `A new take films scene ${sc.n} again with the same picture, then the film is joined again. It’s free, and the finished advert is made again afterwards.`;
   return (
     <div className={`ads-sb-take${first ? ' is-first' : ''}`}>
-      <b>New take</b>
+      <b>{changed ? 'Film a new take' : 'New take'}</b>
       <p className="ads-dim ads-sb-small">{says}</p>
       {filmingThis ? (
         <span className="ads-sb-busy" role="status"><i className="ads-sb-spin" aria-hidden="true" />Making the new take…</span>
@@ -103,9 +110,11 @@ function NewTake({ ad, sc, setAd, first }) {
         </div>
       ) : (
         <div className="ads-line">
-          <button type="button" className="ads-button is-go" onClick={() => setAsking(true)} disabled={left <= 0 || now}>Make a new take</button>
+          <button type="button" className="ads-button is-go" onClick={() => setAsking(true)} disabled={left <= 0 || now || waitApprove}>
+            {changed ? 'Film a new take' : 'Make a new take'}
+          </button>
           <span className="ads-dim ads-sb-small">
-            {left <= 0 ? 'This advert has had all its new takes.' : now ? 'Wait for what is being made now.' : `${left} left`}
+            {left <= 0 ? 'This advert has had all its new takes.' : now ? 'Wait for what is being made now.' : waitApprove ? APPROVE_FIRST : `${left} left`}
           </span>
         </div>
       )}
@@ -114,7 +123,7 @@ function NewTake({ ad, sc, setAd, first }) {
   );
 }
 
-export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false }) {
+export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false, change = false }) {
   const sc = (ad.scenes || []).find((x) => x.n === n);
   const [note, setNote] = useState('');
   const [mine, setMine] = useState(false);
@@ -165,11 +174,18 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false 
           <p className="ads-sb-shwhat">{sc.what}</p>
           <p className="ads-dim ads-sb-small">{kind.says}</p>
           {sc.line && sc.line.text && <div className="ads-sb-line"><b>{sc.line.name || sc.line.speaker}</b>{sc.line.text}</div>}
-          {p.note && !locked && <div className={p.status === 'failed' ? 'ads-alert' : 'ads-note'} role="status">{p.note}</div>}
+          {p.note && (!locked || isFilmed(ad)) && <div className={p.status === 'failed' ? 'ads-alert' : 'ads-note'} role="status">{p.note}</div>}
           {sc.clip && sc.clip.reason && <div className="ads-note" role="status">{sc.clip.reason}</div>}
           {locked ? (
             isFilmed(ad)
-              ? <NewTake ad={ad} sc={sc} setAd={setAd} first={take} />
+              ? (
+                <>
+                  {changedNow(sc) && <div className="ads-sc-badge is-wide" role="status">{CHANGED_SAYS}</div>}
+                  <ChangeScene ad={ad} sc={sc} setAd={setAd} open={change} />
+                  <NewTake ad={ad} sc={sc} setAd={setAd} first={take} />
+                  <button type="button" className="ads-link ads-sc-ask" onClick={() => onAsk(n)}>Ask the assistant about this scene</button>
+                </>
+              )
               : <div className="ads-note">The scenes are fixed while the advert is filmed.</div>
           ) : (
             <>

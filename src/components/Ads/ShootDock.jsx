@@ -7,6 +7,8 @@
 // are done, that the page can be left, and Stop (what was filmed is kept and paid for; the rest
 // is given back). Once filmed (U6): every scene filmed, the new takes left (free), "Go to the
 // finish", and while a new take is made, Stop (the take before is kept and it isn't counted).
+// The job's own words (job.message, 17 Dec: "Filming scene 2 (2 of 3)", "Adding the finishing
+// touches, about 4 minutes left", "Putting the film together") are shown as they are, on each poll.
 
 import React, { useEffect, useState } from 'react';
 import { adsCancelJob, adsCreditsBlocked, adsError, adsEstimate, adsShoot } from './adsApi';
@@ -21,6 +23,7 @@ export default function ShootDock({ ad, setAd, onFinish = () => {} }) {
   const wasFilmed = isFilmed(ad) && !shooting;
   const retaking = running(ad) && job.kind === 'reshoot';
   const finishing = running(ad) && job.kind === 'finish';
+  const jobSays = running(ad) && job.message ? String(job.message).trim() : null;
   const [credits, setCredits] = useState(null);   // null: being asked; undefined: not known
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,8 +92,9 @@ export default function ShootDock({ ad, setAd, onFinish = () => {} }) {
               {scenes.map((sc) => <i key={sc.n} className={sc.clip && sc.clip.status === 'filming' ? 'is-now' : sc.clip && sc.clip.status === 'ready' ? 'is-ok' : undefined} />)}
             </span>
             <span className="ads-sb-block is-calm">
-              {retaking ? 'Making a new take. You can leave this page.' : finishing ? 'Putting the advert together…'
-                : `Filmed${ad.film_seconds_made ? ` · ${ad.film_seconds_made} s` : ''}`}
+              {jobSays ? `${jobSays}${retaking ? ' · You can leave this page.' : ''}`
+                : retaking ? 'Making a new take. You can leave this page.' : finishing ? 'Putting the advert together…'
+                  : `Filmed${ad.film_seconds_made ? ` · ${ad.film_seconds_made} s` : ''}`}
             </span>
           </div>
           <div className="ads-sb-cost">
@@ -141,7 +145,7 @@ export default function ShootDock({ ad, setAd, onFinish = () => {} }) {
             : <b>{approved} <small>of {scenes.length} approved</small></b>}
           <span className="ads-sb-segs" aria-hidden="true">{segs.map((s, i) => <i key={i} className={s ? `is-${s}` : undefined} />)}</span>
           {shooting
-            ? <span className="ads-sb-block is-calm">{stopping ? 'Stopping after the clip being filmed now.' : 'You can leave this page. It keeps going.'}</span>
+            ? <span className="ads-sb-block is-calm">{stopping ? 'Stopping after the clip being filmed now.' : jobSays ? `${jobSays} · You can leave this page.` : 'You can leave this page. It keeps going.'}</span>
             : <span className={`ads-sb-block${ready ? ' is-calm' : ''}`}>{ready ? 'Ready to shoot' : (left[0] || 'Approve every picture first')}
               {!ready && left.length > 1 ? <em> · and {left.length - 1} more</em> : null}</span>}
         </div>

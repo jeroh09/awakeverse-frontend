@@ -101,7 +101,7 @@ describe('a filmed advert', () => {
     expect(within(s).getByLabelText('Scene 2: the clip').tagName).toBe('VIDEO');
     fireEvent.click(within(s).getByRole('button', { name: 'The picture' }));
     expect(within(s).getByAltText(/^Scene 2:/)).toBeTruthy();
-    expect(within(s).getByText(/A new take films scenes 1–3 again, with the same pictures/)).toBeTruthy();
+    expect(within(s).getByText(/A new take films scene 2 again with the same picture, then the film is joined again/)).toBeTruthy();
     expect(within(s).queryByLabelText('What should change?')).toBeNull();   // the pictures are fixed once filmed
   });
 
@@ -118,8 +118,8 @@ describe('a filmed advert', () => {
     await waitFor(async () => expect((await adNow(15005)).reshoots_left).toBe(4), SLOW);
     await waitFor(async () => expect((await adNow(15005)).stage).toBe('finished'), SLOW);
     const ad = await adNow(15005);
-    expect(ad.scenes.slice(0, 3).every((sc) => /take2/.test(sc.clip.url))).toBe(true);
-    expect(ad.scenes[3].clip.url).not.toMatch(/take/);   // the label shot's call is kept
+    expect(ad.scenes[1].clip.url).toMatch(/take2/);   // only scene 2 is filmed again (17 Dec)
+    expect([0, 2, 3].every((i) => !/take/.test(ad.scenes[i].clip.url))).toBe(true);
     expect(Date.parse(ad.people_kept_until)).toBeGreaterThan(Date.now());
   });
 
@@ -158,7 +158,7 @@ describe('a filmed advert', () => {
     render(<AdsMode />);
     await screen.findByRole('heading', { name: 'Your scenes' });
     expect(within(card(4)).getByText('Filming…')).toBeTruthy();
-    expect(within(dock()).getByText('Making a new take. You can leave this page.')).toBeTruthy();
+    expect(within(dock()).getByText(/You can leave this page\./)).toBeTruthy();
   });
 
   test('a film made from the board finishes by itself, then the board can still be opened for new takes', async () => {

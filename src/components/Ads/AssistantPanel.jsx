@@ -19,7 +19,8 @@ import { ATTACH_ACCEPT, AttachChips, SentAttachments, useAttach } from './Attach
 import CheckList from './CheckList';
 import { MAX_MESSAGE } from './useAdChat';
 import { adsError, adsSaveScript } from './adsApi';
-import { filmingBegun } from './adsStages';
+import { filmed as adFilmed, filmingBegun } from './adsStages';
+import { CHANGED_SAYS, FilmTakeButton, changedNow } from './SceneChange';
 import { savedLine } from './ScriptPaper';
 import WhoSpeaks from './WhoSpeaks';
 import WordsList from './WordsList';
@@ -65,7 +66,7 @@ export function ChatText({ text }) {
 // ── a change card ──
 const KIND_TONE = {
   plan: 'pink', script: 'pink', cast: 'pink', people: 'aqua', words: 'tang',
-  length: 'ultra', look: 'ultra', title: 'ultra', cut_style: 'ultra', timing: 'ultra', picture_fix: 'sun', picture_redraw: 'sun',
+  length: 'ultra', look: 'ultra', title: 'ultra', cut_style: 'ultra', timing: 'ultra', picture_fix: 'sun', picture_redraw: 'sun', scene_action: 'sun',
 };
 const STATUS_SAYS = { applied: '✓ Applied', dismissed: 'Put aside', replaced: 'Replaced by a newer script or your edit' };
 // Edit on a script card (owner, 17 Dec: "edit should be on the script card"): the card's script
@@ -100,6 +101,21 @@ function CardScriptEdit({ card, ad, setAd, onSaved, onClose }) {
         <button type="button" className="ads-link" onClick={onClose} disabled={saving}>Cancel</button>
       </div>
       {error && <span className="ads-as-cn" role="alert">{error}</span>}
+    </div>
+  );
+}
+
+// A card that changed one scene of a filmed advert (17 Dec): once applied, the scene shows it is
+// changed and its new take can be filmed from here, as on the board.
+const SCENE_CARDS = new Set(['scene_action', 'picture_fix', 'picture_redraw']);
+function SceneTakeAfter({ card, ad, setAd }) {
+  if (!ad || !setAd || !adFilmed(ad) || !SCENE_CARDS.has(card.kind) || card.scene == null) return null;
+  const sc = (ad.scenes || []).find((x) => x.n === Number(card.scene));
+  if (!changedNow(sc)) return null;
+  return (
+    <div className="ads-as-take">
+      <span className="ads-sc-badge">Scene {sc.n} · {CHANGED_SAYS}</span>
+      <FilmTakeButton ad={ad} sc={sc} setAd={setAd} />
     </div>
   );
 }
@@ -139,6 +155,7 @@ export function ChangeCard({ card, waiting = false, busy = false, note = null, o
           {canEdit && <button type="button" className="ads-button is-sm" onClick={() => setEditing(true)}>Edit</button>}
         </div>
       )}
+      {status === 'applied' && <SceneTakeAfter card={card} ad={ad} setAd={setAd} />}
       {saved && <span className="ads-as-told" role="status">{saved}</span>}
       {note && <span className="ads-as-cn" role="alert">{note}</span>}
     </div>

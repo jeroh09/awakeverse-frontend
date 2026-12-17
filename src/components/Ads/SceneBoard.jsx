@@ -17,6 +17,9 @@
 // One command bar (owner, 17 Dec, layout A): the step the advert is on (with the track), the Cut
 // menu, the shot timeline, the seconds, "Your pictures" and Draw / Stop / Watch the film are one
 // pill row above four wide cards; more rows of cards scroll inside the board.
+// A filmed scene can still change (scene-change contract, 17 Dec): its card has Change (the sheet's
+// Change this scene), a changed scene says so on its picture, and its new take is offered once its
+// new picture is approved (Approve first, on the card, when it isn't).
 
 import React, { useCallback, useState } from 'react';
 import AdsSheet from './AdsSheet';
@@ -30,6 +33,7 @@ import ShootDock from './ShootDock';
 import CutPanel, { JoinToggle, OverLine, ShotSeconds, TimingStrip, setTiming } from './CutParts';
 import { BarMenu } from './CommandBar';
 import useAdChange from './useAdChange';
+import { CHANGED_SAYS, canChange, changedNow, takeReady } from './SceneChange';
 
 // The board's stale line names the scenes whose words changed (script-edit contract, 17 Dec).
 export function staleWhat(ad) {
@@ -40,7 +44,7 @@ export function staleWhat(ad) {
 const TRAY_DRAG = 'application/x-ads-upload';   // a tray picture being dragged onto a scene card
 const CLIP_SAYS = { filming: 'Filming…', ready: 'Filmed', failed: 'Not filmed', refused: 'Not filmed' };
 
-function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, onTime, onApprove, onUnapprove, onDraw, onTake, onDropPicture = null, drop = null }) {
+function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, onTime, onApprove, onUnapprove, onDraw, onTake, onChange = () => {}, onDropPicture = null, drop = null }) {
   const [over, setOver] = useState(false);
   const p = sc.picture || {};
   const done = isFilmed(ad);
@@ -48,6 +52,7 @@ function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, on
   const ready = p.status === 'ready';
   const drawing = drawingNow(ad);
   const clip = sc.clip || {};
+  const changed = done && changedNow(sc);
   return (
     <div className="ads-sb-cell">
       <JoinToggle ad={ad} i={i} locked={locked} busy={timeBusy} onSet={onTime} />
@@ -56,11 +61,13 @@ function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, on
            onDragLeave={onDropPicture ? () => setOver(false) : undefined}
            onDrop={onDropPicture ? (e) => { const uid = e.dataTransfer.getData(TRAY_DRAG); setOver(false); if (uid) { e.preventDefault(); onDropPicture(uid, sc.n); } } : undefined}>
         <button type="button" className="ads-sb-thumb" onClick={() => onOpen(sc.n)} aria-label={`Open scene ${sc.n}`}>
-          {done || clip.status === 'ready' ? <SceneClip sc={sc} /> : <ScenePicture sc={sc} />}
+          {(done || clip.status === 'ready') && p.status !== 'drawing' ? <SceneClip sc={sc} /> : <ScenePicture sc={sc} />}
           <span className="ads-sb-n">{sc.n}</span>
           <span className={`ads-sb-kind tone-${kind.tone}`}>{kind.label}</span>
           {sc.approved && <span className="ads-sb-seal" aria-label="Approved"><b aria-hidden="true">✓</b><span aria-hidden="true">Approved</span></span>}
-          {p.versions > 1 && <span className="ads-sb-drawn">Drawn {p.versions}×</span>}
+          {changed
+            ? <span className="ads-sb-changed" title={CHANGED_SAYS}>Changed: film a new take</span>
+            : p.versions > 1 && <span className="ads-sb-drawn">Drawn {p.versions}×</span>}
         </button>
         <div className="ads-sb-body">
           <div className="ads-sb-whatrow">
@@ -73,11 +80,22 @@ function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, on
           {clip.reason && <span className="ads-sb-note">{clip.reason}</span>}
           {locked ? (
             <div className="ads-sb-acts is-filmed">
-              {clip.status && clip.status !== 'waiting'
+              {changed ? null : clip.status && clip.status !== 'waiting'
                 ? <span className={`ads-sb-clip is-${clip.status}`}>{CLIP_SAYS[clip.status] || clip.status}</span>
                 : <span className="ads-sb-clip">Waiting to be filmed</span>}
               {done && clip.status !== 'filming' && (
-                <button type="button" className="ads-sb-act ads-sb-take" onClick={() => onTake(sc.n)} disabled={!(ad.reshoots_left > 0)}>New take</button>
+                <span className="ads-sb-filmacts">
+                  <button type="button" className="ads-sb-act ads-sb-retake" onClick={() => onChange(sc.n)} disabled={!canChange(ad)}
+                          title="Change this scene" aria-label={`Change scene ${sc.n}`}>Change</button>
+                  {!changed ? (
+                    <button type="button" className="ads-sb-act ads-sb-retake" onClick={() => onTake(sc.n)} disabled={!(ad.reshoots_left > 0)}>New take</button>
+                  ) : takeReady(sc) ? (
+                    <button type="button" className="ads-sb-act ads-sb-retake is-go" onClick={() => onTake(sc.n)} disabled={!(ad.reshoots_left > 0)}>Film new take</button>
+                  ) : p.status === 'ready' ? (
+                    <button type="button" className="ads-sb-act ads-sb-retake is-ok" onClick={() => onApprove(sc.n)} disabled={busy || !canChange(ad)}
+                            title="Approve this scene’s new picture first, then film its new take.">Approve</button>
+                  ) : null}
+                </span>
               )}
             </div>
           ) : (
@@ -180,6 +198,7 @@ function PictureTray({ ad, scenes, disabled, busy, note, onPlace, onDragged = ()
 export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () => {}, onFinish = () => {}, stepMenu = null }) {
   const [open, setOpen] = useState(null);   // the scene shown large
   const [take, setTake] = useState(false);  // opened for a new take
+  const [change, setChange] = useState(false);  // opened to change a filmed scene
   const [film, setFilm] = useState(false);  // the whole film, playing
   const [menu, setMenuState] = useState(null);   // the command bar's open menu: step, cut or pics
   const setMenu = useCallback((m) => setMenuState(m), []);
@@ -204,7 +223,7 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
   const ask = (n) => { setOpen(null); onAsk(n); };
   const done = isFilmed(ad);
   const people = filmingBegun(ad) ? peopleSaid(ad) : null;
-  const openScene = (n, forTake = false) => { setTake(forTake); setOpen(n); };
+  const openScene = (n, forTake = false, forChange = false) => { setTake(forTake); setChange(forChange); setOpen(n); };
   // A drop or "Use on scene…": a drawn, normal moment asks where (DropMenu); anything else takes it whole.
   const [dropAt, setDropAt] = useState(null);   // { uid, n }: the menu open on scene n
   const send = (uid, n, opts) => run(`put${uid}`, () => adsSceneFromUpload(ad.id, n, uid, opts), 'That picture couldn’t be put on the scene. Please try again.');
@@ -298,7 +317,7 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
             {scenes.map((sc, i) => (
               <SceneCard key={sc.n} ad={ad} sc={sc} i={i} locked={locked} busy={busy === `sc${sc.n}` || busy === `draw${sc.n}`}
                          timeBusy={!!busy && /^time/.test(busy)} onTime={time}
-                         note={notes[`sc${sc.n}`] || notes[`draw${sc.n}`] || notes[`time${sc.n}`] || (dropNote && dropNote.n === sc.n ? dropNote.text : null)} onOpen={(n) => openScene(n)} onTake={(n) => openScene(n, true)}
+                         note={notes[`sc${sc.n}`] || notes[`draw${sc.n}`] || notes[`time${sc.n}`] || (dropNote && dropNote.n === sc.n ? dropNote.text : null)} onOpen={(n) => openScene(n)} onTake={(n) => openScene(n, true)} onChange={(n) => openScene(n, false, true)}
                          onApprove={approve} onUnapprove={unapprove} onDraw={(n) => draw([n])}
                          onDropPicture={trayOff ? null : place} drop={trayOff ? null : dropFor(sc)} />
             ))}
@@ -306,7 +325,7 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
         )}
       <ShootDock ad={ad} setAd={setAd} onFinish={onFinish} />
       {open != null && scenes.some((sc) => sc.n === open) && (
-        <SceneSheet ad={ad} n={open} setAd={setAd} onClose={() => setOpen(null)} onAsk={ask} take={take} />
+        <SceneSheet ad={ad} n={open} setAd={setAd} onClose={() => setOpen(null)} onAsk={ask} take={take} change={change} />
       )}
       {film && <FilmSheet ad={ad} onClose={() => setFilm(false)} />}
     </div>

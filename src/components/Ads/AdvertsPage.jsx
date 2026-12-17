@@ -56,6 +56,7 @@ export default function AdvertsPage({ cards = [], loading = false, error = null,
                 <b title={c.title}>{c.title}</b>
                 <small>{DOOR_LABEL[c.door] || ''}{c.updated_at ? ` · ${ago(c.updated_at)}` : ''}</small>
                 {st.progress != null && <span className="ads-prog"><i style={{ width: `${st.progress}%` }} /></span>}
+                {st.progress != null && c.job && c.job.message && <small className="ads-card-job">{c.job.message}</small>}
                 <div className="ads-card-act">
                   <button type="button" className="ads-button is-sm" onClick={() => onOpen(c)}>{c.studio === false ? 'Watch' : 'Open'}</button>
                   <button type="button" className="ads-card-del" onClick={() => setDeleting(c)} aria-label={`Delete ${c.title}`} title="Delete">

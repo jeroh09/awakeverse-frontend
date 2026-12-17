@@ -29,20 +29,23 @@ function seekToFrame(e) {
 }
 
 export default function AdPoster({ card, className = '' }) {
-  const [thumbBroken, setThumbBroken] = useState(false);
-  const [videoBroken, setVideoBroken] = useState(false);
+  // Which address broke, so a new still (a film finished since) is tried at once.
+  const [brokenThumb, setBrokenThumb] = useState(null);
+  const [brokenVideo, setBrokenVideo] = useState(null);
   const thumb = card && card.thumbnail_url;
   const video = card && (card.preview_url || card.advert_url);
+  const thumbBroken = !!thumb && brokenThumb === thumb;
+  const videoBroken = !!video && brokenVideo === video;
 
   if (thumb && !thumbBroken) {
-    return <img className={`ads-poster ${className}`} src={thumb} alt="" loading="lazy" onError={() => setThumbBroken(true)} />;
+    return <img className={`ads-poster ${className}`} src={thumb} alt="" loading="lazy" onError={() => setBrokenThumb(thumb)} />;
   }
   if (video && !videoBroken) {
     return (
       <video className={`ads-poster is-frame ${className}`} src={atFrame(video)} muted playsInline preload="metadata"
              aria-hidden="true" tabIndex={-1}
              onLoadedMetadata={seekToFrame} onPlay={(e) => { try { e.currentTarget.pause(); } catch (_) { /* none */ } }}
-             onError={() => setVideoBroken(true)} />
+             onError={() => setBrokenVideo(video)} />
     );
   }
   return (

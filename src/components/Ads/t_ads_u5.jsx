@@ -98,7 +98,7 @@ describe('the board', () => {
     fireEvent.click(within(dock()).getByRole('button', { name: 'Shoot the advert' }));
     fireEvent.click(within(dock()).getByRole('button', { name: 'Shoot now' }));
     await waitFor(() => expect(within(dock()).getByText(/of 7 filmed/)).toBeTruthy());
-    expect(within(dock()).getByText('You can leave this page. It keeps going.')).toBeTruthy();
+    expect(within(dock()).getByText(/^Filming scene \d \(\d of \d\) · You can leave this page\.$/)).toBeTruthy();   // the job's own words (17 Dec)
     expect(within(card(1)).getByText('Filming…')).toBeTruthy();
     expect(within(card(2)).getByText('Waiting to be filmed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();

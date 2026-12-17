@@ -1044,7 +1044,7 @@ textarea.ads-id-input { resize: vertical; min-height: 64px; }
 .ads-sb-clipbox:hover .ads-sb-play { opacity: 0; }
 .ads-sb-acts.is-filmed { align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .ads-sb-acts.is-filmed .ads-sb-clip { margin-top: 0; }
-.ads-sb-act.ads-sb-take { flex: 0 1 auto; padding: 0 12px; border-color: color-mix(in srgb, var(--ads-aqua) 55%, transparent); }
+.ads-sb-act.ads-sb-retake { flex: 0 1 auto; padding: 0 12px; border-color: color-mix(in srgb, var(--ads-aqua) 55%, transparent); }
 .ads-sb-people { font-size: 12.5px; }
 .ads-sb-pick { display: inline-flex; gap: 3px; padding: 3px; border-radius: 999px; background: var(--ads-s2); justify-self: start; }
 .ads-sb-pick button { border: 0; background: none; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; color: var(--ads-t2); min-height: 32px; }
@@ -1497,3 +1497,96 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
 .ads-dm-as button.is-on { background: var(--ads-sun); color: var(--ads-dark); font-weight: 700; }
 .ads-dm-foot { gap: 8px; }
 .ads-sb-traypic small.ads-sb-painted { color: var(--ads-t3); font-size: 10.5px; line-height: 1.25; }
+
+/* ── A tighter board with a cleaner finish (owner, 17 Dec, night) ──
+   1. New take: its own class (ads-sb-retake). It shared .ads-sb-take with the scene sheet's take box,
+      so it took that box's grid, 14px padding and ring: the word sat high and the ring was doubled.
+   2. The board's edges: in a fitted board .ads-work-main hides what overflows, which cut the rings
+      and glows of the cards, the command bar and the dock where they met the assistant and the
+      window's foot. It now has a little room inside (taken back with a negative margin, so nothing
+      moves), and the gap to the assistant is wider.
+   3. The dock (approved / filmed, credits, the state, Shoot / Go to the finish) is one slim pill,
+      the same height and ring as the command bar.
+   4. The scene cards: a thinner ring and glow, and every card's buttons sit on one line at its foot. */
+
+/* 1. New take, and the Filmed chip beside it: one height, centred */
+.ads-root .ads-sb-act { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+.ads-sb-acts.is-filmed { flex-wrap: nowrap; }
+.ads-sb-acts.is-filmed .ads-sb-clip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; line-height: 1; white-space: nowrap; }
+.ads-sb-act.ads-sb-retake { flex: none; min-height: 0; height: 28px; padding: 0 12px; font-size: 12px; background: var(--ads-s2); box-shadow: none;
+  border-color: color-mix(in srgb, var(--ads-aqua) 50%, transparent); }
+.ads-sb-act.ads-sb-retake:hover:not(:disabled) { border-color: var(--ads-aqua); background: color-mix(in srgb, var(--ads-aqua) 12%, var(--ads-s2)); }
+
+/* 2. room for the rings at the board's edges */
+.ads-work { gap: 18px; }
+@media (min-width: 1061px) and (min-height: 600px) {
+  .ads-pagewrap.ads-advert.is-fit { padding-bottom: 14px; }
+  .ads-advert.is-fit .ads-work-main { padding: 4px 8px 12px; margin: -4px -8px -12px; }
+}
+
+/* 3. the dock: one slim pill */
+.ads-sb-dock { flex-wrap: nowrap; gap: 14px; min-height: 46px; padding: 6px 6px 6px 18px; border-radius: 999px;
+  background: rgba(27, 27, 27, .88); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px var(--ads-bd), 0 16px 36px -24px rgba(0, 0, 0, .9); }
+.ads-sb-dock.is-shooting { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px color-mix(in srgb, var(--ads-aqua) 40%, transparent),
+  0 16px 36px -24px rgba(0, 0, 0, .9), 0 0 24px -14px rgba(46, 196, 182, .55); }
+.ads-sb-meter { display: flex; align-items: center; gap: 6px 12px; flex: 0 1 auto; min-width: 0; }
+.ads-sb-meter b, .ads-sb-cost b { font: 600 14px/1 var(--ads-head); white-space: nowrap; }
+.ads-sb-meter b small, .ads-sb-cost b small { font-size: 12px; }
+.ads-sb-segs { flex: none; flex-wrap: nowrap; gap: 3px; }
+.ads-sb-segs i { width: 16px; height: 5px; }
+.ads-sb-block { line-height: 1.3; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ads-sb-cost { display: flex; align-items: baseline; gap: 8px; flex: none; padding-left: 14px; white-space: nowrap; }
+.ads-sb-cost span { font-size: 11.5px; }
+.ads-sb-cost span:empty { display: none; }
+.ads-sb-dock .ads-button { min-height: 34px; padding-top: 0; padding-bottom: 0; }
+.ads-sb-go { flex: none; min-width: 150px; }
+.ads-sb-ask { display: flex; align-items: center; gap: 10px; max-width: none; flex: 0 1 auto; justify-items: initial; }
+.ads-sb-ask > span { max-width: 300px; line-height: 1.3; }
+.ads-sb-ask .ads-line { flex: none; flex-wrap: nowrap; gap: 6px; }
+.ads-fn-dock .ads-sb-meter { flex: 1 1 auto; }
+.ads-fn-dock .ads-link { flex: none; white-space: nowrap; }
+@media (max-width: 700px) {
+  .ads-sb-dock { flex-wrap: wrap; border-radius: 18px; padding: 8px 10px; }
+  .ads-sb-meter { flex: 1 1 100%; flex-wrap: wrap; }
+  .ads-sb-block { white-space: normal; }
+  .ads-sb-ask { flex: 1 0 100%; flex-wrap: wrap; }
+}
+
+/* 4. the scene cards */
+.ads-sb-card { box-shadow: 0 0 0 1px var(--ads-bd), 0 12px 28px -24px rgba(0, 0, 0, .7); }
+.ads-sb-card.is-ok { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ads-aqua) 55%, transparent), 0 12px 30px -24px color-mix(in srgb, var(--ads-aqua) 40%, transparent); }
+.ads-sb-card.is-warn { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ads-sun) 60%, transparent), 0 12px 30px -24px rgba(255, 196, 61, .45); }
+.ads-sb-card.is-drop { box-shadow: 0 0 0 2px var(--ads-sun), 0 18px 40px -24px color-mix(in srgb, var(--ads-sun) 50%, transparent); }
+.ads-sb-body { display: flex; flex-direction: column; gap: 6px; }
+.ads-sb-acts { margin-top: auto; align-self: stretch; }
+.ads-sb-act { min-height: 30px; }
+
+/* ── Change a filmed scene (scene-change contract, 17 Dec). Classes start with ads-sc-. ── */
+.ads-sb-filmacts { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.ads-sb-act.ads-sb-retake.is-go { background: var(--ads-ink); border-color: var(--ads-ink); color: var(--ads-bg); }
+.ads-sb-act.ads-sb-retake.is-go:hover:not(:disabled) { background: #E6E6E6; }
+.ads-sb-act.ads-sb-retake.is-ok { background: var(--ads-aqua); border-color: var(--ads-aqua); color: var(--ads-dark); }
+.ads-sb-changed { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 84px); font-size: 11px; font-weight: 700; line-height: 1.25;
+  background: color-mix(in srgb, var(--ads-sun) 88%, #000); color: var(--ads-dark); border-radius: 999px; padding: 3px 9px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ads-sc-badge { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #FFE09A;
+  background: color-mix(in srgb, var(--ads-sun) 14%, var(--ads-s2)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ads-sun) 45%, transparent);
+  border-radius: 999px; padding: 4px 11px; }
+.ads-sc-badge.is-wide { border-radius: 12px; padding: 8px 12px; }
+.ads-sc-change { display: grid; gap: 8px; }
+.ads-sc-change > .ads-button { justify-self: start; }
+.ads-sc-change.is-open { padding: 12px; border-radius: 16px; background: var(--ads-s2); box-shadow: 0 0 0 1px var(--ads-bd); }
+.ads-sc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ads-sc-head b { font: 600 15px var(--ads-head); }
+.ads-sc-ways { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 999px; background: var(--ads-s1); justify-self: start;
+  box-shadow: 0 0 0 1px var(--ads-bd); }
+.ads-sc-ways button { border: 0; background: none; border-radius: 999px; padding: 0 12px; height: 30px; font-size: 12px; font-weight: 600; color: var(--ads-t2); }
+.ads-sc-ways button.is-on { background: var(--ads-ink); color: var(--ads-bg); }
+.ads-sc-change .ads-sb-textarea { min-height: 76px; background: var(--ads-s1); }
+.ads-sc-after { gap: 6px; }
+.ads-sc-done { font-size: 12px; color: var(--ads-aqua); font-weight: 600; }
+.ads-sc-ask { justify-self: start; }
+.ads-sc-take { display: grid; gap: 6px; justify-items: start; }
+.ads-as-take { display: grid; gap: 6px; justify-items: start; padding-top: 6px; border-top: 1px solid var(--ads-bd); margin-top: 2px; }
+.ads-card-job { display: block; font-size: 11.5px; color: var(--ads-t2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 480px) { .ads-sb-filmacts { margin-left: 0; } .ads-sb-acts.is-filmed { flex-wrap: wrap; } }

@@ -15,7 +15,7 @@ import AdvertsPage from './AdvertsPage';
 import BrandKitPage from './BrandKitPage';
 import AdvertShell from './AdvertShell';
 import WatchOnly from './WatchOnly';
-import useAds from './useAds';
+import useAds, { SHELF_POLL, cardWorking } from './useAds';
 import useAdsAvailable from './useAdsAvailable';
 import { ADS_OPEN_EVENT, setOpenAdvert, takePendingOpen } from './useAdsRunning';
 import './ads.css';
@@ -80,6 +80,22 @@ export default function AdsMode() {
     window.addEventListener(ADS_OPEN_EVENT, open);
     return () => window.removeEventListener(ADS_OPEN_EVENT, open);
   }, [go]);
+
+  // The shelf is asked again each time Your adverts or Start opens (not only the first time), and
+  // every 12 s while any card is being made; it stops once none is (UX note, 17 Dec).
+  const { refresh: refreshAds } = ads;
+  const shelf = route.page === 'adverts' || route.page === 'start';
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!opened.current) { opened.current = true; return; }   // the first look is useAds' own
+    if (shelf) refreshAds({ keep: true });
+  }, [route.page, shelf, refreshAds]);
+  const working = ads.cards.some(cardWorking);
+  useEffect(() => {
+    if (!shelf || !working) return undefined;
+    const t = setInterval(() => refreshAds({ keep: true }), SHELF_POLL.ms);
+    return () => clearInterval(t);
+  }, [shelf, working, refreshAds]);
 
   // Start fills the window under the bar: the bar's height is a CSS variable.
   useEffect(() => {
