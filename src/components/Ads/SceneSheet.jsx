@@ -169,7 +169,13 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false 
               : <div className="ads-note">The scenes are fixed while the advert is filmed.</div>
           ) : (
             <>
-              {ad.scenes_stale && <div className="ads-alert" role="alert">The script changed. Plan the scenes again before changing a picture.</div>}
+              {ad.scenes_stale && (
+                <div className="ads-alert" role="alert">
+                  {(ad.scenes_changed || []).includes(sc.n)
+                    ? 'This scene changed in the script. Plan the scenes again: the others keep their pictures.'
+                    : 'The script changed. Plan the scenes again before changing a picture.'}
+                </div>
+              )}
               <label className="ads-sb-label" htmlFor="ads-sb-note">What should change?</label>
               <textarea id="ads-sb-note" className="ads-sb-textarea" value={note} maxLength={MAX_NOTE} rows={3}
                         placeholder="e.g. brighter morning light, keep the shelf"

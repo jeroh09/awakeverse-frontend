@@ -19,6 +19,7 @@ import IdeaCards from './IdeaCards';
 import IdeaLook, { lensIndex } from './IdeaLook';
 import IdeaScript from './IdeaScript';
 import PlanFoot from './PlanFoot';
+import { filmingBegun } from './adsStages';
 import useAdsAvailable from './useAdsAvailable';
 
 export const IDEA_STEPS = [
@@ -45,6 +46,7 @@ export default function IdeaTalk({ ad, setAd, chat, onTold }) {
   const [error, setError] = useState(null);
   const [note, setNote] = useState('');
   const [scriptNote, setScriptNote] = useState('');
+  const [scriptDirty, setScriptDirty] = useState(false);   // the script is open by hand and not saved
   const [asking, setAsking] = useState(null); // the idea waiting for "fix the length and frame?"
   const [catalogue, setCatalogue] = useState(null);
   const top = useRef(null);
@@ -191,11 +193,12 @@ export default function IdeaTalk({ ad, setAd, chat, onTold }) {
           </div>
         )}
         {view === 3 && <IdeaScript ad={ad} concept={chosen != null ? concepts[chosen] : null} busy={busy}
-                                   index={chosen} note={scriptNote} setNote={setScriptNote} onWrite={write} onChange={() => goto(2)} />}
+                                   index={chosen} note={scriptNote} setNote={setScriptNote} onWrite={write} onChange={() => goto(2)}
+                                   setAd={setAd} locked={filmingBegun(ad)} onDirty={setScriptDirty} />}
       </div>
 
       {view === 3 && script
-        ? <PlanFoot ad={ad} setAd={setAd} onTold={onTold} />
+        ? <PlanFoot ad={ad} setAd={setAd} onTold={onTold} blocked={scriptDirty ? 'Save your script first, then plan the scenes.' : null} />
         : (
           <div className="ads-tk-foot">
             {view > 0 && <button type="button" className="ads-link" disabled={waiting} onClick={() => goto(view - 1)}>← {IDEA_STEPS[view - 1].label}</button>}

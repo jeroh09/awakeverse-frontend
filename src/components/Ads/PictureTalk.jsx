@@ -8,11 +8,16 @@
 // Pictures from the chat's (+) are listed here too (attach contract, 16 Dec): each picture shows
 // its role in a menu to change it (Product, Place, Logo, Brand look, Idea). Only product, logo,
 // place and brand pictures count towards the 12; ideas have no limit.
+// Once the chat has written a script, it shows here too, with Edit to change it by hand
+// (ScriptPaper, 17 Dec). Plan the scenes waits while the edit isn't saved.
 
 import React, { useRef, useState } from 'react';
 import { adsCheckUpload, adsDeleteUpload, adsError, adsUpload } from './adsApi';
 import { RolePick, ROLE_WORD } from './AttachParts';
 import PlanFoot from './PlanFoot';
+import ScriptPaper from './ScriptPaper';
+import { ScriptLine } from './IdeaScript';
+import { filmingBegun } from './adsStages';
 
 const ROLES = [
   { key: 'product', label: 'Product' },
@@ -77,7 +82,33 @@ function Upload({ ad, up, setAd, onRemove, onCheck }) {
   );
 }
 
+// The script the chat wrote, styled, with Edit (hidden once filming has begun: the server says locked then).
+function PictureScript({ ad, setAd, onDirty }) {
+  const [editing, setEditing] = useState(false);
+  const locked = filmingBegun(ad);
+  return (
+    <div className="ads-tk-box ads-tk-script">
+      <div className="ads-line ads-tk-head">
+        <h2>The script</h2>
+        {!editing && !locked && <button type="button" className="ads-button is-sm" onClick={() => setEditing(true)}>Edit</button>}
+      </div>
+      {editing && !locked ? (
+        <ScriptPaper ad={ad} setAd={setAd} onDirty={onDirty} onSaved={() => setEditing(false)}
+                     onCancel={() => { setEditing(false); onDirty(false); }} />
+      ) : (
+        <>
+          <div className="ads-id-script" aria-label="The script">
+            {ad.script.split('\n').map((l, i) => <ScriptLine line={l} key={i} />)}
+          </div>
+          {!locked && <small className="ads-dim">Edit it yourself, or ask the assistant: it offers each change as a card.</small>}
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function PictureTalk({ ad, setAd, chat, onTold }) {
+  const [dirty, setDirty] = useState(false);
   const [mine, setMine] = useState(false);
   const [role, setRole] = useState('product');
   const [sending, setSending] = useState([]);   // files on their way: { key, name }
@@ -172,7 +203,9 @@ export default function PictureTalk({ ad, setAd, chat, onTold }) {
         </div>
       </div>
 
-      <PlanFoot ad={ad} setAd={setAd} onTold={onTold} />
+      {ad.script && <PictureScript ad={ad} setAd={setAd} onDirty={setDirty} />}
+
+      <PlanFoot ad={ad} setAd={setAd} onTold={onTold} blocked={dirty ? 'Save your script first, then plan the scenes.' : null} />
     </div>
   );
 }

@@ -30,6 +30,12 @@ import CutPanel, { JoinToggle, OverLine, ShotSeconds, TimingStrip, setTiming } f
 import { BarMenu } from './CommandBar';
 import useAdChange from './useAdChange';
 
+// The board's stale line names the scenes whose words changed (script-edit contract, 17 Dec).
+export function staleWhat(ad) {
+  const ch = (ad && ad.scenes_changed) || [];
+  return ch.length ? `Scene${ch.length > 1 ? 's' : ''} ${ch.join(', ')} changed in the script.` : 'The script changed.';
+}
+
 const TRAY_DRAG = 'application/x-ads-upload';   // a tray picture being dragged onto a scene card
 const CLIP_SAYS = { filming: 'Filming…', ready: 'Filmed', failed: 'Not filmed', refused: 'Not filmed' };
 
@@ -249,7 +255,7 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
       <OverLine ad={ad} locked={locked} />
       {ad.scenes_stale && !locked && (
         <div className="ads-sb-stale" role="alert">
-          <span>The script changed. Plan again; unchanged scenes keep their pictures.</span>
+          <span>{staleWhat(ad)} Plan again; the other scenes keep their pictures.</span>
           <button type="button" className="ads-button is-sm is-go" onClick={plan} disabled={!!busy || drawing}>
             {busy === 'plan' ? 'Planning…' : 'Plan the scenes again'}
           </button>

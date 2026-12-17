@@ -59,7 +59,7 @@ const base = (over) => ({
   length: 15, ratio: '9:16', look: 'photoreal', film_seconds: 12, end_card_seconds: 3, locked: false, look_locked: false,
   idea: null, script: '', check: [], uploads: [], attachments: [], people: 'none', cast: [], words: [], product: null, scenes: [],
   cut_style: 'fast', cut_style_chosen: false,
-  scenes_stale: false, estimate: null, job: null, people_kept_until: null, film_seconds_made: null, reshoots_left: 6,
+  scenes_stale: false, scenes_changed: [], cast_pictures: [], script_by_user: false, estimate: null, job: null, people_kept_until: null, film_seconds_made: null, reshoots_left: 6,
   brand: null, branding: 'product_only', places: [],
   finish: { end_card: 'hold', ai_label: 'none', captions: true, show_name: true, brand_color: '#1F3A2E', ink: '#FFFFFF',
     brand: { name: '', offer: '', cta: '', url: '' }, logo_url: null },
@@ -542,6 +542,37 @@ const chatOf = (id) => {
   return CHATS[id];
 };
 const allCards = (id) => chatOf(id).messages.flatMap((m) => m.cards || []);
+
+// ── a script change keeps the scenes that didn't change (script-edit contract, 17 Dec) ──
+// A scene is one VISUAL: block. Blocks are compared as their whole VISUAL line, lower-cased with
+// spaces collapsed, against the blocks the scenes were planned from (ad._planBlocks; an advert
+// planned before has them taken from the script it had, the first time it changes).
+const blocksOf = (script) => String(script || '').split(/\n(?=\s*VISUAL:)/).filter((b) => /^\s*VISUAL:/i.test(b));
+const blockKey = (b) => b.trim().split('\n')[0].replace(/^\s*VISUAL:\s*/i, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const lineOf = (b) => {
+  const spoken = b.trim().split('\n').slice(1).map((l) => /^([A-Z][A-Z ]+?)(?: \(V\.O\.\))?:\s*(.+)$/.exec(l.trim())).find(Boolean);
+  return spoken ? { speaker: spoken[1].toLowerCase().replace(/ /g, '_'), name: spoken[1][0] + spoken[1].slice(1).toLowerCase(), text: spoken[2] } : null;
+};
+function afterScript(ad, was) {
+  if (!ad.scenes.length) { ad.scenes_stale = false; ad.scenes_changed = []; return; }
+  if (!ad._planBlocks) {   // planned before blocks were kept: the script it had, else the scenes themselves
+    const had = blocksOf(was).map(blockKey);
+    ad._planBlocks = had.length === ad.scenes.length ? had : ad.scenes.map((sc) => blockKey(`VISUAL: ${sc.what || ''}`));
+  }
+  const blocks = blocksOf(ad.script);
+  const now = blocks.map(blockKey);
+  const same = now.length === ad._planBlocks.length && now.every((k, i) => k === ad._planBlocks[i]);
+  if (same) {   // only spoken lines changed: the board stays, and each scene picks up its new line
+    ad.scenes.forEach((sc, i) => { if (blocks[i]) sc.line = lineOf(blocks[i]); });
+    ad.scenes_stale = false; ad.scenes_changed = [];
+    return;
+  }
+  ad.scenes_stale = true;
+  ad.scenes_changed = now.map((k, i) => (ad._planBlocks.includes(k) ? null : i + 1)).filter(Boolean);
+}
+const putAsideScripts = (id, but = null) => allCards(id).forEach((x) => {
+  if (x !== but && x.status === 'offered' && (x.kind === 'plan' || x.kind === 'script')) x.status = 'replaced';
+});
 const hasScenes = (script) => /^\s*VISUAL:/m.test(script || '');
 const checkFor = (ad) => {
   const out = (ad.check || []).filter((c) => c.key !== 'form' && c.key !== 'scenes');
@@ -613,10 +644,14 @@ function applyCard(ad, card) {
   switch (card.kind) {
     case 'plan':
     case 'script':
+    {
+      const was = ad.script;
       ad.script = card.script || ad.script;
       ad.check = checkFor(ad);
-      if (ad.scenes.length) ad.scenes_stale = true;
+      ad.script_by_user = false;
+      afterScript(ad, was);
       return null;
+    }
     case 'length':
       if (ad.locked) return fail(409, 'locked', 'The length is fixed once a concept is chosen or filming has begun.');
       ad.length = card.value; ad.film_seconds = card.value - ad.end_card_seconds;
@@ -792,7 +827,7 @@ const talkRoutes = {
     if (refused) return refused;
     card.status = 'applied';
     if (card.kind === 'plan' || card.kind === 'script') {
-      allCards(id).forEach((x) => { if (x !== card && x.status === 'offered' && (x.kind === 'plan' || x.kind === 'script')) x.status = 'replaced'; });
+      putAsideScripts(id, card);
     }
     ad.updated_at = new Date().toISOString();
     return later({ ad });
@@ -810,9 +845,13 @@ const talkRoutes = {
     const bad = notStudio(ad);
     if (bad) return bad;
     if (ad.locked && ad.stage !== 'talk') return fail(409, 'locked', 'The script is fixed once filming has begun.');
+    const was = ad.script || '';
+    if (String(script || '') === was) return later({ ad });   // the same text changes nothing
     ad.script = String(script || '');
     ad.check = checkFor(ad);
-    if (ad.scenes.length) ad.scenes_stale = true;
+    ad.script_by_user = true;
+    putAsideScripts(id);   // a script the assistant offered earlier can't be applied over this edit
+    afterScript(ad, was);
     ad.updated_at = new Date().toISOString();
     return later({ ad });
   },
@@ -821,25 +860,30 @@ const talkRoutes = {
     const bad = notStudio(ad);
     if (bad) return bad;
     if (!hasScenes(ad.script)) return fail(409, 'not_ready', 'Ask the assistant to set your words out as scenes first.');
-    const blocks = ad.script.split(/\n(?=\s*VISUAL:)/).filter((b) => /^\s*VISUAL:/.test(b));
+    const blocks = blocksOf(ad.script);
     const each = Math.max(1.2, Math.round((ad.film_seconds / blocks.length) * 10) / 10);
-    const before = new Map((ad.scenes || []).map((sc) => [sc.what, sc]));   // unchanged scenes keep their pictures
+    // Unchanged scenes keep their pictures and approval: matched by their block as it was planned.
+    const planned = ad._planBlocks || (ad.scenes || []).map((sc) => String(sc.what || '').toLowerCase().replace(/\s+/g, ' ').trim());
+    const before = new Map((ad.scenes || []).map((sc, i) => [planned[i], sc]));
+    let kept = 0;
     ad.scenes = blocks.map((b, i) => {
       const lines = b.trim().split('\n');
       const what = lines[0].replace(/^\s*VISUAL:\s*/, '').trim();
-      const spoken = lines.slice(1).map((l) => /^([A-Z][A-Z ]+?)(?: \(V\.O\.\))?:\s*(.+)$/.exec(l.trim())).find(Boolean);
+      const old = before.get(blockKey(b));
+      if (old && old.picture && old.picture.status === 'ready') kept += 1;
       const label = /^close-up/i.test(what);
       const asked = /\((\d+(?:\.\d)?)\s*s\)\s*$/.exec(what);   // freeform: "(8 s)" at the end of the VISUAL line
       return {
         n: i + 1, kind: label ? 'label' : 'montage', what: asked ? what.slice(0, asked.index).trim() : what, seconds: asked ? Number(asked[1]) : label ? 4 : each,
         join: 'cut', seconds_fixed: !!asked,
-        line: spoken ? { speaker: spoken[1].toLowerCase().replace(/ /g, '_'), name: spoken[1][0] + spoken[1].slice(1).toLowerCase(), text: spoken[2] } : null,
-        picture: before.has(what) ? before.get(what).picture : { status: 'waiting', url: null, small_url: null, note: null, versions: 0 },
-        approved: before.has(what) ? before.get(what).approved : false, clip: { status: 'waiting', url: null, reason: null },
+        line: lineOf(b),
+        picture: old ? old.picture : { status: 'waiting', url: null, small_url: null, note: null, versions: 0 },
+        approved: old ? old.approved : false, clip: { status: 'waiting', url: null, reason: null },
       };
     });
     ad.stage = ad.scenes.every((sc) => sc.picture.status === 'ready') ? 'scene_review' : 'scenes_planned';
-    ad.scenes_stale = false;
+    ad.scenes_stale = false; ad.scenes_changed = [];
+    ad._planBlocks = blocks.map(blockKey);
     timeByStyle(ad, { force: true });
     joinByStyle(ad);
     if (cutOf(ad) === 'freeform') ad.scenes.forEach((sc) => { sc.seconds_fixed = true; });
@@ -847,6 +891,7 @@ const talkRoutes = {
     ad.check = checkFor(ad);
     ad.updated_at = new Date().toISOString();
     const told = ad.scenes.some((x) => x.kind === 'label') ? ['The close-up is a label shot of 4 s, so the other scenes share the rest.'] : [];
+    if (kept) told.push(`${kept} scene${kept > 1 ? 's' : ''} whose words did not change kept ${kept > 1 ? 'their pictures' : 'its picture'}.`);
     return later({ ad, told });
   },
   upload: (id, file, role, { from } = {}) => {
@@ -1187,7 +1232,10 @@ const ideaRoutes = {
     if (bad) return bad;
     if (ad.idea.chosen == null) return fail(409, 'no_concept', 'Choose an idea first.');
     const c = ad.idea.concepts[ad.idea.chosen];
+    const was = ad.script || '';
     ad.script = VERDO_SCRIPT.replace('TITLE: Day one', `TITLE: ${c.title}`).replace('FORMAT: 15 s', `FORMAT: ${ad.length} s`);
+    ad.script_by_user = false;
+    afterScript(ad, was);
     ad.cast = [
       { key: 'owner', name: 'Owner', role: 'character', seen_as: 'full', look: 'Oversized jumper, nervous hands', voice: 'Young woman, London accent', lip_sync: true, kept_24h: true, lines: [{ scene: 3, text: 'We did it.' }] },
       { key: 'narrator', name: 'Narrator', role: 'narrator', seen_as: 'not_seen', look: '', voice: 'Warm man, 40s, hushed, like a nature film', lip_sync: false, kept_24h: false, lines: [{ scene: 1, text: 'Day one. The new owner is nervous.' }] },

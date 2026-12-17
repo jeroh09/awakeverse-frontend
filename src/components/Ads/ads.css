@@ -1455,3 +1455,30 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
 .ads-cmd-slot .ads-button { min-height: 34px; }
 .ads-cmd-need { font-size: 12px; color: #FFE09A; white-space: nowrap; }
 .ads-cmd-err { position: absolute; right: 0; top: calc(100% + 10px); width: 320px; z-index: 30; }
+
+/* ── Script editing on every door (17 Dec) ── */
+.ads-tk-head { justify-content: space-between; align-items: center; }
+.ads-tk-script .ads-id-script { max-height: 340px; overflow: auto; }
+.ads-tk-paper .ads-link { color: #7A6656; }
+.ads-ws-face.is-pic { position: relative; overflow: visible; background: none; }
+.ads-ws-face.is-pic img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; object-position: top; box-shadow: 0 0 0 2px var(--c); }
+.ads-ws-face.is-old img { opacity: .55; filter: grayscale(.6); }
+.ads-ws-face.is-pic small { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; width: 64px; text-align: center; font-size: 9.5px; line-height: 1.15; color: var(--ads-t3); }
+.ads-as-edit { display: grid; gap: 8px; }
+.ads-as-edit textarea { width: 100%; min-height: 180px; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 0;
+  background: #F4EBDD; color: #2A1B10; font: 12.5px/1.6 'DM Mono', ui-monospace, monospace; box-shadow: 0 0 0 1px var(--ads-bd); }
+
+/* The assistant's replies in the same face and size as its cards (owner, 17 Dec). A reply is
+   markdown, drawn as <p>, <li>, <blockquote>; the app's own element rules for those beat the font
+   inherited from the panel, so it is set on the elements themselves, as the film room does
+   (with !important, scoped to the reply text, as the film room's user messages are). */
+.ads-root .ads-as-text, .ads-root-sheet .ads-as-text,
+.ads-root .ads-as-text :is(p, li, blockquote, span, b, strong, i, em, a, th, td),
+.ads-root-sheet .ads-as-text :is(p, li, blockquote, span, b, strong, i, em, a, th, td),
+.ads-root .ads-as-bubble, .ads-root-sheet .ads-as-bubble {
+  font-family: Figtree, system-ui, sans-serif !important; font-size: 13px !important; line-height: 1.55 !important; letter-spacing: normal; font-style: normal;
+}
+.ads-root .ads-as-text :is(p, li, blockquote), .ads-root-sheet .ads-as-text :is(p, li, blockquote) { font-weight: 400; color: inherit; margin: 0; }
+.ads-root .ads-as-text :is(b, strong), .ads-root-sheet .ads-as-text :is(b, strong) { font-weight: 700; }
+.ads-root .ads-as-text :is(i, em), .ads-root-sheet .ads-as-text :is(i, em) { font-style: italic; }
+.ads-root .ads-as-text .ads-as-h b, .ads-root-sheet .ads-as-text .ads-as-h b { font-size: 13.5px; }

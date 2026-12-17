@@ -1,11 +1,12 @@
 // src/components/Ads/IdeaScript.jsx
 // The idea door, step 4: the script for the chosen idea. Copied from the old Ad setup: the
 // timeline (one segment per VISUAL: block, then the studio's end card), the script with each kind
-// of line styled, and a note for a rewrite. Changes after that go through the assistant (script
-// cards), like any other door; then the scenes are planned.
+// of line styled, and a note for a rewrite. Edit opens the script as a sheet the user changes by hand
+// (ScriptPaper, 17 Dec); the assistant still offers its changes as cards. Then the scenes are planned.
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Band } from './IdeaCards';
+import ScriptPaper from './ScriptPaper';
 
 // The script's VISUAL: blocks, for the timeline (labels only: the real timings come with the plan).
 export const visualBeats = (script) => String(script || '').split('\n')
@@ -29,7 +30,8 @@ export function ScriptLine({ line }) {
   return <div>{line || ' '}</div>;
 }
 
-export default function IdeaScript({ ad, concept, index = 0, busy, note, setNote, onWrite, onChange }) {
+export default function IdeaScript({ ad, setAd, concept, index = 0, busy, note, setNote, onWrite, onChange, onDirty = () => {}, locked = false }) {
+  const [editing, setEditing] = useState(false);
   const script = ad.script || '';
   const length = ad.length || 15;
   const endCard = ad.end_card_seconds || 3;
@@ -59,9 +61,14 @@ export default function IdeaScript({ ad, concept, index = 0, busy, note, setNote
               <span className="ads-id-tlend" style={{ flex: endCard }}><span>{film} s</span><span>{length} s</span></span>
             </div>
           </div>
-          <div className="ads-id-script" aria-label="The script">
-            {script.split('\n').map((l, i) => <ScriptLine line={l} key={i} />)}
-          </div>
+          {editing && !locked ? (
+            <ScriptPaper ad={ad} setAd={setAd} onDirty={onDirty} onSaved={() => setEditing(false)}
+                         onCancel={() => { setEditing(false); onDirty(false); }} />
+          ) : (
+            <div className="ads-id-script" aria-label="The script">
+              {script.split('\n').map((l, i) => <ScriptLine line={l} key={i} />)}
+            </div>
+          )}
         </>
       ) : (
         <div className="ads-id-box">
@@ -73,13 +80,16 @@ export default function IdeaScript({ ad, concept, index = 0, busy, note, setNote
         <input id="ads-id-snote" className="ads-id-input" type="text" maxLength={600} value={note}
                placeholder={script ? 'A note for a rewrite, e.g. make the line funnier' : 'Optional note, e.g. no dialogue, a narrator only'}
                onChange={(e) => setNote(e.target.value)} />
+        {script && !busy && !locked && !editing && setAd && (
+          <button type="button" className="ads-button is-sm" onClick={() => setEditing(true)}>Edit</button>
+        )}
         {script && (
-          <button type="button" className="ads-button is-sm" disabled={!!busy} onClick={onWrite}>
+          <button type="button" className="ads-button is-sm" disabled={!!busy || editing} onClick={onWrite}>
             {busy === 'script' ? 'Writing…' : 'Rewrite'}
           </button>
         )}
       </div>
-      {script && <small className="ads-dim">For small changes, ask the assistant.</small>}
+      {script && <small className="ads-dim">Edit it yourself, or ask the assistant: it offers each change as a card.</small>}
     </div>
   );
 }

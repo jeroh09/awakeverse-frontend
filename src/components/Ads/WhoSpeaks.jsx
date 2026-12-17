@@ -4,6 +4,9 @@
 // and their lines. The narrator is heard, never seen, and has a row of their own. Everything comes
 // from the script; the user's choices are laid on top and kept through every new script.
 // Someone with lines can't be removed here: their lines are in the script.
+// A person seen in full gets a cast picture of their own once a scene with them is drawn
+// (ad.cast_pictures, 17 Dec): it takes the face's place, read only. current: false means it will be
+// drawn again at the next draw (their description or the look changed).
 
 import React, { useEffect, useRef, useState } from 'react';
 import { adsAddCast, adsDeleteCast, adsPatchCast, adsSetPeople } from './adsApi';
@@ -68,9 +71,16 @@ function Person({ p, tone, ad, change, locked }) {
   const save = (body) => change.run(p.key, () => adsPatchCast(ad.id, p.key, body));
   const narrator = p.role === 'narrator';
   const speaks = (p.lines || []).length > 0;
+  const pic = narrator ? null : (ad.cast_pictures || []).find((c) => c.key === p.key && (c.small_url || c.url));
   return (
     <div className={`ads-ws-who tone-${tone}${narrator ? ' is-narrator' : ''}${busy ? ' is-busy' : ''}`}>
-      <span className="ads-ws-face">{FACE[narrator ? 'not_seen' : p.seen_as] || FACE.full}</span>
+      {pic ? (
+        <span className={`ads-ws-face is-pic${pic.current === false ? ' is-old' : ''}`}
+              title={pic.current === false ? `${p.name}’s picture will be drawn again` : `${p.name}’s cast picture`}>
+          <img src={pic.small_url || pic.url} alt={`${p.name}’s cast picture`} />
+          {pic.current === false && <small>Will be drawn again</small>}
+        </span>
+      ) : <span className="ads-ws-face">{FACE[narrator ? 'not_seen' : p.seen_as] || FACE.full}</span>}
       <div className="ads-ws-body">
         <div className="ads-ws-name">
           {p.added && !narrator && !locked

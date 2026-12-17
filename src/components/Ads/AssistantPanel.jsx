@@ -18,6 +18,9 @@ import { parseMarkdown } from '../Film/filmMarkdown';
 import { ATTACH_ACCEPT, AttachChips, SentAttachments, useAttach } from './AttachParts';
 import CheckList from './CheckList';
 import { MAX_MESSAGE } from './useAdChat';
+import { adsError, adsSaveScript } from './adsApi';
+import { filmingBegun } from './adsStages';
+import { savedLine } from './ScriptPaper';
 import WhoSpeaks from './WhoSpeaks';
 import WordsList from './WordsList';
 
@@ -64,28 +67,79 @@ const KIND_TONE = {
   plan: 'pink', script: 'pink', cast: 'pink', people: 'aqua', words: 'tang',
   length: 'ultra', look: 'ultra', title: 'ultra', cut_style: 'ultra', timing: 'ultra', picture_fix: 'sun', picture_redraw: 'sun',
 };
-const STATUS_SAYS = { applied: '✓ Applied', dismissed: 'Put aside', replaced: 'Replaced by a newer script' };
-export function ChangeCard({ card, waiting = false, busy = false, note = null, onApply, onDismiss }) {
+const STATUS_SAYS = { applied: '✓ Applied', dismissed: 'Put aside', replaced: 'Replaced by a newer script or your edit' };
+// Edit on a script card (owner, 17 Dec: "edit should be on the script card"): the card's script
+// opens as a sheet; Save keeps the edited script as the user's own (PUT …/script), which puts the
+// offered script cards aside on the server. Offered on a script card still offered, and on the
+// applied one whose script is the advert's now. Not once filming has begun.
+function CardScriptEdit({ card, ad, setAd, onSaved, onClose }) {
+  const [draft, setDraft] = useState(card.script || '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const save = async () => {
+    if (saving) return;
+    setSaving(true); setError(null);
+    try {
+      const r = await adsSaveScript(ad.id, draft);
+      if (r && r.ad) setAd(r.ad);
+      onSaved(savedLine(r && r.ad));
+    } catch (e) {
+      setError(adsError(e, 'The script couldn’t be saved. Please try again.'));
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="ads-as-edit">
+      <textarea value={draft} aria-label="Edit the script" spellCheck rows={10} autoFocus
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } }} />
+      <div className="ads-line">
+        <button type="button" className="ads-button is-go is-sm" onClick={save} disabled={saving || !draft.trim()}>
+          {saving ? 'Saving…' : 'Save as my script'}
+        </button>
+        <button type="button" className="ads-link" onClick={onClose} disabled={saving}>Cancel</button>
+      </div>
+      {error && <span className="ads-as-cn" role="alert">{error}</span>}
+    </div>
+  );
+}
+
+export function ChangeCard({ card, waiting = false, busy = false, note = null, onApply, onDismiss, ad = null, setAd = null, onEdited = () => {} }) {
   const status = card.status || 'offered';
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(null);
+  const isScript = (card.kind === 'script' || card.kind === 'plan') && !!card.script;
+  const canEdit = isScript && !!ad && !!setAd && !filmingBegun(ad)
+    && (status === 'offered' || (status === 'applied' && card.script === ad.script));
   return (
     <div className={`ads-as-card tone-${KIND_TONE[card.kind] || 'pink'} is-${status}`}>
       {card.where && <span className="ads-as-cw">{card.where}</span>}
       <span className="ads-as-cx">{card.what}</span>
       {card.cost && <span className="ads-as-cc">{card.cost}</span>}
-      {card.script && (
+      {editing ? (
+        <CardScriptEdit card={card} ad={ad} setAd={setAd} onClose={() => setEditing(false)}
+                        onSaved={(line) => { setEditing(false); setSaved(line); onEdited(); }} />
+      ) : card.script && (
         <details className="ads-as-script">
           <summary>See the script</summary>
           <pre>{card.script}</pre>
         </details>
       )}
-      {status === 'offered' ? (
+      {editing ? null : status === 'offered' ? (
         <div className="ads-line">
           <button type="button" className="ads-button is-go is-sm" disabled={waiting || busy} onClick={() => onApply(card)}>
             {busy ? 'Working…' : 'Apply'}
           </button>
+          {canEdit && <button type="button" className="ads-button is-sm" disabled={waiting || busy} onClick={() => setEditing(true)}>Edit</button>}
           <button type="button" className="ads-button is-sm" disabled={waiting || busy} onClick={() => onDismiss(card)}>Not now</button>
         </div>
-      ) : <span className={`ads-as-cs is-${status}`}>{STATUS_SAYS[status] || status}</span>}
+      ) : (
+        <div className="ads-line">
+          <span className={`ads-as-cs is-${status}`}>{STATUS_SAYS[status] || status}</span>
+          {canEdit && <button type="button" className="ads-button is-sm" onClick={() => setEditing(true)}>Edit</button>}
+        </div>
+      )}
+      {saved && <span className="ads-as-told" role="status">{saved}</span>}
       {note && <span className="ads-as-cn" role="alert">{note}</span>}
     </div>
   );
@@ -116,7 +170,7 @@ function Message({ m, chat, ad, setAd }) {
         : <ChatText text={m.text} />}
       {(m.cards || []).map((c) => (
         <ChangeCard key={c.id} card={c} waiting={!!m.live} busy={chat.cardBusy === c.id} note={chat.cardNote[c.id]}
-                    onApply={chat.apply} onDismiss={chat.dismiss} />
+                    onApply={chat.apply} onDismiss={chat.dismiss} ad={ad} setAd={setAd} onEdited={chat.reload} />
       ))}
       {(m.told || []).map((t, k) => <div key={k} className="ads-as-told">{t}</div>)}
     </div>
