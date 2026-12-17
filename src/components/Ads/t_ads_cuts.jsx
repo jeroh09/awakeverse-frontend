@@ -7,7 +7,7 @@
 // 15004 VERDO is being filmed, 15001 SOLVARI has no scenes yet.
 
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act, cleanup } from '@testing-library/react';
 import { callsOf, canFlow, cutStyleLabel, secs } from './adsStages';
 
 jest.mock('../../contexts/UserContext', () => ({
@@ -39,6 +39,8 @@ const openBoard = async (id) => {
   return panel;
 };
 const cut = () => screen.getByRole('region', { name: 'How it’s cut' });
+const bar = () => screen.getByRole('toolbar', { name: 'The board’s tools' });
+const pill = (name) => within(bar()).getByRole('button', { name });
 const style = (name) => within(cut()).getByRole('radio', { name: new RegExp(`^${name}`) });
 const seconds = (n) => screen.getByRole('textbox', { name: `Scene ${n} seconds` });
 const joinOf = (n) => screen.getByRole('button', { name: new RegExp(`^Scene ${n} (flows on|cuts) from`) });
@@ -72,7 +74,7 @@ describe('the board', () => {
     await openBoard(15003);
     expect(style('Story').getAttribute('aria-checked')).toBe('true');
     expect(style('Fast').getAttribute('aria-checked')).toBe('false');
-    const segs = cut().querySelectorAll('.ads-cut-seg');
+    const segs = bar().querySelectorAll('.ads-cut-seg');   // the timeline sits in the command bar
     expect(segs).toHaveLength(7);
     // 22 s is the widest the strip goes (17 s film + 5 s allowance): scene 7 (5 s) is wider than scene 3 (1.5 s)
     expect(parseFloat(segs[6].style.width)).toBeGreaterThan(parseFloat(segs[2].style.width));
@@ -159,7 +161,7 @@ describe('the board', () => {
     const ad = await adNow(15003);
     expect(ad.scenes.every((sc) => sc.join === 'cut' && !sc.seconds_fixed)).toBe(true);
     expect(new Set(ad.scenes.slice(0, 6).map((sc) => sc.seconds)).size).toBe(1);
-    expect(cut().querySelectorAll('.ads-cut-seg.is-flow')).toHaveLength(0);
+    expect(bar().querySelectorAll('.ads-cut-seg.is-flow')).toHaveLength(0);
   });
 
   test('Freeform keeps every shot as it is and marks it the user’s own; Reset timing is only offered outside freeform', async () => {
@@ -194,6 +196,43 @@ describe('the board', () => {
     expect(style('Fast').disabled).toBe(true);
     expect(screen.queryByRole('textbox', { name: /^Scene \d seconds$/ })).toBeNull();
     expect(within(cut()).getByText('Fixed while the advert is filmed.')).toBeTruthy();
+  });
+});
+
+describe('the command bar', () => {
+  test('one bar holds the step, the cut, the timeline, the seconds and your pictures; one menu opens at a time', async () => {
+    await openBoard(15003);
+    expect(pill(/^Step 2 · Pictures/).getAttribute('aria-expanded')).toBe('false');
+    expect(pill(/^Cut ?Story/)).toBeTruthy();
+    expect(pill(/Your pictures 1/)).toBeTruthy();
+    expect(within(bar()).getByTitle('The shots, against the film’s seconds').textContent).toBe('19 s / 17 s');
+    fireEvent.click(pill(/^Cut/));
+    expect(pill(/^Cut/).getAttribute('aria-expanded')).toBe('true');
+    expect(cut().closest('.ads-cmd-pop').className).toMatch(/is-open/);
+    fireEvent.click(pill(/^Step/));                     // opening another closes the first
+    expect(pill(/^Cut/).getAttribute('aria-expanded')).toBe('false');
+    const step = document.getElementById('ads-cmd-step');
+    expect(step.className).toMatch(/is-open/);
+    expect(within(step).getByRole('navigation', { name: 'Where this advert is' })).toBeTruthy();
+    expect(within(step).getByText('Approve every picture, then shoot. Drawing is free.')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(pill(/^Step/).getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(pill(/Your pictures/));
+    expect(screen.getByRole('region', { name: 'Your pictures' }).closest('.ads-cmd-pop').className).toMatch(/is-open/);
+    fireEvent.mouseDown(document.body);                  // a click outside closes it
+    expect(pill(/Your pictures/).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  test('the advert sits on one line above the bar; filmed, the step is Shoot', async () => {
+    await openBoard(15003);
+    const line = document.querySelector('.ads-adline');
+    expect(within(line).getByRole('heading', { name: 'TALVO, bought in its own shop' })).toBeTruthy();
+    expect(within(line).getByText('From a picture · 20 s · Vertical 9:16 · Photoreal')).toBeTruthy();
+    expect(within(line).getByRole('button', { name: 'Delete advert' })).toBeTruthy();
+    cleanup();
+    await openBoard(15004);
+    expect(pill(/^Step 3 · Shoot/)).toBeTruthy();
+    expect(within(bar()).queryByRole('button', { name: /Your pictures/ })).toBeNull();
   });
 });
 

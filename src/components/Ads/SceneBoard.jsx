@@ -12,19 +12,22 @@
 // the chat included. Only the user puts one on a scene: drag it onto a card, or "Use on scene N".
 // A picture with people in it is repainted painterly first (202): it shows Repainting… and lands
 // on its scene when done.
-// How it's cut (cuts contract, 16 Dec): the cut style and the timeline strip sit above the wall
-// (CutBar); each card has its seconds, edited in place, and a card that can flow on from the one
-// before has a join toggle (cut ✂ / flow ↝) on its left edge.
+// How it's cut (cuts contract, 16 Dec): each card has its seconds, edited in place, and a card that
+// can flow on from the one before has a join toggle (cut ✂ / flow ↝) on its left edge.
+// One command bar (owner, 17 Dec, layout A): the step the advert is on (with the track), the Cut
+// menu, the shot timeline, the seconds, "Your pictures" and Draw / Stop / Watch the film are one
+// pill row above four wide cards; more rows of cards scroll inside the board.
 
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import AdsSheet from './AdsSheet';
 import { adsCancelJob, adsDrawScenes, adsPlanScenes, adsApproveScene, adsSceneFromUpload, adsUnapproveScene } from './adsApi';
 import { ROLE_WORD } from './AttachParts';
-import { filmed as isFilmed, filmingBegun } from './adsStages';
+import { cutStyleLabel, filmed as isFilmed, filmingBegun, plannedOf, secs } from './adsStages';
 import { KIND, SceneClip, ScenePicture, drawingNow, keptUntil } from './SceneParts';
 import SceneSheet from './SceneSheet';
 import ShootDock from './ShootDock';
-import CutBar, { JoinToggle, ShotSeconds, setTiming } from './CutParts';
+import CutPanel, { JoinToggle, OverLine, ShotSeconds, TimingStrip, setTiming } from './CutParts';
+import { BarMenu } from './CommandBar';
 import useAdChange from './useAdChange';
 
 const TRAY_DRAG = 'application/x-ads-upload';   // a tray picture being dragged onto a scene card
@@ -123,23 +126,21 @@ function peopleSaid(ad) {
 export const trayPictures = (ad) => (ad.uploads || []).filter((u) => (
   (['ready', 'painted'].includes(u.status) && u.role !== 'logo' && u.role !== 'auto' && (u.small_url || u.url))
   || (u.status === 'checking' && u.place_on != null)));
-function PictureTray({ ad, scenes, disabled, busy, note, onPlace }) {
+function PictureTray({ ad, scenes, disabled, busy, note, onPlace, onDragged = () => {} }) {
   const pics = trayPictures(ad);
-  // Once the scenes have drawn pictures, the user's own are secondary: a slim row (owner, 16 Dec).
-  const small = scenes.some((sc) => sc.picture && sc.picture.url);
   if (!pics.length) return null;
   return (
-    <div className={`ads-sb-tray${small ? ' is-small' : ''}`} role="region" aria-label="Your pictures">
+    <div className="ads-sb-tray" role="region" aria-label="Your pictures">
       <div className="ads-sb-trayhead">
         <b>Your pictures</b>
-        <span className="ads-dim">{small ? 'Drag one onto a scene to use it there.' : 'Drag one onto a scene, or choose its scene. Pictures with people are repainted painterly first.'}</span>
+        <span className="ads-dim">Drag one onto a scene, or choose its scene. Pictures with people are repainted painterly first.</span>
       </div>
       <div className="ads-sb-trayrow">
         {pics.map((u) => {
           const placing = u.status === 'checking';
           return (
             <div key={u.id} className={`ads-sb-traypic${placing ? ' is-placing' : ''}`} draggable={!disabled && !placing}
-                 onDragStart={(e) => { e.dataTransfer.setData(TRAY_DRAG, u.id); e.dataTransfer.effectAllowed = 'copy'; }}>
+                 onDragStart={(e) => { e.dataTransfer.setData(TRAY_DRAG, u.id); e.dataTransfer.effectAllowed = 'copy'; setTimeout(onDragged, 0); }}>
               <span className="ads-sb-trayth">
                 {u.small_url || u.url ? <img src={u.small_url || u.url} alt="" /> : null}
                 {placing && <span className="ads-tk-spin" aria-hidden="true" />}
@@ -163,10 +164,12 @@ function PictureTray({ ad, scenes, disabled, busy, note, onPlace }) {
   );
 }
 
-export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () => {}, onFinish = () => {} }) {
+export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () => {}, onFinish = () => {}, track = null }) {
   const [open, setOpen] = useState(null);   // the scene shown large
   const [take, setTake] = useState(false);  // opened for a new take
   const [film, setFilm] = useState(false);  // the whole film, playing
+  const [menu, setMenuState] = useState(null);   // the command bar's open menu: step, cut or pics
+  const setMenu = useCallback((m) => setMenuState(m), []);
   const { busy, notes, run } = useAdChange(setAd);
   const time = setTiming(run, ad);
   const scenes = ad.scenes || [];
@@ -194,38 +197,61 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
   const trayOff = locked || drawing || ad.scenes_stale || placing || (!!busy && /^put/.test(busy));
 
   const topNote = notes.plan || notes.draw || notes.stop;
+  const stepNow = locked || done ? { n: 3, label: 'Shoot', tone: 'shoot' } : { n: 2, label: 'Pictures', tone: 'pics' };
+  const status = done
+    ? (ad.reshoots_left > 0
+      ? `Filmed. A new take of a scene is free: ${ad.reshoots_left} left.`
+      : 'Filmed. This advert has had all its new takes.')
+    : locked ? 'The scenes are fixed while the advert is filmed.' : 'Approve every picture, then shoot. Drawing is free.';
+  const est = ad.estimate || {};
+  const most = Number(est.max_film_seconds) || 0;
+  const planned = plannedOf(ad);
+  const tray = !locked && scenes.length > 0 ? trayPictures(ad) : [];
   return (
     <div className="ads-sb">
-      <div className="ads-sb-top">
-        <div className="ads-sb-head">
-          <h2>Your scenes</h2>
-          <span className="ads-dim">
-            {done
-              ? (ad.reshoots_left > 0
-                ? `Filmed. A new take of a scene is free: ${ad.reshoots_left} left.`
-                : 'Filmed. This advert has had all its new takes.')
-              : locked ? 'The scenes are fixed while the advert is filmed.' : 'Approve every picture, then shoot. Drawing is free.'}
+      <h2 className="ads-sr">Your scenes</h2>
+      <div className="ads-cmd" role="toolbar" aria-label="The board’s tools">
+        <BarMenu id="step" open={menu === 'step'} onOpen={setMenu} title={status}
+                 label={<><i className={`ads-cmd-dot tone-${stepNow.tone}`} aria-hidden="true" />Step {stepNow.n} · {stepNow.label}</>}>
+          <p className="ads-cmd-say">{status}</p>
+          {track}
+        </BarMenu>
+        {scenes.length > 0 && (
+          <BarMenu id="cut" open={menu === 'cut'} onOpen={setMenu} wide
+                   label={<><span className="ads-cmd-k">Cut</span>{cutStyleLabel(ad)}</>}>
+            <CutPanel ad={ad} setAd={setAd} locked={locked} />
+          </BarMenu>
+        )}
+        {scenes.length > 0 && <TimingStrip ad={ad} />}
+        {scenes.length > 0 && (
+          <span className={`ads-cmd-secs${most > 0 && planned > most ? ' is-over' : ''}`} title="The shots, against the film’s seconds">
+            <b>{secs(planned)}</b> / {secs(est.film_seconds || ad.film_seconds)}
           </span>
+        )}
+        {tray.length > 0 && (
+          <BarMenu id="pics" open={menu === 'pics'} onOpen={setMenu} align="end" wide
+                   label={<><span className="ads-cmd-stack" aria-hidden="true">{tray.slice(0, 3).map((u) => <img key={u.id} src={u.small_url || u.url} alt="" />)}</span>Your pictures {tray.length}</>}>
+            <PictureTray ad={ad} scenes={scenes} disabled={trayOff} busy={busy} note={(uid) => notes[`put${uid}`]} onPlace={place} onDragged={() => setMenu(null)} />
+          </BarMenu>
+        )}
+        <div className="ads-cmd-acts">
+          {done && ad.outputs && ad.outputs.film_url && (
+            <button type="button" className="ads-button is-sm" onClick={() => setFilm(true)}>▶ Watch the film</button>
+          )}
+          {!locked && (drawing ? (
+            <>
+              <span className="ads-sb-busy" role="status"><i className="ads-sb-spin" aria-hidden="true" />
+                {stopping ? 'Stopping after this picture…' : `Drawing ${drawnNow} picture${drawnNow === 1 ? '' : 's'}…`}</span>
+              <button type="button" className="ads-button is-sm" onClick={stop} disabled={busy === 'stop' || stopping}>Stop</button>
+            </>
+          ) : undrawn.length > 0 && !ad.scenes_stale ? (
+            <button type="button" className="ads-button is-go is-sm" onClick={() => draw(null)} disabled={!!busy}>
+              {busy === 'draw' ? 'Starting…' : undrawn.length === scenes.length ? 'Draw the pictures' : `Draw the other ${undrawn.length}`}
+            </button>
+          ) : null)}
         </div>
-        {done && ad.outputs && ad.outputs.film_url && (
-          <button type="button" className="ads-button is-sm" onClick={() => setFilm(true)}>▶ Watch the film</button>
-        )}
-        {!locked && (
-          <div className="ads-line">
-            {drawing ? (
-              <>
-                <span className="ads-sb-busy" role="status"><i className="ads-sb-spin" aria-hidden="true" />
-                  {stopping ? 'Stopping after this picture…' : `Drawing ${drawnNow} picture${drawnNow === 1 ? '' : 's'}…`}</span>
-                <button type="button" className="ads-button is-sm" onClick={stop} disabled={busy === 'stop' || stopping}>Stop</button>
-              </>
-            ) : undrawn.length > 0 && !ad.scenes_stale ? (
-              <button type="button" className="ads-button is-go" onClick={() => draw(null)} disabled={!!busy}>
-                {busy === 'draw' ? 'Starting…' : undrawn.length === scenes.length ? 'Draw the pictures' : `Draw the other ${undrawn.length}`}
-              </button>
-            ) : null}
-          </div>
-        )}
       </div>
+      <OverLine ad={ad} locked={locked} />
       {ad.scenes_stale && !locked && (
         <div className="ads-sb-stale" role="alert">
           <span>The script changed. Plan again; unchanged scenes keep their pictures.</span>
@@ -236,10 +262,6 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
       )}
       {topNote && <div className="ads-alert" role="alert">{topNote}</div>}
       {people && <div className="ads-note ads-sb-people">{people}</div>}
-      {!locked && scenes.length > 0 && (
-        <PictureTray ad={ad} scenes={scenes} disabled={trayOff} busy={busy} note={(uid) => notes[`put${uid}`]} onPlace={place} />
-      )}
-      {scenes.length > 0 && <CutBar ad={ad} setAd={setAd} locked={locked} />}
       {scenes.length === 0
         ? <div className="ads-place"><b>No scenes yet</b><span>Plan the scenes from the chat or the script first.</span></div>
         : (

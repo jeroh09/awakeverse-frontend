@@ -4,9 +4,10 @@
 // Flowing or Freeform); every shot has its own seconds and a join, a cut or a flow (no cut, the
 // camera carries on); the user can change the style or any shot until filming begins.
 //
-// - CutBar: the style picker and the timeline strip above the scene wall. Each shot's width on the
-//   strip is its seconds; the strip shows the seconds planned against the film's seconds, the most
-//   it may run, the server's timing notes, and "Reset timing" (POST …/scenes/retime).
+// - CutPanel: the Cut menu of the board's command bar (CommandBar.jsx): the four styles, the
+//   seconds planned against the film's seconds and the most it may run, the server's timing notes,
+//   and "Reset timing" (POST …/scenes/retime). TimingStrip sits in the bar itself: each shot's
+//   width is its seconds. OverLine says, under the bar, when the shots run too long.
 // - ShotSeconds: a shot's length on its card, edited in place. Sent on blur or after a short
 //   pause, never on every keystroke. The answer is the whole advert, with the other shots re-timed.
 // - JoinToggle: between two cards, cut ✂ or flow ↝. Not shown where the server would say
@@ -16,12 +17,12 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { adsCutStyle, adsRetime, adsSceneTiming } from './adsApi';
-import { CUT_STYLES, canFlow, cutStyleOf, isStill, plannedOf, secondsRange, secs } from './adsStages';
+import { CUT_STYLES, canFlow, cutStyleLabel, cutStyleOf, isStill, plannedOf, secondsRange, secs } from './adsStages';
 import useAdChange from './useAdChange';
 
 const PAUSE_MS = 900;   // how long typing must stop before a length is sent
 
-// ── the style picker: four buttons in a row; the chosen style's description is said under the strip ──
+// ── the style picker: the four styles, each with its one line ──
 function StylePicker({ ad, locked, busy, onPick, onAsk }) {
   const now = cutStyleOf(ad);
   const pinned = (ad.scenes || []).filter((sc) => sc.seconds_fixed).length;
@@ -35,10 +36,11 @@ function StylePicker({ ad, locked, busy, onPick, onAsk }) {
       {CUT_STYLES.map((c) => {
         const on = c.key === now;
         return (
-          <button key={c.key} type="button" role="radio" aria-checked={on} aria-description={c.says}
+          <button key={c.key} type="button" role="radio" aria-checked={on}
                   className={`ads-cut-style is-${c.key}${on ? ' is-on' : ''}`}
-                  disabled={locked || !!busy} onClick={() => pick(c.key)} title={c.says}>
-            {c.label}{on && ad.cut_style_chosen === false ? <small> (default)</small> : null}
+                  disabled={locked || !!busy} onClick={() => pick(c.key)}>
+            <b>{c.label}{on && ad.cut_style_chosen === false ? <small> (default)</small> : null}</b>
+            <span>{c.says}</span>
           </button>
         );
       })}
@@ -74,7 +76,11 @@ export function TimingStrip({ ad }) {
   );
 }
 
-export default function CutBar({ ad, setAd, locked = false }) {
+// What the cut menu's pill says: "Cut Story", "Cut Fast (default)".
+export const cutPillLabel = (ad) => cutStyleLabel(ad);
+
+// The cut menu's panel: the styles, the seconds against the film, Reset timing and the notes.
+export default function CutPanel({ ad, setAd, locked = false }) {
   const { busy, notes, run } = useAdChange(setAd);
   const [ask, setAsk] = useState(null);   // a style that would clear the lengths the user set
   const scenes = ad.scenes || [];
@@ -84,7 +90,6 @@ export default function CutBar({ ad, setAd, locked = false }) {
   const most = Number(est.max_film_seconds) || 0;
   const pinned = scenes.filter((sc) => sc.seconds_fixed).length;
   const style = cutStyleOf(ad);
-  const says = (CUT_STYLES.find((c) => c.key === style) || {}).says;
   const asked = CUT_STYLES.find((c) => c.key === ask);
   const pick = (key) => run('style', () => adsCutStyle(ad.id, key), 'The cut style couldn’t be changed. Please try again.');
   const reset = () => run('retime', () => adsRetime(ad.id), 'The timing couldn’t be put back. Please try again.');
@@ -94,18 +99,9 @@ export default function CutBar({ ad, setAd, locked = false }) {
     <div className="ads-cut" role="region" aria-label="How it’s cut">
       <div className="ads-cut-head">
         <b>How it’s cut</b>
-        <StylePicker ad={ad} locked={locked} busy={busy} onPick={pick} onAsk={setAsk} />
-        {scenes.length > 0 && (
-          <span className={`ads-cut-total${over ? ' is-over' : ''}`}>
-            <b>{secs(planned)}</b> of shots · {secs(film)} planned{most > 0 ? ` · up to ${secs(most)}` : ''}
-          </span>
-        )}
-        {!locked && pinned > 0 && style !== 'freeform' && (
-          <button type="button" className="ads-link" onClick={reset} disabled={!!busy}>
-            {busy === 'retime' ? 'Putting it back…' : 'Reset timing'}
-          </button>
-        )}
+        <span className="ads-dim">{locked ? 'Fixed while the advert is filmed.' : 'Set any shot yourself on its card. Nothing is drawn or charged.'}</span>
       </div>
+      <StylePicker ad={ad} locked={locked} busy={busy} onPick={pick} onAsk={setAsk} />
       {asked && (
         <div className="ads-cut-ask" role="group" aria-label={`Cut it ${asked.label.toLowerCase()}?`}>
           <span>{`${asked.label} times every shot again, so the ${pinned === 1 ? 'length you set goes' : `${pinned} lengths you set go`}.`}</span>
@@ -115,20 +111,36 @@ export default function CutBar({ ad, setAd, locked = false }) {
           </div>
         </div>
       )}
-      {scenes.length > 0 && <TimingStrip ad={ad} />}
-      <p className="ads-cut-says">
-        {locked ? 'Fixed while the advert is filmed.' : says}
-        {!locked && ' Set any shot yourself on its card. Nothing is drawn or charged.'}
-      </p>
-      {over && !locked && (
-        <div className="ads-cut-over" role="alert">
-          {`That is ${secs(planned - most)} past the most this advert can film. Shorten a shot${pinned && style !== 'freeform' ? ', or reset the timing' : ''} before shooting.`}
+      {scenes.length > 0 && (
+        <div className="ads-cut-sum">
+          <span className={`ads-cut-total${over ? ' is-over' : ''}`}>
+            <b>{secs(planned)}</b> of shots · {secs(film)} planned{most > 0 ? ` · up to ${secs(most)}` : ''}
+          </span>
+          {!locked && pinned > 0 && style !== 'freeform' && (
+            <button type="button" className="ads-link" onClick={reset} disabled={!!busy}>
+              {busy === 'retime' ? 'Putting it back…' : 'Reset timing'}
+            </button>
+          )}
         </div>
       )}
       {notesNow.length > 0 && (
         <ul className="ads-cut-notes">{notesNow.map((t) => <li key={t}>{t}</li>)}</ul>
       )}
       {(notes.style || notes.retime) && <div className="ads-alert" role="alert">{notes.style || notes.retime}</div>}
+    </div>
+  );
+}
+
+// Under the bar, only when the shots run past the most the advert may film.
+export function OverLine({ ad, locked }) {
+  const est = ad.estimate || {};
+  const planned = plannedOf(ad);
+  const most = Number(est.max_film_seconds) || 0;
+  if (locked || !(most > 0 && planned > most)) return null;
+  const pinned = (ad.scenes || []).some((sc) => sc.seconds_fixed);
+  return (
+    <div className="ads-cut-over" role="alert">
+      {`The shots run ${secs(planned - most)} past the most this advert can film. Shorten a shot${pinned && cutStyleOf(ad) !== 'freeform' ? ', or reset the timing in the Cut menu' : ''} before shooting.`}
     </div>
   );
 }

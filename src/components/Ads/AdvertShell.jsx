@@ -129,20 +129,8 @@ export default function AdvertShell({ id, onBack, onKit = () => {}, onDeleted = 
   const place = placeOf(ad);
   const words = place === TALK ? PLACE_WORDS.talk[ad.door] : PLACE_WORDS[place];
   const told = jobTold(ad);
-  const head = (
+  const notesShown = (
     <>
-      <div className="ads-adhead">
-        {top}
-        <div>
-          <h1>{ad.title || 'New advert'}</h1>
-          <div className="ads-adsub">
-            <span className="ads-dim">{DOOR_LABEL[ad.door] || ''}</span>
-            {metaOf(ad).map((m) => <span key={m} className="ads-tag">{m}</span>)}
-            <AdBrand ad={ad} setAd={setAd} onTold={setBrandTold} onKit={onKit} />
-          </div>
-        </div>
-        <AdTrack ad={ad} view={boardShown(ad, view) ? BOARD : null} onOpen={setView} />
-      </div>
       {told && (
         <div className={told.tone === 'warn' ? 'ads-alert' : 'ads-note'} role={told.tone === 'warn' ? 'alert' : 'status'}>
           {told.text}
@@ -159,19 +147,52 @@ export default function AdvertShell({ id, onBack, onKit = () => {}, onDeleted = 
       )}
     </>
   );
+  const head = (
+    <>
+      <div className="ads-adhead">
+        {top}
+        <div>
+          <h1>{ad.title || 'New advert'}</h1>
+          <div className="ads-adsub">
+            <span className="ads-dim">{DOOR_LABEL[ad.door] || ''}</span>
+            {metaOf(ad).map((m) => <span key={m} className="ads-tag">{m}</span>)}
+            <AdBrand ad={ad} setAd={setAd} onTold={setBrandTold} onKit={onKit} />
+          </div>
+        </div>
+        <AdTrack ad={ad} view={boardShown(ad, view) ? BOARD : null} onOpen={setView} />
+      </div>
+      {notesShown}
+    </>
+  );
 
   // With the assistant: the header sits over the work only, so the assistant starts at the top
   // and fits the window, its message box always in view.
   // The board fits one window (owner, 16 Dec): the header, the cut bar, the pictures tray and the
   // dock stay put, and only the scenes scroll, inside the board (ads.css, .ads-advert.is-fit).
   if (boardShown(ad, view)) {
+    // One line for the advert (back, title, length · frame · look, brand kit, delete); the track
+    // moves into the board's command bar, as its Step menu.
+    const line = (
+      <>
+        <div className="ads-adline">
+          <button type="button" className="ads-back" onClick={onBack}>← Your adverts</button>
+          <h1>{ad.title || 'New advert'}</h1>
+          <span className="ads-adline-meta">{[DOOR_LABEL[ad.door], ...metaOf(ad)].filter(Boolean).join(' · ')}</span>
+          <AdBrand ad={ad} setAd={setAd} onTold={setBrandTold} onKit={onKit} />
+          <button type="button" className="ads-link ads-adtop-del" onClick={() => setDeleting(true)}>Delete advert</button>
+          {deleting && <DeleteAdSheet ad={ad} onClose={() => setDeleting(false)} onDeleted={onDeleted} />}
+        </div>
+        {notesShown}
+      </>
+    );
     return (
       <div className="ads-pagewrap ads-advert is-fit">
         <div className="ads-work">
           <div className="ads-work-main">
-            {head}
+            {line}
             <SceneBoard ad={ad} setAd={setAd} onTold={setPlanTold} onAsk={(n) => { setAbout(n); setTab('chat'); }}
-                        onFinish={() => setView(FINISH)} />
+                        onFinish={() => setView(FINISH)}
+                        track={<AdTrack ad={ad} view={BOARD} onOpen={setView} />} />
           </div>
           <AssistantPanel ad={ad} setAd={setAd} chat={chat} tab={tab} onTab={setTab} about={about} onAbout={setAbout} />
         </div>

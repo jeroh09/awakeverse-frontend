@@ -930,7 +930,7 @@ textarea.ads-id-input { resize: vertical; min-height: 64px; }
 .ads-sb-stale { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; border-radius: 16px; font-size: 12.5px;
   background: color-mix(in srgb, var(--ads-sun) 10%, var(--ads-s1)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ads-sun) 45%, transparent); }
 .ads-sb-stale span { flex: 1 1 260px; }
-.ads-sb-wall { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; align-content: start; }
+.ads-sb-wall { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-content: start; }   /* four across, more rows below (owner, 17 Dec) */
 .ads-sb-card { position: relative; display: flex; flex-direction: column; background: var(--ads-s1); border-radius: var(--ads-r); overflow: hidden;
   box-shadow: 0 0 0 1px var(--ads-bd), 0 18px 40px -30px rgba(0, 0, 0, .7); transition: box-shadow .2s; }
 .ads-sb-card.is-ok { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ads-aqua) 70%, transparent), 0 22px 50px -28px color-mix(in srgb, var(--ads-aqua) 35%, transparent); }
@@ -1323,8 +1323,15 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
   .ads-cut-seg small { display: none; }
   .ads-join { left: -14px; }
 }
-@media (max-width: 720px) {
-  /* two cards a row: the first of a row has no card to its left, so its toggle sits on the card */
+/* the first card of a row has no card to its left, so its join toggle sits on the card */
+.ads-sb-wall > .ads-sb-cell:nth-child(4n+1) > .ads-join { left: 8px; top: 44px; }
+@media (max-width: 900px) {
+  .ads-sb-wall { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ads-sb-wall > .ads-sb-cell:nth-child(4n+1) > .ads-join { left: -16px; top: 34%; }
+  .ads-sb-wall > .ads-sb-cell:nth-child(3n+1) > .ads-join { left: 8px; top: 44px; }
+}
+@media (max-width: 480px) {
+  .ads-sb-wall > .ads-sb-cell:nth-child(3n+1) > .ads-join { left: -14px; top: 34%; }
   .ads-sb-wall > .ads-sb-cell:nth-child(2n+1) > .ads-join { left: 8px; top: 38px; }
 }
 
@@ -1353,9 +1360,12 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
   .ads-advert.is-fit .ads-sb-head h2 { font-size: 15px; }
   .ads-advert.is-fit .ads-cut-track { height: 24px; }
   .ads-advert.is-fit .ads-cut-seg small { font-size: 10px; }
-  .ads-advert.is-fit .ads-sb-thumb { aspect-ratio: 4 / 5; }
+  /* wide cards: the whole picture or clip shows, letterboxed, so a card and its buttons fit the window */
+  .ads-advert.is-fit .ads-sb-thumb { aspect-ratio: 4 / 3; background: #0E0E0E; }
+  .ads-advert.is-fit .ads-sb-thumb img, .ads-advert.is-fit .ads-sb-clipbox video { object-fit: contain; background: #0E0E0E; }
+  .ads-advert.is-fit .ads-sb-what { -webkit-line-clamp: 2; }
   .ads-advert.is-fit .ads-sb-body { gap: 6px; padding: 8px 10px 10px; }
-  .ads-advert.is-fit .ads-sb-seal { width: 46px; height: 46px; font-size: 9.5px; }
+  .ads-advert.is-fit .ads-sb-seal { width: 50px; height: 50px; font-size: 10px; }
 }
 /* the tray once the scenes have pictures: one slim row, the user's pictures second */
 .ads-sb-tray { flex: none; }
@@ -1368,3 +1378,67 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
 .ads-sb-tray.is-small .ads-sb-trayth { height: 40px; width: 40px; border-radius: 8px; }
 .ads-sb-tray.is-small .ads-sb-traytag { display: none; }
 .ads-sb-tray.is-small .ads-sb-traypic select { font-size: 11px; padding-top: 1px; padding-bottom: 1px; }
+
+/* ── The board's one command bar (owner, 17 Dec: layout A) ── */
+.ads-sr { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; padding: 0; }
+/* the advert in one line: back, title, length · frame · look, brand kit, delete */
+.ads-adline { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin: 0 0 10px; min-height: 36px; }
+.ads-adline h1 { font-size: clamp(17px, 1.5vw, 21px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42%; }
+.ads-adline .ads-back { flex: none; }
+.ads-adline-meta { color: var(--ads-t3); font-size: 12.5px; white-space: nowrap; }
+.ads-adline .ads-adtop-del { margin-left: auto; }
+/* the bar */
+.ads-cmd { position: relative; z-index: 6; flex: none; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 999px;
+  background: var(--ads-s1); box-shadow: 0 0 0 1px var(--ads-bd), 0 18px 40px -30px rgba(0, 0, 0, .8); }
+.ads-cmd-menu { position: relative; flex: none; }
+.ads-cmd-pill { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, .12); background: #1F1F1F; font-size: 12.5px; font-weight: 600; transition: border-color .15s, background .15s; }
+.ads-cmd-pill:hover:not(:disabled), .ads-cmd-pill.is-open { border-color: #5A5A5A; background: var(--ads-s2); }
+.ads-cmd-chev { color: var(--ads-t2); transition: transform .15s; }
+.ads-cmd-pill.is-open .ads-cmd-chev { transform: rotate(180deg); }
+.ads-cmd-k { color: var(--ads-t2); font-weight: 500; }
+.ads-cmd-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--ads-sun)); box-shadow: 0 0 8px var(--c, var(--ads-sun)); }
+.ads-cmd-stack { display: inline-flex; }
+.ads-cmd-stack img { width: 18px; height: 18px; border-radius: 5px; object-fit: cover; box-shadow: 0 0 0 2px #1F1F1F; }
+.ads-cmd-stack img + img { margin-left: -6px; }
+.ads-cmd-secs { flex: none; font-size: 12px; color: var(--ads-t2); white-space: nowrap; }
+.ads-cmd-secs b { color: var(--ads-ink); }
+.ads-cmd-secs.is-over, .ads-cmd-secs.is-over b { color: #FFE09A; }
+.ads-cmd-acts { flex: none; display: flex; align-items: center; gap: 8px; }
+.ads-cmd-acts:empty { display: none; }
+.ads-cmd-acts .ads-sb-busy { font-size: 12px; white-space: nowrap; }
+.ads-cmd > .ads-cut-strip { flex: 1 1 160px; min-width: 120px; padding: 0 2px; }
+.ads-cmd .ads-cut-track { height: 26px; }
+.ads-cmd .ads-cut-seg { border-radius: 6px; flex-direction: row; align-items: center; gap: 4px; }
+.ads-cmd .ads-cut-seg small { display: none; }
+.ads-cmd .ads-cut-seg { justify-content: center; padding: 0 2px; }
+/* a menu's panel */
+.ads-cmd-pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; width: 260px; max-height: min(70vh, 560px); overflow-y: auto;
+  display: grid; gap: 8px; padding: 10px; border-radius: 16px; background: #232323;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 30px 70px -24px #000; }
+.ads-cmd-pop:not(.is-open) { display: none; }
+.ads-cmd-pop.is-end { left: auto; right: 0; }
+.ads-cmd-pop.is-wide { width: min(400px, 80vw); }
+.ads-cmd-say { font-size: 12px; color: var(--ads-t2); margin: 0; }
+.ads-cmd-pop .ads-track { flex-direction: column; border-radius: 14px; background: none; box-shadow: none; padding: 0; }
+.ads-cmd-pop .ads-track > span, .ads-cmd-pop .ads-track > button { border-radius: 10px; padding: 8px 10px; width: 100%; text-align: left; }
+/* the cut menu: the styles as a list, each with its line */
+.ads-cmd-pop .ads-cut { padding: 0; background: none; box-shadow: none; gap: 8px; }
+.ads-cmd-pop .ads-cut-head { display: grid; gap: 1px; }
+.ads-cmd-pop .ads-cut-row { display: grid; gap: 2px; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.ads-cmd-pop .ads-cut-style { display: grid; gap: 1px; text-align: left; border-radius: 10px; padding: 8px 10px; font-size: 12.5px; color: var(--ads-ink); }
+.ads-cmd-pop .ads-cut-style span { font-size: 11.5px; font-weight: 400; color: var(--ads-t3); line-height: 1.35; }
+.ads-cmd-pop .ads-cut-style:hover:not(:disabled) { background: var(--ads-s3); }
+.ads-cmd-pop .ads-cut-style.is-on span { color: var(--ads-t2); }
+.ads-cmd-pop .ads-cut-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; border-top: 1px solid var(--ads-bd); padding-top: 8px; }
+.ads-cmd-pop .ads-cut-total { margin: 0; }
+.ads-cmd-pop .ads-cut-notes { max-height: none; }
+/* your pictures in their menu */
+.ads-cmd-pop .ads-sb-tray { padding: 0; background: none; box-shadow: none; }
+.ads-cmd-pop .ads-sb-trayrow { flex-wrap: wrap; overflow: visible; }
+.ads-cut-over { flex: none; }
+@media (max-width: 900px) {
+  .ads-cmd { flex-wrap: wrap; border-radius: 18px; }
+  .ads-cmd > .ads-cut-strip { order: 5; flex-basis: 100%; }
+  .ads-adline h1 { max-width: 100%; }
+}
