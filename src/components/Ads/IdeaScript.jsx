@@ -52,9 +52,9 @@ export default function IdeaScript({ ad, setAd, concept, index = 0, busy, note, 
           <div className="ads-id-timeline">
             <div className="ads-id-tl">
               <div className="ads-id-tlfilm" style={{ flex: film }}>
-                {(beats.length ? beats : ['The film']).map((b, i) => <span className="ads-id-seg" key={i} title={b}><b>{b}</b></span>)}
+                {(beats.length ? beats : ['The advert']).map((b, i) => <span className="ads-id-seg" key={i} title={b}><b>{b}</b></span>)}
               </div>
-              <span className="ads-id-seg is-card" style={{ flex: endCard }} title="Drawn by the studio after the film"><b>End card</b></span>
+              <span className="ads-id-seg is-card" style={{ flex: endCard }} title="Drawn by the studio after the advert"><b>End card</b></span>
             </div>
             <div className="ads-id-tlcap" aria-hidden="true">
               <span style={{ flex: film }}>0 s</span>
@@ -72,7 +72,7 @@ export default function IdeaScript({ ad, setAd, concept, index = 0, busy, note, 
         </>
       ) : (
         <div className="ads-id-box">
-          <p className="ads-dim">{film} seconds of film, then a {endCard}-second end card with your logo and offer. Add a note first if you like.</p>
+          <p className="ads-dim">{film} seconds of advert, then a {endCard}-second end card with your logo and offer. Add a note first if you like.</p>
         </div>
       )}
       <div className="ads-id-noterow">

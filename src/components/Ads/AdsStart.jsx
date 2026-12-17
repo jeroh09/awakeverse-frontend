@@ -120,7 +120,7 @@ export default function AdsStart({ info, cards, loading, busy, error, onNew, onO
             <p><b>You bring:</b> {learn.bring}</p>
             <ol className="ads-learn-steps">{learn.steps.map((s) => <li key={s}>{s}</li>)}</ol>
             {learn.note && <p className="ads-learn-note">{learn.note}</p>}
-            <p className="ads-learn-cost">Planning is free. You see every picture, and its cost, before anything is filmed.</p>
+            <p className="ads-learn-cost">Planning is free. You see every picture, and its cost, before anything is shot.</p>
             <div className="ads-line is-end">
               <button type="button" className="ads-button is-go" disabled={!!busy}
                       onClick={() => { const k = learn.key; setLearn(null); onNew(k); }}>Get started</button>

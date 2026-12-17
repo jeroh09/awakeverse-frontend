@@ -37,7 +37,7 @@ const DETAILS = [
 const LISTS = [['must_say', 'Must say', 'one per line, e.g. Free returns'], ['must_not_say', 'Must not say', 'one per line, e.g. cheap']];
 const LIST_FIELDS = ['must_say', 'must_not_say'];
 const DETAIL_KEYS = ['name', 'offer', 'cta', 'url', 'tone', 'cast', 'must_say', 'must_not_say', 'markets'];
-const LENGTH_SAYS = { 10: 'a single moment', 15: 'one short story', 20: 'a story with a turn', 30: 'room for two or three scenes', 45: 'a fuller story', 60: 'a short film' };
+const LENGTH_SAYS = { 10: 'a single moment', 15: 'one short story', 20: 'a story with a turn', 30: 'room for two or three scenes', 45: 'a fuller story', 60: 'a short story' };
 
 const NO_BRIEF = {};
 export const hasValue = (v) => (Array.isArray(v) ? v.length > 0 : !!(v && String(v).trim()));

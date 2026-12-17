@@ -37,7 +37,7 @@ describe('adsStages', () => {
       .toEqual({ tone: 'warn', text: 'Filming stopped part-way. Nothing was charged.' });
     expect(jobTold({ job: { status: 'stopped', message: '5 seconds were filmed and paid for.' } }))
       .toEqual({ tone: 'note', text: '5 seconds were filmed and paid for.' });
-    expect(jobTold({ job: { status: 'processing', message: 'Stopping after the clip being filmed now.' } })).toBeNull();
+    expect(jobTold({ job: { status: 'processing', message: 'Stopping after the clip being shot now.' } })).toBeNull();
     expect(jobTold({ job: null })).toBeNull();
   });
   test('the sample adverts: only in development on localhost, never in a production build', () => {

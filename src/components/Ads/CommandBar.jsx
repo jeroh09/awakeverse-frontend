@@ -107,7 +107,7 @@ export const detailsLine = (ad) => [DOOR_LABEL[ad.door], ad.length ? `${ad.lengt
 export function DetailsMenu({ ad, setAd, open, onOpen, onTold = () => {}, onKit = () => {} }) {
   const rows = [
     ['Made from', DOOR_LABEL[ad.door]],
-    ['Length', ad.length ? `${ad.length} s (${ad.film_seconds || ad.length - 3} s of film and the end card)` : null],
+    ['Length', ad.length ? `${ad.length} s (${ad.film_seconds || ad.length - 3} s of advert and the end card)` : null],
     ['Frame', ratioLabel(ad.ratio)],
     ['Look', ad.look ? lookLabel(ad.look) : null],
   ].filter((r) => r[1]);
@@ -117,7 +117,7 @@ export function DetailsMenu({ ad, setAd, open, onOpen, onTold = () => {}, onKit 
         {rows.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}
         <dt>Brand kit</dt><dd><AdBrand ad={ad} setAd={setAd} onTold={onTold} onKit={onKit} /></dd>
       </dl>
-      <p className="ads-cmd-say">Ask the assistant to change the length or the look. They are fixed once filming begins.</p>
+      <p className="ads-cmd-say">Ask the assistant to change the length or the look. They are fixed once shooting begins.</p>
     </BarMenu>
   );
 }
@@ -129,7 +129,7 @@ export const BarSlot = createContext(null);
 // ── the bar for the talk screens and the finish ──
 const TALK_SAYS = {
   talk: 'Talk it through with the assistant, then plan the scenes. Nothing is drawn yet.',
-  fin: 'Filmed. Choose the end card and the versions, then finish.',
+  fin: 'Shot. Choose the end card and the versions, then finish.',
 };
 export function PageBar({ ad, setAd, view = null, menu, onMenu, onPlace = null, onTold = () => {}, onKit = () => {}, onSlot = null }) {
   const st = stepOf(ad, view);

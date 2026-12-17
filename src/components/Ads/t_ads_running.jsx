@@ -46,11 +46,11 @@ afterEach(() => { spies.forEach((s) => s.mockRestore()); spies = []; });
 
 describe('the lines', () => {
   test('filming counts scenes; drawing shows its percent; queued says so', () => {
-    expect(runningLine(FILMING)).toEqual({ verb: 'Filming', detail: '2 of 3 scenes filmed' });
+    expect(runningLine(FILMING)).toEqual({ verb: 'Shooting', detail: '2 of 3 scenes shot' });
     expect(percentOf(FILMING)).toBe(67);
     expect(runningLine(DRAWING)).toEqual({ verb: 'Drawing pictures', detail: '25%' });
     expect(runningLine({ job: { kind: 'finish', status: 'queued' } })).toEqual({ verb: 'Finishing', detail: 'Waiting to start' });
-    expect(runningLine({ job: { kind: 'reshoot', status: 'processing' }, scenes: { done: 0, total: 1 } }).detail).toBe('0 of 1 scene filmed');
+    expect(runningLine({ job: { kind: 'reshoot', status: 'processing' }, scenes: { done: 0, total: 1 } }).detail).toBe('0 of 1 scene shot');
   });
   test('how it ended: ready, pictures ready, stopped, failed; still going is nothing', () => {
     const last = { id: 1, title: 'X', thumbnail_url: 'u', job: { kind: 'shoot' } };
@@ -97,7 +97,7 @@ describe('the bar', () => {
     spy('adsRunning', () => Promise.resolve({ ads: [FILMING, DRAWING], poll_ms: 5000 }));
     const onOpen = jest.fn();
     render(<AdsRunningBar onOpen={onOpen} />);
-    const row = await screen.findByRole('button', { name: /Filming “TALVO, bought in its own shop” 2 of 3 scenes filmed/ });
+    const row = await screen.findByRole('button', { name: /Shooting “TALVO, bought in its own shop” 2 of 3 scenes shot/ });
     expect(screen.queryByText('“VERDO”')).toBeNull();                       // one line at a time
     fireEvent.click(screen.getByRole('button', { name: '+1 more' }));
     expect(screen.getByText('“VERDO”')).toBeTruthy();
@@ -116,7 +116,7 @@ describe('the bar', () => {
   test('shares the podcast pill\'s corner: lifted above it while that pill shows', async () => {
     spy('adsRunning', () => Promise.resolve({ ads: [FILMING] }));
     const { container, rerender } = render(<AdsRunningBar onOpen={() => {}} />);
-    await screen.findByText('Filming');
+    await screen.findByText('Shooting');
     expect(container.firstChild.className).toBe('ads-run');
     rerender(<AdsRunningBar onOpen={() => {}} abovePill />);
     expect(container.firstChild.className).toBe('ads-run is-above');
@@ -128,7 +128,7 @@ describe('the bar', () => {
     const get = spy('adsGet', () => Promise.resolve({ ad: { id: 15003, title: 'TALVO, bought in its own shop', stage: 'scene_review',
       job: { id: 90001, kind: 'shoot', status: 'failed', error: 'The studio machine couldn’t be reached, so scene 3 wasn’t filmed.' } } }));
     render(<AdsRunningBar onOpen={() => {}} />);
-    await screen.findByText('Filming');
+    await screen.findByText('Shooting');
     now = [];
     await nudge();
     await screen.findByText('Didn’t finish');
@@ -143,7 +143,7 @@ describe('the bar', () => {
     spy('adsRunning', () => Promise.resolve({ ads: now }));
     spy('adsGet', () => Promise.resolve({ ad: { id: 15003, title: 'T', stage: 'finishing', job: { kind: 'finish', status: 'processing' } } }));
     render(<AdsRunningBar onOpen={() => {}} />);
-    await screen.findByText('Filming');
+    await screen.findByText('Shooting');
     now = [];
     await nudge();
     await act(() => new Promise((r) => setTimeout(r, 10)));
@@ -168,7 +168,7 @@ describe('the bar', () => {
     expect(container.innerHTML).toBe('');
     host.remove();                        // the user went to another view; Ads may stay mounted
     await nudge();
-    await screen.findByText('Filming');
+    await screen.findByText('Shooting');
     rects.mockRestore();
   });
 });

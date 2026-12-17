@@ -33,7 +33,7 @@ export function versionsOf(ad) {
     { key: 'advert', label: 'The advert', says: `${ad.ratio || '9:16'}, with the end card${ad.finish && ad.finish.captions ? ' and captions' : ''}`, url: o.advert_url, chosen: true },
     { key: 'cut_6s', label: 'The 6 s cut', says: 'The best moment and a short end card, for stories', url: o.cut_6s_url, chosen: !!pk.cut_6s },
     { key: 'other_shape', label: other.label, says: 'The same advert in the other shape', url: o.other_shape_url, chosen: !!pk.other_shape },
-    { key: 'film', label: 'The film alone', says: 'As shot: no end card or captions', url: o.film_url, chosen: true },
+    { key: 'film', label: 'The advert alone', says: 'As shot: no end card or captions', url: o.film_url, chosen: true },
   ];
 }
 

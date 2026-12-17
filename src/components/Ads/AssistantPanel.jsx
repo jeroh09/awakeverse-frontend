@@ -195,8 +195,8 @@ function Message({ m, chat, ad, setAd }) {
 }
 
 const SUBTITLE = {
-  board: 'Your scenes · nothing is filmed until Shoot',
-  filmed: 'Filmed · a new take is free',
+  board: 'Your scenes · nothing is shot until Shoot',
+  filmed: 'Shot · a new take is free',
   picture: 'Talking it through · nothing drawn yet',
   story: 'Working on your script',
   idea: 'Ad room',
@@ -214,8 +214,8 @@ const HINT = {
   idea: 'Tell me what you’re advertising and who it’s for…',
 };
 const HELLO = {
-  filmed: 'Filmed. Ask me about any scene; a new take is free.',
-  board: 'Your scenes. Ask for any change. Nothing is filmed until you press Shoot.',
+  filmed: 'Shot. Ask me about any scene; a new take is free.',
+  board: 'Your scenes. Ask for any change. Nothing is shot until you press Shoot.',
   picture: 'What happens around your picture, and who speaks? We’ll plan it together.',
   story: 'Your words stay yours. Ask me to tighten, add a speaker or make scenes.',
   idea: 'What are you advertising, and who for? I’ll fill the brief as we talk.',

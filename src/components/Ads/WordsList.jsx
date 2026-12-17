@@ -10,7 +10,7 @@ import { filmingBegun } from './adsStages';
 import useAdChange from './useAdChange';
 
 export const PLACES = [
-  { key: 'holds', label: 'Holds in the film', tone: 'aqua', text: 'Big, short words, moving with the film.' },
+  { key: 'holds', label: 'Holds in the advert', tone: 'aqua', text: 'Big, short words, moving with the advert.' },
   { key: 'label_shot', label: 'Label shot', tone: 'sun', text: 'A still close-up that keeps small print exact.' },
   { key: 'screen_shot', label: 'Screen shot', tone: 'ultra', text: 'Words on a phone or screen, kept exact.' },
   { key: 'end_card', label: 'End card', tone: 'tang', text: 'Drawn exactly on the last card.' },
@@ -95,7 +95,7 @@ export default function WordsList({ ad, setAd }) {
   return (
     <div className="ads-wd">
       {locked
-        ? <div className="ads-note" role="status">The words are fixed once filming has begun.</div>
+        ? <div className="ads-note" role="status">The words are fixed once shooting has begun.</div>
         : <p className="ads-as-lead">Where each word lives. Tap a place to change it.</p>}
       {words.length === 0 && !adding && (
         <div className="ads-as-hello">No words yet. Names, offers and small print appear here.</div>

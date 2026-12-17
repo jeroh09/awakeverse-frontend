@@ -87,7 +87,7 @@ function Person({ p, tone, ad, change, locked }) {
             ? <Editable label="Name" value={p.name} empty="No name" onSave={(name) => name && save({ name })} maxLength={60} />
             : <b>{p.name}</b>}
           {narrator && <span className="ads-tag">Narrator · heard, not seen</span>}
-          {p.kept_24h && <span className="ads-tag tone-aqua" title="Faces seen in full are kept the same for 24 hours after filming">Kept 24 h</span>}
+          {p.kept_24h && <span className="ads-tag tone-aqua" title="Faces seen in full are kept the same for 24 hours after shooting">Kept 24 h</span>}
           {p.lip_sync && <span className="ads-tag" title="Seen in full while speaking, so the lips move with the line">Lip-synced</span>}
         </div>
         {!narrator && (
@@ -177,7 +177,7 @@ export default function WhoSpeaks({ ad, setAd }) {
   const someoneFull = characters.some((p) => p.seen_as === 'full');
   return (
     <div className="ads-ws">
-      {locked && <div className="ads-note" role="status">Who speaks is fixed once filming has begun.</div>}
+      {locked && <div className="ads-note" role="status">Who speaks is fixed once shooting has begun.</div>}
       <div className="ads-ws-people">
         <span className="ads-ws-label">People in this advert</span>
         <div className="ads-ws-seg" role="radiogroup" aria-label="People in this advert">
@@ -192,7 +192,7 @@ export default function WhoSpeaks({ ad, setAd }) {
           <div className="ads-ws-kept">
             {ad.people_kept_until
               ? `Faces are kept the same until ${new Date(ad.people_kept_until).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}. A new take after that brings new faces.`
-              : 'People seen in full are kept the same for 24 hours after filming. A new take after that brings new faces.'}
+              : 'People seen in full are kept the same for 24 hours after shooting. A new take after that brings new faces.'}
           </div>
         )}
       </div>

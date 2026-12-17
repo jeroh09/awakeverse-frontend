@@ -48,7 +48,7 @@ describe('the board', () => {
     expect(within(card(6)).getByText('Drawn 2×')).toBeTruthy();
     expect(within(card(7)).getByText('Screen')).toBeTruthy();
     expect(within(card(2)).getByText('Moment')).toBeTruthy();
-    expect(within(panel).getByText('Your scenes · nothing is filmed until Shoot')).toBeTruthy();
+    expect(within(panel).getByText('Your scenes · nothing is shot until Shoot')).toBeTruthy();
     // the assistant's chat is open on the board, as on the talk screens
     expect(within(panel).getByRole('tab', { name: 'Chat' }).getAttribute('aria-selected')).toBe('true');
   });
@@ -82,7 +82,7 @@ describe('the board', () => {
     await waitFor(() => expect(go.disabled).toBe(false));
     fireEvent.click(go);
     const ask = within(dock()).getByRole('group', { name: 'Shoot the advert?' });
-    expect(within(ask).getByText(/Only what is filmed is charged/)).toBeTruthy();
+    expect(within(ask).getByText(/Only what is shot is charged/)).toBeTruthy();
     fireEvent.click(within(ask).getByRole('button', { name: 'Not yet' }));
     expect(within(dock()).getByRole('button', { name: 'Shoot the advert' })).toBeTruthy();
     expect((await adNow(15003)).stage).toBe('scene_review');
@@ -97,12 +97,12 @@ describe('the board', () => {
     await waitFor(() => expect(within(dock()).getByRole('button', { name: 'Shoot the advert' }).disabled).toBe(false));
     fireEvent.click(within(dock()).getByRole('button', { name: 'Shoot the advert' }));
     fireEvent.click(within(dock()).getByRole('button', { name: 'Shoot now' }));
-    await waitFor(() => expect(within(dock()).getByText(/of 7 filmed/)).toBeTruthy());
+    await waitFor(() => expect(within(dock()).getByText(/of 7 shot/)).toBeTruthy());
     expect(within(dock()).getByText(/^Filming scene \d \(\d of \d\) · You can leave this page\.$/)).toBeTruthy();   // the job's own words (17 Dec)
-    expect(within(card(1)).getByText('Filming…')).toBeTruthy();
-    expect(within(card(2)).getByText('Waiting to be filmed')).toBeTruthy();
+    expect(within(card(1)).getByText('Shooting…')).toBeTruthy();
+    expect(within(card(2)).getByText('Waiting to be shot')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    fireEvent.click(within(dock()).getByRole('button', { name: 'Stop filming' }));
+    fireEvent.click(within(dock()).getByRole('button', { name: 'Stop shooting' }));
     await waitFor(() => expect(screen.getByText(/Filming was stopped/)).toBeTruthy());
     const ad = await adNow(15003);
     expect(ad.stage).toBe('scene_review');
@@ -139,11 +139,11 @@ describe('the board', () => {
   test('a board being filmed is fixed: no buttons on the cards, the clips told, Stop in the dock', async () => {
     await open(15004);
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    expect(within(card(1)).getByText('Filmed')).toBeTruthy();
-    expect(within(card(3)).getByText('Filming…')).toBeTruthy();
-    expect(dock().querySelector('.ads-sb-meter b').textContent).toBe('2 of 4 filmed');
-    expect(within(dock()).getByRole('button', { name: 'Stop filming' })).toBeTruthy();
-    expect(screen.getByText('The scenes are fixed while the advert is filmed.')).toBeTruthy();
+    expect(within(card(1)).getByText('Shot')).toBeTruthy();
+    expect(within(card(3)).getByText('Shooting…')).toBeTruthy();
+    expect(dock().querySelector('.ads-sb-meter b').textContent).toBe('2 of 4 shot');
+    expect(within(dock()).getByRole('button', { name: 'Stop shooting' })).toBeTruthy();
+    expect(screen.getByText('The scenes are fixed while the advert is shot.')).toBeTruthy();
   });
 });
 

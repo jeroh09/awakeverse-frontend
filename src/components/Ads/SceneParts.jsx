@@ -5,9 +5,9 @@
 import React from 'react';
 
 export const KIND = {
-  montage: { label: 'Moment', tone: 'pink', says: 'A moment of the moving film.' },
-  label: { label: 'Label', tone: 'sun', says: 'A still close-up of the label, filmed as a slow push-in.' },
-  screen: { label: 'Screen', tone: 'ultra', says: 'A still close-up of the screen, filmed as a slow push-in.' },
+  montage: { label: 'Moment', tone: 'pink', says: 'A moment of the moving advert.' },
+  label: { label: 'Label', tone: 'sun', says: 'A still close-up of the label, shot as a slow push-in.' },
+  screen: { label: 'Screen', tone: 'ultra', says: 'A still close-up of the screen, shot as a slow push-in.' },
 };
 export const running = (ad) => !!(ad.job && ['queued', 'processing'].includes(ad.job.status));
 export const drawingNow = (ad) => running(ad) && ad.job.kind === 'draw';

@@ -97,7 +97,7 @@ export default function CutPanel({ ad, setAd, locked = false }) {
     <div className="ads-cut" role="region" aria-label="How it’s cut">
       <div className="ads-cut-head">
         <b>How it’s cut</b>
-        <span className="ads-dim">{locked ? 'Fixed while the advert is filmed.' : 'Set any shot yourself on its card. Nothing is drawn or charged.'}</span>
+        <span className="ads-dim">{locked ? 'Fixed while the advert is shot.' : 'Set any shot yourself on its card. Nothing is drawn or charged.'}</span>
       </div>
       <StylePicker ad={ad} locked={locked} busy={busy} onPick={pick} onAsk={setAsk} />
       {asked && (
@@ -138,7 +138,7 @@ export function OverLine({ ad, locked }) {
   const pinned = (ad.scenes || []).some((sc) => sc.seconds_fixed);
   return (
     <div className="ads-cut-over" role="alert">
-      {`The shots run ${secs(planned - most)} past the most this advert can film. Shorten a shot${pinned && cutStyleOf(ad) !== 'freeform' ? ', or reset the timing in the Cut menu' : ''} before shooting.`}
+      {`The shots run ${secs(planned - most)} past the most this advert can hold. Shorten a shot${pinned && cutStyleOf(ad) !== 'freeform' ? ', or reset the timing in the Cut menu' : ''} before shooting.`}
     </div>
   );
 }

@@ -18,14 +18,14 @@ import React, { useState } from 'react';
 import useAdsRunning, { openAdvertFromBar, useOpenAdvert } from './useAdsRunning';
 import './AdsRunningBar.css';
 
-const VERB = { draw: 'Drawing pictures', shoot: 'Filming', reshoot: 'Filming a new take', finish: 'Finishing' };
+const VERB = { draw: 'Drawing pictures', shoot: 'Shooting', reshoot: 'Shooting a new take', finish: 'Finishing' };
 const TONE = { draw: 'sun', shoot: 'aqua', reshoot: 'aqua', finish: 'tang' };
 
 export function runningLine(item) {
   const job = item.job || {};
   const verb = VERB[job.kind] || 'Making';
   let detail = null;
-  if (item.scenes && item.scenes.total) detail = `${item.scenes.done} of ${item.scenes.total} scene${item.scenes.total === 1 ? '' : 's'} filmed`;
+  if (item.scenes && item.scenes.total) detail = `${item.scenes.done} of ${item.scenes.total} scene${item.scenes.total === 1 ? '' : 's'} shot`;
   else if (job.status === 'queued') detail = 'Waiting to start';
   else if (typeof job.progress === 'number' && job.progress > 0) detail = `${Math.round(Math.min(1, job.progress) * 100)}%`;
   return { verb, detail };

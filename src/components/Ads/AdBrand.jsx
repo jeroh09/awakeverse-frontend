@@ -124,7 +124,7 @@ export default function AdBrand({ ad, setAd, onTold = () => {}, onKit = () => {}
   const colour = (ad.finish && ad.finish.brand_color) || null;
   const words = name ? `Brand kit: ${name}` : 'No brand kit';
   if (fixed) {
-    return <span className="ads-br-chip is-fixed" title="The brand kit is fixed once filming has begun." style={colour ? { '--kc': colour } : undefined}><i aria-hidden="true" />{words}</span>;
+    return <span className="ads-br-chip is-fixed" title="The brand kit is fixed once shooting has begun." style={colour ? { '--kc': colour } : undefined}><i aria-hidden="true" />{words}</span>;
   }
   return (
     <>

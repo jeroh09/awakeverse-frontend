@@ -19,13 +19,13 @@ export const changedNow = (sc) => !!(sc && sc.clip && sc.clip.changed);
 export const takeReady = (sc) => !!(sc && sc.approved && sc.picture && sc.picture.status === 'ready');
 // May a filmed advert's scenes change now? Not while anything is being made (a drawing, a take, the finish).
 export const canChange = (ad) => !!ad && ['shot', 'finished'].includes(ad.stage) && !running(ad);
-export const CHANGED_SAYS = 'Changed: film a new take to see it';
-export const APPROVE_FIRST = 'Approve this scene’s new picture first, then film its new take.';
+export const CHANGED_SAYS = 'Changed: shoot a new take to see it';
+export const APPROVE_FIRST = 'Approve this scene’s new picture first, then shoot its new take.';
 
 const WAYS = [
   { key: 'fix', label: 'Correct the picture', says: 'Changes only what your note says. The rest of the picture stays.' },
   { key: 'redraw', label: 'Draw it again', says: 'A fresh picture from the scene’s words, with your note if you add one.' },
-  { key: 'action', label: 'Change what happens', says: 'What happens in this scene. The new take is filmed from it.' },
+  { key: 'action', label: 'Change what happens', says: 'What happens in this scene. The new take is shot from it.' },
 ];
 
 // The panel: three ways to change the scene, then Undo and Approve.
@@ -48,7 +48,7 @@ export function ChangeScene({ ad, sc, setAd, open: startOpen = false }) {
     'The fix couldn’t be started. Please try again.');
   const redraw = () => run('redraw', async () => { const r = await adsRedrawScene(ad.id, sc.n, said || undefined); finish(null); return r; },
     'The picture couldn’t be drawn again. Please try again.');
-  const saveAction = () => run('action', async () => { const r = await adsSceneAction(ad.id, sc.n, act); finish('Saved. Film a new take to see it.'); return r; },
+  const saveAction = () => run('action', async () => { const r = await adsSceneAction(ad.id, sc.n, act); finish('Saved. Shoot a new take to see it.'); return r; },
     'That couldn’t be saved. Please try again.');
   const undo = () => run('undo', () => adsUndoScene(ad.id, sc.n), 'That couldn’t be undone. Please try again.');
   const approve = () => run('ok', () => adsApproveScene(ad.id, sc.n), 'That couldn’t be approved. Please try again.');
@@ -104,7 +104,7 @@ export function ChangeScene({ ad, sc, setAd, open: startOpen = false }) {
                     {busy === 'redraw' ? 'Starting…' : 'Draw it again'}
                   </button>
                 )}
-                <span className="ads-dim ads-sb-small">Free. The film stays as it is until the new take.</span>
+                <span className="ads-dim ads-sb-small">Free. The advert stays as it is until the new take.</span>
               </div>
             </>
           )}
@@ -155,7 +155,7 @@ export function FilmTakeButton({ ad, sc, setAd, className = 'ads-button is-go is
     }
   };
   const filming = sc.clip && sc.clip.status === 'filming';
-  if (filming) return <span className="ads-sb-busy" role="status"><i className="ads-sb-spin" aria-hidden="true" />Filming the new take…</span>;
+  if (filming) return <span className="ads-sb-busy" role="status"><i className="ads-sb-spin" aria-hidden="true" />Shooting the new take…</span>;
   return (
     <div className="ads-sc-take">
       {people ? (
@@ -168,7 +168,7 @@ export function FilmTakeButton({ ad, sc, setAd, className = 'ads-button is-go is
         </div>
       ) : takeReady(sc) ? (
         <button type="button" className={className} onClick={() => send(false)} disabled={busy || running(ad) || left <= 0}>
-          {busy ? 'Starting…' : `Film a new take of scene ${sc.n}`}
+          {busy ? 'Starting…' : `Shoot a new take of scene ${sc.n}`}
         </button>
       ) : (
         <span className="ads-dim ads-sb-small">{sc.picture && sc.picture.status === 'drawing' ? 'The new picture is being drawn.' : APPROVE_FIRST}</span>

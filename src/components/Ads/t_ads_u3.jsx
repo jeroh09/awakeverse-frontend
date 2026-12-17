@@ -161,7 +161,7 @@ describe('Who speaks', () => {
   test('once filming has begun, Who speaks is shown but fixed', () => {
     const ad = { id: 1, stage: 'shooting', people: 'hands', cast: [{ key: 'a', name: 'Ann', role: 'character', seen_as: 'hands', look: 'x', voice: 'y', lines: [] }] };
     render(<WhoSpeaks ad={ad} setAd={() => {}} />);
-    expect(screen.getByText('Who speaks is fixed once filming has begun.')).toBeTruthy();
+    expect(screen.getByText('Who speaks is fixed once shooting has begun.')).toBeTruthy();
     expect(screen.getByRole('radio', { name: 'Full' }).disabled).toBe(true);
     expect(screen.queryByRole('button', { name: 'Add someone' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Change voice' })).toBeNull();
@@ -180,7 +180,7 @@ describe('Words', () => {
     const panel = await open(15001, /Words/);
     const solvari = within(panel).getByText('SOLVARI', { selector: 'b' }).closest('.ads-wd-word');
     expect(within(solvari).getByText('From your photo · Scenes 1 and 3')).toBeTruthy();
-    expect(within(solvari).getByRole('button', { name: /SOLVARI: Holds in the film/ })).toBeTruthy();
+    expect(within(solvari).getByRole('button', { name: /SOLVARI: Holds in the advert/ })).toBeTruthy();
   });
 
   test('move a word: it is changed by its key', async () => {
@@ -198,7 +198,7 @@ describe('Words', () => {
     const panel = await open(15001, /Words/);
     const offer = within(panel).getByText('20% off this week', { selector: 'b' }).closest('.ads-wd-word');
     fireEvent.click(within(offer).getByRole('button', { name: /Change where it lives/ }));
-    fireEvent.click(within(offer).getByRole('radio', { name: /Holds in the film/ }));
+    fireEvent.click(within(offer).getByRole('radio', { name: /Holds in the advert/ }));
     await waitFor(() => expect(within(offer).getByRole('alert').textContent).toMatch(/Small print can’t hold in the film/));
     expect(within(offer).getByRole('button', { name: /20% off this week: End card/ })).toBeTruthy();
   });

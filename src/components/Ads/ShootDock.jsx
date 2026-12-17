@@ -63,7 +63,7 @@ export default function ShootDock({ ad, setAd, onFinish = () => {} }) {
       const body = (e && e.response && e.response.data) || {};
       if (c.blocked) setShort(c);
       else if (body.code === 'not_ready' && Array.isArray(body.blockers)) setBlockers(body.blockers);
-      else setError(adsError(e, 'Filming couldn’t be started. Nothing was charged. Please try again.'));
+      else setError(adsError(e, 'Shooting couldn’t be started. Nothing was charged. Please try again.'));
     } finally {
       setBusy(false);
     }
@@ -87,14 +87,14 @@ export default function ShootDock({ ad, setAd, onFinish = () => {} }) {
         {error && <div className="ads-alert" role="alert">{error}</div>}
         <div className="ads-sb-dock is-shooting">
           <div className="ads-sb-meter">
-            <b>{scenes.filter((sc) => sc.clip && sc.clip.status === 'ready').length} <small>of {scenes.length} filmed</small></b>
+            <b>{scenes.filter((sc) => sc.clip && sc.clip.status === 'ready').length} <small>of {scenes.length} shot</small></b>
             <span className="ads-sb-segs" aria-hidden="true">
               {scenes.map((sc) => <i key={sc.n} className={sc.clip && sc.clip.status === 'filming' ? 'is-now' : sc.clip && sc.clip.status === 'ready' ? 'is-ok' : undefined} />)}
             </span>
             <span className="ads-sb-block is-calm">
               {jobSays ? `${jobSays}${retaking ? ' · You can leave this page.' : ''}`
                 : retaking ? 'Making a new take. You can leave this page.' : finishing ? 'Putting the advert together…'
-                  : `Filmed${ad.film_seconds_made ? ` · ${ad.film_seconds_made} s` : ''}`}
+                  : `Shot${ad.film_seconds_made ? ` · ${ad.film_seconds_made} s` : ''}`}
             </span>
           </div>
           <div className="ads-sb-cost">
@@ -115,7 +115,7 @@ export default function ShootDock({ ad, setAd, onFinish = () => {} }) {
     return sc.approved ? 'ok' : sc.picture && sc.picture.status === 'drawing' ? 'now' : '';
   });
   const price = credits == null
-    ? (credits === undefined ? 'Credits shown before filming' : 'Working out the credits…')
+    ? (credits === undefined ? 'Credits shown before shooting' : 'Working out the credits…')
     : `${Number(credits).toLocaleString()}`;
 
   return (
@@ -133,7 +133,7 @@ export default function ShootDock({ ad, setAd, onFinish = () => {} }) {
       )}
       {blockers && (
         <div className="ads-alert" role="alert">
-          Not everything is ready to film yet:
+          Not everything is ready to shoot yet:
           <ul className="ads-sb-list">{blockers.map((b) => <li key={b}>{b}</li>)}</ul>
         </div>
       )}
@@ -141,27 +141,27 @@ export default function ShootDock({ ad, setAd, onFinish = () => {} }) {
       <div className={`ads-sb-dock${shooting ? ' is-shooting' : ''}`}>
         <div className="ads-sb-meter">
           {shooting
-            ? <b>{done} <small>of {scenes.length} filmed</small></b>
+            ? <b>{done} <small>of {scenes.length} shot</small></b>
             : <b>{approved} <small>of {scenes.length} approved</small></b>}
           <span className="ads-sb-segs" aria-hidden="true">{segs.map((s, i) => <i key={i} className={s ? `is-${s}` : undefined} />)}</span>
           {shooting
-            ? <span className="ads-sb-block is-calm">{stopping ? 'Stopping after the clip being filmed now.' : jobSays ? `${jobSays} · You can leave this page.` : 'You can leave this page. It keeps going.'}</span>
+            ? <span className="ads-sb-block is-calm">{stopping ? 'Stopping after the clip being shot now.' : jobSays ? `${jobSays} · You can leave this page.` : 'You can leave this page. It keeps going.'}</span>
             : <span className={`ads-sb-block${ready ? ' is-calm' : ''}`}>{ready ? 'Ready to shoot' : (left[0] || 'Approve every picture first')}
               {!ready && left.length > 1 ? <em> · and {left.length - 1} more</em> : null}</span>}
         </div>
         {!shooting && (
           <div className="ads-sb-cost">
             <b>{price}{credits != null && <small>credits</small>}</b>
-            <span>{est.shoot_seconds ? `${est.shoot_seconds} s filmed` : ''}{est.end_card_seconds ? ` · ${est.end_card_seconds} s end card` : ''}</span>
+            <span>{est.shoot_seconds ? `${est.shoot_seconds} s shot` : ''}{est.end_card_seconds ? ` · ${est.end_card_seconds} s end card` : ''}</span>
           </div>
         )}
         {shooting ? (
           <button type="button" className="ads-button ads-sb-go" onClick={stop} disabled={busy || stopping}>
-            {stopping ? 'Stopping…' : 'Stop filming'}
+            {stopping ? 'Stopping…' : 'Stop shooting'}
           </button>
         ) : asking ? (
           <div className="ads-sb-ask" role="group" aria-label="Shoot the advert?">
-            <span>{credits ? `Filming uses up to ${Number(credits).toLocaleString()} credits. Only what is filmed is charged.` : 'Only what is filmed is charged.'}</span>
+            <span>{credits ? `Shooting uses up to ${Number(credits).toLocaleString()} credits. Only what is shot is charged.` : 'Only what is shot is charged.'}</span>
             <div className="ads-line">
               <button type="button" className="ads-button is-go" onClick={shoot} disabled={busy}>{busy ? 'Starting…' : 'Shoot now'}</button>
               <button type="button" className="ads-button" onClick={() => setAsking(false)} disabled={busy}>Not yet</button>

@@ -49,7 +49,7 @@ function ClipOrPicture({ sc }) {
                    aria-label={`Scene ${sc.n}: the clip`} onError={() => setBroken(true)} />
           : <ScenePicture sc={sc} big />}
         {show === 'clip' && broken && <span className="ads-sb-veil is-calm">The clip can’t be played here</span>}
-        {clip.status === 'filming' && <span className="ads-sb-veil" role="status"><i className="ads-sb-spin" aria-hidden="true" />Filming…</span>}
+        {clip.status === 'filming' && <span className="ads-sb-veil" role="status"><i className="ads-sb-spin" aria-hidden="true" />Shooting…</span>}
       </div>
     </>
   );
@@ -84,11 +84,11 @@ function NewTake({ ad, sc, setAd, first }) {
   const changed = changedNow(sc);
   const waitApprove = changed && !takeReady(sc);
   const says = changed
-    ? `A new take films scene ${sc.n} again with its change, then the film is joined again. It’s free, and the old clip stays until the new one is in.`
-    : `A new take films scene ${sc.n} again with the same picture, then the film is joined again. It’s free, and the finished advert is made again afterwards.`;
+    ? `A new take shoots scene ${sc.n} again with its change, then the advert is joined again. It’s free, and the old clip stays until the new one is in.`
+    : `A new take shoots scene ${sc.n} again with the same picture, then the advert is joined again. It’s free, and the finished advert is made again afterwards.`;
   return (
     <div className={`ads-sb-take${first ? ' is-first' : ''}`}>
-      <b>{changed ? 'Film a new take' : 'New take'}</b>
+      <b>{changed ? 'Shoot a new take' : 'New take'}</b>
       <p className="ads-dim ads-sb-small">{says}</p>
       {filmingThis ? (
         <span className="ads-sb-busy" role="status"><i className="ads-sb-spin" aria-hidden="true" />Making the new take…</span>
@@ -111,7 +111,7 @@ function NewTake({ ad, sc, setAd, first }) {
       ) : (
         <div className="ads-line">
           <button type="button" className="ads-button is-go" onClick={() => setAsking(true)} disabled={left <= 0 || now || waitApprove}>
-            {changed ? 'Film a new take' : 'Make a new take'}
+            {changed ? 'Shoot a new take' : 'Make a new take'}
           </button>
           <span className="ads-dim ads-sb-small">
             {left <= 0 ? 'This advert has had all its new takes.' : now ? 'Wait for what is being made now.' : waitApprove ? APPROVE_FIRST : `${left} left`}
@@ -186,7 +186,7 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false,
                   <button type="button" className="ads-link ads-sc-ask" onClick={() => onAsk(n)}>Ask the assistant about this scene</button>
                 </>
               )
-              : <div className="ads-note">The scenes are fixed while the advert is filmed.</div>
+              : <div className="ads-note">The scenes are fixed while the advert is shot.</div>
           ) : (
             <>
               {ad.scenes_stale && (

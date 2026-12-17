@@ -131,5 +131,5 @@ test('once filming has begun the kit is fixed: the chip can’t be opened, and t
   await screen.findByRole('heading', { level: 1, name: 'SOLVARI summer' });
   await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
   expect(screen.queryByRole('button', { name: /Change it$/ })).toBeNull();
-  expect(screen.getByText('Brand kit: SOLVARI').getAttribute('title')).toBe('The brand kit is fixed once filming has begun.');
+  expect(screen.getByText('Brand kit: SOLVARI').getAttribute('title')).toBe('The brand kit is fixed once shooting has begun.');
 });

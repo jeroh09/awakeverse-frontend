@@ -42,7 +42,7 @@ export function staleWhat(ad) {
 }
 
 const TRAY_DRAG = 'application/x-ads-upload';   // a tray picture being dragged onto a scene card
-const CLIP_SAYS = { filming: 'Filming…', ready: 'Filmed', failed: 'Not filmed', refused: 'Not filmed' };
+const CLIP_SAYS = { filming: 'Shooting…', ready: 'Shot', failed: 'Not shot', refused: 'Not shot' };
 
 function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, onTime, onApprove, onUnapprove, onDraw, onTake, onChange = () => {}, onDropPicture = null, drop = null }) {
   const [over, setOver] = useState(false);
@@ -66,7 +66,7 @@ function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, on
           <span className={`ads-sb-kind tone-${kind.tone}`}>{kind.label}</span>
           {sc.approved && <span className="ads-sb-seal" aria-label="Approved"><b aria-hidden="true">✓</b><span aria-hidden="true">Approved</span></span>}
           {changed
-            ? <span className="ads-sb-changed" title={CHANGED_SAYS}>Changed: film a new take</span>
+            ? <span className="ads-sb-changed" title={CHANGED_SAYS}>Changed: shoot a new take</span>
             : p.versions > 1 && <span className="ads-sb-drawn">Drawn {p.versions}×</span>}
         </button>
         <div className="ads-sb-body">
@@ -82,7 +82,7 @@ function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, on
             <div className="ads-sb-acts is-filmed">
               {changed ? null : clip.status && clip.status !== 'waiting'
                 ? <span className={`ads-sb-clip is-${clip.status}`}>{CLIP_SAYS[clip.status] || clip.status}</span>
-                : <span className="ads-sb-clip">Waiting to be filmed</span>}
+                : <span className="ads-sb-clip">Waiting to be shot</span>}
               {done && clip.status !== 'filming' && (
                 <span className="ads-sb-filmacts">
                   <button type="button" className="ads-sb-act ads-sb-retake" onClick={() => onChange(sc.n)} disabled={!canChange(ad)}
@@ -90,10 +90,10 @@ function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, on
                   {!changed ? (
                     <button type="button" className="ads-sb-act ads-sb-retake" onClick={() => onTake(sc.n)} disabled={!(ad.reshoots_left > 0)}>New take</button>
                   ) : takeReady(sc) ? (
-                    <button type="button" className="ads-sb-act ads-sb-retake is-go" onClick={() => onTake(sc.n)} disabled={!(ad.reshoots_left > 0)}>Film new take</button>
+                    <button type="button" className="ads-sb-act ads-sb-retake is-go" onClick={() => onTake(sc.n)} disabled={!(ad.reshoots_left > 0)}>Shoot new take</button>
                   ) : p.status === 'ready' ? (
                     <button type="button" className="ads-sb-act ads-sb-retake is-ok" onClick={() => onApprove(sc.n)} disabled={busy || !canChange(ad)}
-                            title="Approve this scene’s new picture first, then film its new take.">Approve</button>
+                            title="Approve this scene’s new picture first, then shoot its new take.">Approve</button>
                   ) : null}
                 </span>
               )}
@@ -132,13 +132,13 @@ function FilmSheet({ ad, onClose }) {
   const [broken, setBroken] = useState(false);
   const url = ad.outputs && ad.outputs.film_url;
   return (
-    <AdsSheet title="The film" onClose={onClose} labelId="ads-sb-film-title" className="ads-sb-filmsheet">
+    <AdsSheet title="The advert" onClose={onClose} labelId="ads-sb-film-title" className="ads-sb-filmsheet">
       <div className={`ads-sb-film is-${(ad.ratio || '9:16').replace(':', 'x')}`}>
         {broken || !url
-          ? <div className="ads-note">The film can’t be played here just now. Try again in a moment.</div>
+          ? <div className="ads-note">The advert can’t be played here just now. Try again in a moment.</div>
           : <video src={url} poster={(ad.outputs && ad.outputs.thumbnail_url) || undefined} controls playsInline onError={() => setBroken(true)} />}
       </div>
-      <p className="ads-dim ads-sb-small">The film as shot, before the end card and captions.</p>
+      <p className="ads-dim ads-sb-small">The advert as shot, before the end card and captions.</p>
     </AdsSheet>
   );
 }
@@ -252,9 +252,9 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
   const topNote = notes.plan || notes.draw || notes.stop;
   const status = done
     ? (ad.reshoots_left > 0
-      ? `Filmed. A new take of a scene is free: ${ad.reshoots_left} left.`
-      : 'Filmed. This advert has had all its new takes.')
-    : locked ? 'The scenes are fixed while the advert is filmed.' : 'Approve every picture, then shoot. Drawing is free.';
+      ? `Shot. A new take of a scene is free: ${ad.reshoots_left} left.`
+      : 'Shot. This advert has had all its new takes.')
+    : locked ? 'The scenes are fixed while the advert is shot.' : 'Approve every picture, then shoot. Drawing is free.';
   const est = ad.estimate || {};
   const most = Number(est.max_film_seconds) || 0;
   const planned = plannedOf(ad);
@@ -272,7 +272,7 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
         )}
         {scenes.length > 0 && <TimingStrip ad={ad} />}
         {scenes.length > 0 && (
-          <span className={`ads-cmd-secs${most > 0 && planned > most ? ' is-over' : ''}`} title="The shots, against the film’s seconds">
+          <span className={`ads-cmd-secs${most > 0 && planned > most ? ' is-over' : ''}`} title="The shots, against the advert’s seconds">
             <b>{secs(planned)}</b> / {secs(est.film_seconds || ad.film_seconds)}
           </span>
         )}
@@ -284,7 +284,7 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
         )}
         <div className="ads-cmd-acts">
           {done && ad.outputs && ad.outputs.film_url && (
-            <button type="button" className="ads-button is-sm" onClick={() => setFilm(true)}>▶ Watch the film</button>
+            <button type="button" className="ads-button is-sm" onClick={() => setFilm(true)}>▶ Watch the advert</button>
           )}
           {!locked && (drawing ? (
             <>

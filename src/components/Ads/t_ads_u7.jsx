@@ -45,7 +45,7 @@ const leave = (el, value) => { fireEvent.focus(el); fireEvent.change(el, { targe
 test('versionsOf: the advert, the 6 s cut, the other shape and the film, each with whether it was chosen', () => {
   const ad = { ratio: '16:9', finish: { captions: false }, package: { cut_6s: false, other_shape: true }, outputs: { advert_url: 'a', film_url: 'f' } };
   expect(versionsOf(ad).map((v) => [v.key, v.label, v.chosen, !!v.url])).toEqual([
-    ['advert', 'The advert', true, true], ['cut_6s', 'The 6 s cut', false, false], ['other_shape', 'Vertical 9:16', true, false], ['film', 'The film alone', true, true]]);
+    ['advert', 'The advert', true, true], ['cut_6s', 'The 6 s cut', false, false], ['other_shape', 'Vertical 9:16', true, false], ['film', 'The advert alone', true, true]]);
   expect(versionsOf(ad)[0].says).toBe('16:9, with the end card');
 });
 
@@ -58,9 +58,9 @@ test('a finished advert opens on Finish: the end card as it will look, Finished,
   expect(within(row('The advert')).getByRole('button', { name: 'Download The advert' })).toBeTruthy();
   expect(within(row('The 6 s cut')).getByRole('button', { name: 'Download The 6 s cut' })).toBeTruthy();
   expect(within(row('Landscape 16:9')).getByText('Not chosen')).toBeTruthy();
-  fireEvent.click(within(row('The film alone')).getByRole('button', { name: 'Download The film alone' }));
+  fireEvent.click(within(row('The advert alone')).getByRole('button', { name: 'Download The advert alone' }));
   expect(api.adsSaveFile).toHaveBeenCalledWith(15005, 'film');
-  await waitFor(() => expect(within(row('The film alone')).getByRole('button', { name: 'Download The film alone' }).textContent).toBe('Download'));
+  await waitFor(() => expect(within(row('The advert alone')).getByRole('button', { name: 'Download The advert alone' }).textContent).toBe('Download'));
 });
 
 test('The advert plays the finished advert in the frame', async () => {
@@ -162,7 +162,7 @@ test('filmed but not finished: Ready to finish; Stop while finishing; Scenes and
   await waitFor(() => expect(within(dock()).getByText('Ready to finish')).toBeTruthy());
   expect(screen.getByText('Finishing was stopped. The versions made before are kept.')).toBeTruthy();
   expect(within(row('The advert')).getByText('Not made yet')).toBeTruthy();
-  expect(within(row('The film alone')).getByRole('button', { name: 'Download The film alone' })).toBeTruthy();
+  expect(within(row('The advert alone')).getByRole('button', { name: 'Download The advert alone' })).toBeTruthy();
   expect(within(dock()).getByRole('button', { name: 'Finish the advert' })).toBeTruthy();
   fireEvent.click(within(dock()).getByRole('button', { name: 'Scenes and new takes' }));
   await screen.findByRole('heading', { name: 'Your scenes' });

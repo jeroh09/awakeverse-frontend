@@ -6,6 +6,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { SHELF_POLL, cardWorking } from './useAds';
+import AdPoster from './AdPoster';
 
 jest.mock('../../contexts/UserContext', () => ({
   useUser: () => ({ user: { credits_balance: 1240 }, getSubscriptionInfo: () => null }),
@@ -77,7 +78,7 @@ describe('the sample server', () => {
 });
 
 describe('changing a filmed scene on the board', () => {
-  test('each filmed card has Change; Change what happens saves, the card says Changed, and Film new take films only it', async () => {
+  test('each filmed card has Change; Change what happens saves, the card says Changed, and Shoot new take films only it', async () => {
     await openFilmed();
     expect(within(card(1)).getByRole('button', { name: 'Change scene 1' })).toBeTruthy();
     fireEvent.click(within(card(4)).getByRole('button', { name: 'Change scene 4' }));
@@ -88,13 +89,13 @@ describe('changing a filmed scene on the board', () => {
     expect(box.value).toBe('Close-up: the SOLVARI label, beads of water');
     fireEvent.change(box, { target: { value: 'Close-up: the SOLVARI label, a hand turns the bottle' } });
     fireEvent.click(within(s).getByRole('button', { name: 'Save what happens' }));
-    expect(await within(s).findByText('Changed: film a new take to see it')).toBeTruthy();
-    expect(within(s).getByRole('button', { name: 'Film a new take' }).disabled).toBe(false);
+    expect(await within(s).findByText('Changed: shoot a new take to see it')).toBeTruthy();
+    expect(within(s).getByRole('button', { name: 'Shoot a new take' }).disabled).toBe(false);
     fireEvent.click(within(s).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Scene \d$/ })).toBeNull());
-    expect(within(card(4)).getByText('Changed: film a new take')).toBeTruthy();
-    fireEvent.click(within(card(4)).getByRole('button', { name: 'Film new take' }));
-    fireEvent.click(within(sheet()).getByRole('button', { name: 'Film a new take' }));
+    expect(within(card(4)).getByText('Changed: shoot a new take')).toBeTruthy();
+    fireEvent.click(within(card(4)).getByRole('button', { name: 'Shoot new take' }));
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Shoot a new take' }));
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Make the new take' }));
     await waitFor(async () => expect((await adNow(15005)).scenes[3].clip.changed).toBe(false), SLOW);
   });
@@ -107,7 +108,7 @@ describe('changing a filmed scene on the board', () => {
     await waitFor(async () => expect((await adNow(15005)).scenes[3].clip.changed).toBe(true), SLOW);
     expect(await within(s).findByText(/Approve this scene’s new picture first/)).toBeTruthy();
     fireEvent.click(await within(s).findByRole('button', { name: 'Approve the new picture' }));
-    await waitFor(() => expect(within(s).getByRole('button', { name: 'Film a new take' }).disabled).toBe(false), SLOW);
+    await waitFor(() => expect(within(s).getByRole('button', { name: 'Shoot a new take' }).disabled).toBe(false), SLOW);
   });
 });
 
@@ -119,7 +120,7 @@ describe('the assistant on a filmed advert', () => {
     const cardBox = (await within(panel).findByText('Scene 4 · what happens')).closest('.ads-as-card');
     expect(within(panel).queryByText(/script is fixed/i)).toBeNull();
     fireEvent.click(within(cardBox).getByRole('button', { name: 'Apply' }));
-    const take = await within(panel).findByRole('button', { name: 'Film a new take of scene 4' }, SLOW);
+    const take = await within(panel).findByRole('button', { name: 'Shoot a new take of scene 4' }, SLOW);
     expect((await adNow(15005)).scenes[3].clip.changed).toBe(true);
     fireEvent.click(take);
     await waitFor(async () => expect((await adNow(15005)).scenes[3].clip.changed).toBe(false), SLOW);
@@ -127,6 +128,23 @@ describe('the assistant on a filmed advert', () => {
 });
 
 describe('Your adverts', () => {
+  test('a card shows the list item’s thumbnail_url; a still that fails shows the placeholder, never a video or nothing', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const item = { id: 12421, title: 'SOLVARI summer', thumbnail_url: 'https://cdn.example/still_12421.jpg', preview_url: 'https://cdn.example/p.mp4',
+      outputs: { thumbnail_url: null }, job: { thumbnail_url: null } };
+    const { container, rerender } = render(<AdPoster card={item} />);
+    const img = container.querySelector('img.ads-poster');
+    expect(img.getAttribute('src')).toBe('https://cdn.example/still_12421.jpg');
+    fireEvent.error(img);
+    expect(container.querySelector('video')).toBeNull();
+    expect(container.querySelector('.ads-poster.is-blank').textContent).toBe('SS');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('still_12421.jpg'));
+    rerender(<AdPoster card={{ ...item, thumbnail_url: 'https://cdn.example/still_12421_v2.jpg' }} />);   // a new still is tried at once
+    expect(container.querySelector('img.ads-poster').getAttribute('src')).toBe('https://cdn.example/still_12421_v2.jpg');
+    rerender(<AdPoster card={{ ...item, thumbnail_url: null, preview_url: null }} />);
+    expect(container.querySelector('.ads-poster.is-blank')).toBeTruthy();
+    warn.mockRestore();
+  });
   test('cardWorking: drawing, shooting, finishing or a running job', () => {
     expect(cardWorking({ stage: 'shooting' })).toBe(true);
     expect(cardWorking({ stage: 'finished', job: { status: 'processing' } })).toBe(true);

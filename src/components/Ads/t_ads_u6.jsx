@@ -72,25 +72,25 @@ describe('a filmed advert', () => {
 
   test('the board: every clip on its card, New take on each, the takes left and the people’s 24 hours', async () => {
     await openFilmed();
-    expect(screen.getByText('Filmed. A new take of a scene is free: 5 left.')).toBeTruthy();
+    expect(screen.getByText('Shot. A new take of a scene is free: 5 left.')).toBeTruthy();
     expect(screen.getByText(/The 24 hours to keep the people have passed/)).toBeTruthy();
     [1, 2, 3, 4].forEach((n) => {
-      expect(within(card(n)).getByText('Filmed')).toBeTruthy();
+      expect(within(card(n)).getByText('Shot')).toBeTruthy();
       expect(within(card(n)).getByRole('button', { name: 'New take' })).toBeTruthy();
     });
     const clip = within(card(1)).getByLabelText('Scene 1: the clip');
     expect(clip.tagName).toBe('VIDEO');
     expect(clip.getAttribute('poster')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    expect(dock().querySelector('.ads-sb-meter b').textContent).toBe('4 of 4 filmed');
+    expect(dock().querySelector('.ads-sb-meter b').textContent).toBe('4 of 4 shot');
     expect(within(dock()).getByText('new takes left')).toBeTruthy();
     expect(within(dock()).getByRole('button', { name: 'Go to the finish →' })).toBeTruthy();
   });
 
-  test('Watch the film plays the film in a sheet', async () => {
+  test('Watch the advert plays the film in a sheet', async () => {
     await openFilmed();
-    fireEvent.click(screen.getByRole('button', { name: '▶ Watch the film' }));
-    const d = screen.getByRole('dialog', { name: 'The film' });
+    fireEvent.click(screen.getByRole('button', { name: '▶ Watch the advert' }));
+    const d = screen.getByRole('dialog', { name: 'The advert' });
     expect(d.querySelector('video').getAttribute('src')).toMatch(/solvari-summer-film/);
   });
 
@@ -101,7 +101,7 @@ describe('a filmed advert', () => {
     expect(within(s).getByLabelText('Scene 2: the clip').tagName).toBe('VIDEO');
     fireEvent.click(within(s).getByRole('button', { name: 'The picture' }));
     expect(within(s).getByAltText(/^Scene 2:/)).toBeTruthy();
-    expect(within(s).getByText(/A new take films scene 2 again with the same picture, then the film is joined again/)).toBeTruthy();
+    expect(within(s).getByText(/A new take shoots scene 2 again with the same picture, then the advert is joined again/)).toBeTruthy();
     expect(within(s).queryByLabelText('What should change?')).toBeNull();   // the pictures are fixed once filmed
   });
 
@@ -126,7 +126,7 @@ describe('a filmed advert', () => {
   test('a label shot’s new take never asks about people', async () => {
     await openFilmed();
     fireEvent.click(within(card(4)).getByRole('button', { name: 'New take' }));
-    expect(within(sheet()).getByText(/A new take films scene 4 again/)).toBeTruthy();
+    expect(within(sheet()).getByText(/A new take shoots scene 4 again/)).toBeTruthy();
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Make a new take' }));
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Make the new take' }));
     await waitFor(async () => expect((await adNow(15005)).reshoots_left).toBe(4), SLOW);
@@ -141,11 +141,11 @@ describe('a filmed advert', () => {
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Make the new take' }));
     await waitFor(() => expect(within(sheet()).getByText('Making the new take…')).toBeTruthy());
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Close' }));
-    expect(within(card(4)).getByText('Filming…')).toBeTruthy();
+    expect(within(card(4)).getByText('Shooting…')).toBeTruthy();
     expect(within(card(1)).getByRole('button', { name: 'New take' }).disabled).toBe(false);   // the sheet says to wait
     fireEvent.click(within(dock()).getByRole('button', { name: 'Stop the new take' }));
     await waitFor(() => expect(screen.getByText(/The new take was stopped. The take before is kept/)).toBeTruthy());
-    expect(within(card(4)).getByText('Filmed')).toBeTruthy();
+    expect(within(card(4)).getByText('Shot')).toBeTruthy();
     const ad = await adNow(15005);
     expect(ad.reshoots_left).toBe(5);
     expect(ad.scenes[3].clip.url).toMatch(/clip-15005-4\.mp4$/);
@@ -157,7 +157,7 @@ describe('a filmed advert', () => {
     window.history.replaceState(null, '', '/app#ads/ad/15005');
     render(<AdsMode />);
     await screen.findByRole('heading', { name: 'Your scenes' });
-    expect(within(card(4)).getByText('Filming…')).toBeTruthy();
+    expect(within(card(4)).getByText('Shooting…')).toBeTruthy();
     expect(within(dock()).getByText(/You can leave this page\./)).toBeTruthy();
   });
 
@@ -177,7 +177,7 @@ describe('a filmed advert', () => {
     await screen.findByRole('heading', { name: 'Your scenes' });
     const panel = screen.getByRole('complementary', { name: 'Assistant' });
     await waitFor(() => expect(within(panel).queryByText('Loading the chat…')).toBeNull());
-    await waitFor(() => expect(within(dock()).getByText(/^Filmed/)).toBeTruthy(), { timeout: 5000 });   // the finish is done
+    await waitFor(() => expect(within(dock()).getByText(/^Shot/)).toBeTruthy(), { timeout: 5000 });   // the finish is done
     expect(within(track()).getByRole('button', { name: /Finish/ }).className).toMatch(/is-done/);
     expect(screen.getAllByRole('button', { name: 'New take' })).toHaveLength(7);
   });
