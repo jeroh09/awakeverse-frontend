@@ -17,6 +17,7 @@ import AdvertShell from './AdvertShell';
 import WatchOnly from './WatchOnly';
 import useAds from './useAds';
 import useAdsAvailable from './useAdsAvailable';
+import { ADS_OPEN_EVENT, setOpenAdvert, takePendingOpen } from './useAdsRunning';
 import './ads.css';
 
 export function parseAdsHash(hash) {
@@ -37,7 +38,11 @@ export function hashOfRoute(r) {
 export default function AdsMode() {
   const avail = useAdsAvailable();
   const ads = useAds();
-  const [route, setRoute] = useState(() => parseAdsHash(window.location.hash));
+  // An advert asked for from the app-wide bar comes first; else the address (a reload comes back).
+  const [route, setRoute] = useState(() => {
+    const asked = takePendingOpen();
+    return asked != null ? { page: 'ad', id: asked } : parseAdsHash(window.location.hash);
+  });
   const [watching, setWatching] = useState(null);
   const root = useRef(null);
   const bar = useRef(null);
@@ -53,6 +58,28 @@ export default function AdsMode() {
   }, []);
   // Another kit on the Brand kit page: the address follows it, the page stays where it is.
   const pickKit = useCallback((kid) => go({ page: 'kit', kid }, { keepScroll: true }), [go]);
+
+  // The app-wide bar: it leaves out the advert open here, and pressing it while Ads is already
+  // showing opens that advert.
+  useEffect(() => { setOpenAdvert(route.page === 'ad' ? route.id : null); }, [route]);
+  useEffect(() => () => setOpenAdvert(null), []);
+  // Opened from the bar while the app was elsewhere: the app's own view switch may have written
+  // plain #ads, so write the advert's address once (a reload then comes back to it).
+  // It runs once, on the route Ads opened with (kept in a ref, so it needs no lint exception).
+  const firstRoute = useRef(route);
+  useEffect(() => {
+    const r = firstRoute.current;
+    if (r.page === 'ad' && window.location.hash !== hashOfRoute(r)) go(r, { keepScroll: true });
+  }, [go]);
+  useEffect(() => {
+    const open = (e) => {
+      const id = e && e.detail && Number(e.detail.id);
+      takePendingOpen();
+      if (Number.isInteger(id)) go({ page: 'ad', id });
+    };
+    window.addEventListener(ADS_OPEN_EVENT, open);
+    return () => window.removeEventListener(ADS_OPEN_EVENT, open);
+  }, [go]);
 
   // Start fills the window under the bar: the bar's height is a CSS variable.
   useEffect(() => {

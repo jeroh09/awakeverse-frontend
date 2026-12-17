@@ -1682,6 +1682,20 @@ const routes = {
     const more = from + limit < all.length;
     return later({ ads: page, next_cursor: more ? `c${from + limit}` : null, has_more: more });
   },
+  // The adverts being made right now (the app-wide bar), shaped as GET /api/ads/running answers.
+  running: () => {
+    const now = [...ADS].filter((a) => a.studio !== false && a.job && ['queued', 'processing'].includes(a.job.status))
+      .sort((x, y) => Date.parse(y.updated_at) - Date.parse(x.updated_at)).slice(0, 10)
+      .map((a) => {
+        const clips = (a.scenes || []).map((s) => s.clip && s.clip.status).filter(Boolean);
+        const filming = ['shoot', 'reshoot'].includes(a.job.kind) && clips.length;
+        return { id: a.id, title: a.title, stage: a.stage, ratio: a.ratio, look: a.look,
+                 thumbnail_url: card(a).thumbnail_url || null,
+                 job: { id: a.job.id, kind: a.job.kind, status: a.job.status, progress: a.job.progress, message: a.job.message },
+                 scenes: filming ? { done: clips.filter((c) => c === 'ready').length, total: clips.length } : null };
+      });
+    return later({ ads: now, poll_ms: now.length ? 5000 : 20000 });
+  },
   get: (id) => { const ad = find(id); if (!ad) return fail(404, 'not_found', 'That advert could not be found.'); if (ad.studio !== false && ad.scenes.length) reckon(ad); return later({ ad }); },
   create: (body = {}) => {
     const door = ['idea', 'story', 'picture'].includes(body.door) ? body.door : 'picture';

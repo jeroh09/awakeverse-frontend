@@ -35,6 +35,8 @@ const pick = (live, name, ...args) => (ADS_FIXTURES_ON ? fx(name, ...args) : liv
 export const adsAvailable = () => pick(() => api.get('/ads/available').then(data), 'available');
 // One page of the list, newest first: { ads: [AdCard], next_cursor, has_more }. Pass the last
 // answer's next_cursor exactly as it came. Without limit: the whole list (up to 200).
+// The adverts being made right now, for the app-wide bar: { ads: [Running], poll_ms } (17 Dec 2026).
+export const adsRunning = () => pick(() => api.get('/ads/running').then(data), 'running');
 export const adsList = ({ limit, cursor } = {}) => {
   const params = {};
   if (limit) params.limit = limit;
