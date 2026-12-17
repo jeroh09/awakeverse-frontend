@@ -25,6 +25,7 @@ import { ROLE_WORD } from './AttachParts';
 import { cutStyleLabel, filmed as isFilmed, filmingBegun, plannedOf, secs } from './adsStages';
 import { KIND, SceneClip, ScenePicture, drawingNow, keptUntil } from './SceneParts';
 import SceneSheet from './SceneSheet';
+import DropMenu, { needsMenu } from './DropMenu';
 import ShootDock from './ShootDock';
 import CutPanel, { JoinToggle, OverLine, ShotSeconds, TimingStrip, setTiming } from './CutParts';
 import { BarMenu } from './CommandBar';
@@ -39,7 +40,7 @@ export function staleWhat(ad) {
 const TRAY_DRAG = 'application/x-ads-upload';   // a tray picture being dragged onto a scene card
 const CLIP_SAYS = { filming: 'Filming…', ready: 'Filmed', failed: 'Not filmed', refused: 'Not filmed' };
 
-function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, onTime, onApprove, onUnapprove, onDraw, onTake, onDropPicture = null }) {
+function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, onTime, onApprove, onUnapprove, onDraw, onTake, onDropPicture = null, drop = null }) {
   const [over, setOver] = useState(false);
   const p = sc.picture || {};
   const done = isFilmed(ad);
@@ -98,6 +99,10 @@ function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, on
             </div>
           )}
           {note && <span className="ads-sb-note" role="alert">{note}</span>}
+        {drop && (
+          <DropMenu up={drop.up} n={sc.n} busy={drop.busy} onCancel={drop.onCancel}
+                    onInsert={drop.onInsert} onReplace={drop.onReplace} />
+        )}
         </div>
       </div>
     </div>
@@ -129,8 +134,9 @@ function peopleSaid(ad) {
 }
 
 // ── "Your pictures": the user's own checked pictures, to put on a scene ──
+// The logo is here too since 17 Dec: it can be put into a drawn picture (on a sign, a cup), never used whole.
 export const trayPictures = (ad) => (ad.uploads || []).filter((u) => (
-  (['ready', 'painted'].includes(u.status) && u.role !== 'logo' && u.role !== 'auto' && (u.small_url || u.url))
+  (['ready', 'painted'].includes(u.status) && u.role !== 'auto' && (u.small_url || u.url))
   || (u.status === 'checking' && u.place_on != null)));
 function PictureTray({ ad, scenes, disabled, busy, note, onPlace, onDragged = () => {} }) {
   const pics = trayPictures(ad);
@@ -161,6 +167,7 @@ function PictureTray({ ad, scenes, disabled, busy, note, onPlace, onDragged = ()
                     {scenes.map((sc) => <option key={sc.n} value={sc.n}>Scene {sc.n}</option>)}
                   </select>
                 )}
+              {u.status === 'painted' && u.note && <small className="ads-sb-painted">{u.note}</small>}
               {note(u.id) && <small className="ads-sb-note" role="alert">{note(u.id)}</small>}
             </div>
           );
@@ -198,7 +205,28 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
   const done = isFilmed(ad);
   const people = filmingBegun(ad) ? peopleSaid(ad) : null;
   const openScene = (n, forTake = false) => { setTake(forTake); setOpen(n); };
-  const place = (uid, n) => run(`put${uid}`, () => adsSceneFromUpload(ad.id, n, uid), 'That picture couldn’t be put on the scene. Please try again.');
+  // A drop or "Use on scene…": a drawn, normal moment asks where (DropMenu); anything else takes it whole.
+  const [dropAt, setDropAt] = useState(null);   // { uid, n }: the menu open on scene n
+  const send = (uid, n, opts) => run(`put${uid}`, () => adsSceneFromUpload(ad.id, n, uid, opts), 'That picture couldn’t be put on the scene. Please try again.');
+  const [dropNote, setDropNote] = useState(null);
+  const place = (uid, n) => {
+    const sc = scenes.find((x) => x.n === n);
+    const up = (ad.uploads || []).find((u) => u.id === uid);
+    setDropNote(null);
+    if (needsMenu(sc)) { setMenu(null); setDropAt({ uid, n }); return; }   // the bar's menu closes, so the card's menu shows
+    if (up && up.role === 'logo') { setDropNote({ n, text: 'The logo goes into a drawn picture. Draw this scene first.' }); return; }
+    send(uid, n, { mode: 'replace' });
+  };
+  const dropFor = (sc) => {
+    if (!dropAt || dropAt.n !== sc.n) return null;
+    const up = (ad.uploads || []).find((u) => u.id === dropAt.uid);
+    const close = () => setDropAt(null);
+    return {
+      up, busy: busy === `put${dropAt.uid}`, onCancel: close,
+      onInsert: ({ where, as }) => { close(); send(dropAt.uid, sc.n, { mode: 'insert', ...(where ? { where } : {}), ...(as ? { as } : {}) }); },
+      onReplace: () => { close(); send(dropAt.uid, sc.n, { mode: 'replace' }); },
+    };
+  };
   const placing = (ad.uploads || []).some((u) => u.status === 'checking' && u.place_on != null);
   const trayOff = locked || drawing || ad.scenes_stale || placing || (!!busy && /^put/.test(busy));
 
@@ -270,9 +298,9 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
             {scenes.map((sc, i) => (
               <SceneCard key={sc.n} ad={ad} sc={sc} i={i} locked={locked} busy={busy === `sc${sc.n}` || busy === `draw${sc.n}`}
                          timeBusy={!!busy && /^time/.test(busy)} onTime={time}
-                         note={notes[`sc${sc.n}`] || notes[`draw${sc.n}`] || notes[`time${sc.n}`]} onOpen={(n) => openScene(n)} onTake={(n) => openScene(n, true)}
+                         note={notes[`sc${sc.n}`] || notes[`draw${sc.n}`] || notes[`time${sc.n}`] || (dropNote && dropNote.n === sc.n ? dropNote.text : null)} onOpen={(n) => openScene(n)} onTake={(n) => openScene(n, true)}
                          onApprove={approve} onUnapprove={unapprove} onDraw={(n) => draw([n])}
-                         onDropPicture={trayOff ? null : place} />
+                         onDropPicture={trayOff ? null : place} drop={trayOff ? null : dropFor(sc)} />
             ))}
           </div>
         )}

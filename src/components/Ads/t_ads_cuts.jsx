@@ -204,7 +204,7 @@ describe('the command bar', () => {
     await openBoard(15003);
     expect(pill(/^Step 2 · Pictures/).getAttribute('aria-expanded')).toBe('false');
     expect(pill(/^Cut ?Story/)).toBeTruthy();
-    expect(pill(/Your pictures 1/)).toBeTruthy();
+    expect(pill(/Your pictures 2/)).toBeTruthy();   // the product and, since 17 Dec, the logo
     expect(within(bar()).getByTitle('The shots, against the film’s seconds').textContent).toBe('19 s / 17 s');
     fireEvent.click(pill(/^Cut/));
     expect(pill(/^Cut/).getAttribute('aria-expanded')).toBe('true');

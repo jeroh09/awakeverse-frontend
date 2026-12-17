@@ -74,7 +74,14 @@ export const adsDeleteUpload = (id, uid) => pick(() => api.delete(`/ads/${id}/up
 // check a failed or refused picture again → 202 { ad }
 export const adsCheckUpload = (id, uid) => pick(() => api.post(`/ads/${id}/uploads/${uid}/check`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'uploadCheck', id, uid);
 // "animate my picture": one of the user's checked pictures becomes scene n's picture
-export const adsSceneFromUpload = (id, n, uploadId) => pick(() => api.post(`/ads/${id}/scenes/${n}/picture`, { upload_id: uploadId }, { timeout: QUEUE_TIMEOUT }).then(data), 'scenePicture', id, n, uploadId);
+// A picture of the user's onto scene n (drop contract, 17 Dec): mode "insert" puts it into the drawn
+// picture (a Nano edit, 202, a draw job), "replace" uses it as the whole picture. where (the user's
+// words) and as (screen|product|thing|logo|character|look) only go with insert. No mode: the server chooses.
+export const adsSceneFromUpload = (id, n, uploadId, opts = {}) => pick(() => api.post(
+  `/ads/${id}/scenes/${n}/picture`,
+  { upload_id: uploadId, ...(opts.mode ? { mode: opts.mode } : {}), ...(opts.where ? { where: opts.where } : {}),
+    ...(opts.as ? { as: opts.as } : {}) },
+  { timeout: QUEUE_TIMEOUT }).then(data), 'scenePicture', id, n, uploadId, opts);
 
 // ── 3b. documents from the chat's (+) (attach contract section 3) ──
 // multipart file → 201 { attachment, ad }, attachment.status "checking"; the advert is polled

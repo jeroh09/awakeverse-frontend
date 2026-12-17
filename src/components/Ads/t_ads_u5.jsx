@@ -249,13 +249,15 @@ describe('the scene sheet', () => {
     expect(within(sheet()).getByRole('button', { name: 'Not yet' })).toBeTruthy();
   });
 
-  test('Use one of my pictures: the checked ones, not the logo', async () => {
+  test('Use one of my pictures: the checked ones and the logo; a drawn scene asks how', async () => {
     await open(15003);
     fireEvent.click(screen.getByRole('button', { name: 'Open scene 2' }));
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Use one of my pictures' }));
     const mine = within(sheet()).getAllByRole('button', { name: /^Use .* for scene 2$/ });
-    expect(mine).toHaveLength(1);
+    expect(mine).toHaveLength(2);   // the logo too: it can be put into the drawn picture (17 Dec)
     fireEvent.click(mine[0]);
+    const menu = within(sheet()).getByRole('dialog', { name: 'Your picture on scene 2' });
+    fireEvent.click(within(menu).getByRole('button', { name: 'Use as the whole picture' }));
     await waitFor(() => expect(within(sheet()).getByText('Your own picture.')).toBeTruthy());
     expect((await adNow(15003)).scenes[1].approved).toBe(false);
   });

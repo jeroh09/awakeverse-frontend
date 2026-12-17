@@ -185,7 +185,10 @@ describe('the board’s “Your pictures” tray', () => {
     const tray = await screen.findByRole('region', { name: 'Your pictures' });
     const pick = within(tray).getByRole('combobox', { name: 'Use talvo_speaker.jpg on a scene' });
     await act(async () => { fireEvent.change(pick, { target: { value: '2' } }); });
-    expect(put).toHaveBeenCalledWith(15003, 2, 'u_talvo1');
+    // scene 2 is drawn, so the drop menu asks first (17 Dec); Use as the whole picture sends replace
+    const menu = await screen.findByRole('dialog', { name: 'Your picture on scene 2' });
+    await act(async () => { fireEvent.click(within(menu).getByRole('button', { name: 'Use as the whole picture' })); });
+    expect(put).toHaveBeenCalledWith(15003, 2, 'u_talvo1', { mode: 'replace' });
   });
 
   test('an idea with people is repainted first, then lands on its scene', async () => {
@@ -198,6 +201,8 @@ describe('the board’s “Your pictures” tray', () => {
     const pick = within(tray).getByRole('combobox', { name: 'Use people_idea.png on a scene' });
     expect(within(tray).getByText('idea · people')).toBeTruthy();
     await act(async () => { fireEvent.change(pick, { target: { value: '1' } }); });
+    const menu = await screen.findByRole('dialog', { name: 'Your picture on scene 1' });
+    await act(async () => { fireEvent.click(within(menu).getByRole('button', { name: 'Use as the whole picture' })); });
     await waitFor(() => expect(within(tray).getByText('Repainting for scene 1…')).toBeTruthy());
     await waitFor(() => expect(within(tray).queryByText('Repainting for scene 1…')).toBeNull(), { timeout: 4000 });
     const { ad } = await F.call('get', 15003);

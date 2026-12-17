@@ -1482,3 +1482,18 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
 .ads-root .ads-as-text :is(b, strong), .ads-root-sheet .ads-as-text :is(b, strong) { font-weight: 700; }
 .ads-root .ads-as-text :is(i, em), .ads-root-sheet .ads-as-text :is(i, em) { font-style: italic; }
 .ads-root .ads-as-text .ads-as-h b, .ads-root-sheet .ads-as-text .ads-as-h b { font-size: 13.5px; }
+
+/* ── The drop menu: a picture of the user's into a scene (17 Dec) ── */
+.ads-dm { position: absolute; z-index: 30; left: 8px; right: 8px; top: 8px; display: grid; gap: 8px; padding: 12px;
+  border-radius: 14px; background: var(--ads-s2); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ads-sun) 55%, transparent), 0 24px 48px -16px rgba(0,0,0,.7); }
+.ads-dm.is-inline { position: static; margin-top: 8px; }
+.ads-dm-head { display: flex; align-items: center; gap: 8px; }
+.ads-dm-head img { width: 28px; height: 28px; border-radius: 7px; object-fit: cover; }
+.ads-dm-head b { font-size: 12.5px; }
+.ads-dm-in { display: grid; gap: 7px; padding: 9px; border-radius: 11px; background: color-mix(in srgb, var(--ads-sun) 9%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ads-sun) 30%, transparent); }
+.ads-dm-where { width: 100%; padding: 7px 10px; border-radius: 9px; border: 0; background: var(--ads-bg); color: var(--ads-ink); font: inherit; box-shadow: 0 0 0 1px var(--ads-bd); }
+.ads-dm-as { display: flex; flex-wrap: wrap; gap: 5px; }
+.ads-dm-as button { border: 0; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; background: var(--ads-s3); color: var(--ads-t2); }
+.ads-dm-as button.is-on { background: var(--ads-sun); color: var(--ads-dark); font-weight: 700; }
+.ads-dm-foot { gap: 8px; }
+.ads-sb-traypic small.ads-sb-painted { color: var(--ads-t3); font-size: 10.5px; line-height: 1.25; }

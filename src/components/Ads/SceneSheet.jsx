@@ -3,7 +3,8 @@
 // changes only what the note says. Draw it again: a new picture from the scene's words (the note
 // is optional). Undo: back to the picture before. Each new picture unapproves the scene, and a
 // failed change keeps the picture it had, with the reason in its note. Nothing here is filmed.
-// "Use one of my pictures" puts one of the advert's checked pictures (not the logo) on the scene.
+// "Use one of my pictures" puts one of the advert's checked pictures on the scene: into its drawn
+// picture or as the whole picture (DropMenu, 17 Dec); the logo only goes into a drawn picture.
 // "Ask the assistant" closes the sheet and starts a message about this scene.
 // The scene is read from the advert each time, so a picture that lands while open shows at once.
 // Once filmed (U6): the clip plays here with its controls (or the picture), and "Make a new take"
@@ -14,6 +15,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import AdsSheet from './AdsSheet';
+import DropMenu, { needsMenu } from './DropMenu';
 import { adsApproveScene, adsError, adsFixScene, adsRedrawScene, adsReshoot, adsSceneFromUpload, adsUnapproveScene, adsUndoScene } from './adsApi';
 import { callWith, filmed as isFilmed, filmingBegun, scenesSaid } from './adsStages';
 import { KIND, ScenePicture, drawingNow, running } from './SceneParts';
@@ -116,6 +118,7 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false 
   const sc = (ad.scenes || []).find((x) => x.n === n);
   const [note, setNote] = useState('');
   const [mine, setMine] = useState(false);
+  const [asking, setAsking] = useState(null);   // the picture whose DropMenu is open
   const { busy, notes, run } = useAdChange(setAd);
   if (!sc) return null;
   const p = sc.picture || {};
@@ -125,7 +128,7 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false 
   const ready = p.status === 'ready' || (p.status === 'failed' && !!p.url);
   const stop = locked || drawing || !!busy || ad.scenes_stale;
   const said = note.trim();
-  const own = (ad.uploads || []).filter((u) => ['ready', 'painted'].includes(u.status) && u.role !== 'logo' && u.role !== 'auto' && u.url);
+  const own = (ad.uploads || []).filter((u) => ['ready', 'painted'].includes(u.status) && u.role !== 'auto' && u.url);
   const repainting = (ad.uploads || []).find((u) => u.place_on === n && u.status === 'checking');
 
   const fix = () => run('fix', async () => { const r = await adsFixScene(ad.id, n, said); setNote(''); return r; },
@@ -135,8 +138,9 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false 
   const undo = () => run('undo', () => adsUndoScene(ad.id, n), 'That couldn’t be undone. Please try again.');
   const approve = () => run('ok', () => (sc.approved ? adsUnapproveScene(ad.id, n) : adsApproveScene(ad.id, n)),
     'That couldn’t be changed. Please try again.');
-  const takeMine = (u) => run('mine', async () => { const r = await adsSceneFromUpload(ad.id, n, u.id); setMine(false); return r; },
+  const sendMine = (u, opts) => run('mine', async () => { const r = await adsSceneFromUpload(ad.id, n, u.id, opts); setMine(false); setAsking(null); return r; },
     'That picture couldn’t be used. Please try again.');
+  const takeMine = (u) => (needsMenu(sc) ? setAsking(u) : sendMine(u, { mode: 'replace' }));
   const said409 = notes.fix || notes.redraw || notes.undo || notes.ok || notes.mine;
 
   return (
@@ -198,9 +202,14 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false 
                   <button type="button" className="ads-link" aria-expanded={mine} onClick={() => setMine((m) => !m)} disabled={stop}>
                     {mine ? 'Hide my pictures' : 'Use one of my pictures'}
                   </button>
-                  {mine && (
+                  {mine && asking && (
+                    <DropMenu up={asking} n={n} busy={busy === 'mine'} className="is-inline" onCancel={() => setAsking(null)}
+                              onInsert={({ where, as }) => sendMine(asking, { mode: 'insert', ...(where ? { where } : {}), ...(as ? { as } : {}) })}
+                              onReplace={() => sendMine(asking, { mode: 'replace' })} />
+                  )}
+                  {mine && !asking && (
                     <div className="ads-sb-minerow">
-                      {own.map((u) => (
+                      {own.filter((u) => u.role !== 'logo' || needsMenu(sc)).map((u) => (
                         <button key={u.id} type="button" onClick={() => takeMine(u)} disabled={stop || !!repainting} aria-label={`Use ${u.name || 'this picture'} for scene ${n}`}
                                 title={u.needs_paint ? 'Its people are repainted painterly first' : undefined}>
                           <img src={u.small_url || u.url} alt="" />

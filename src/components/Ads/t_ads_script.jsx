@@ -246,3 +246,42 @@ describe('Edit on the chat’s script card', () => {
     others.forEach((c) => expect(within(c).queryByRole('button', { name: 'Edit' })).toBeNull());
   });
 });
+
+describe('the drop menu: a picture of mine into a scene', () => {
+  const tray = () => screen.getByRole('region', { name: 'Your pictures' });
+  test('a drawn scene asks: Put it in the picture sends insert with where and as; it is drawn in', async () => {
+    const put = jest.spyOn(api, 'adsSceneFromUpload');
+    await openAd(15003);
+    fireEvent.change(within(tray()).getByRole('combobox', { name: 'Use talvo_speaker.jpg on a scene' }), { target: { value: '3' } });
+    const menu = await screen.findByRole('dialog', { name: 'Your picture on scene 3' });
+    expect(within(menu).getByRole('radio', { name: 'Product' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.change(within(menu).getByLabelText('Where?'), { target: { value: 'on the counter' } });
+    fireEvent.click(within(menu).getByRole('button', { name: 'Put it in the picture' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith(15003, 3, 'u_talvo1', { mode: 'insert', where: 'on the counter', as: 'product' }));
+    await waitFor(async () => expect((await adNow(15003)).scenes[2].picture.note).toBe('Your picture was put in.'), { timeout: 3000 });
+    const ad = await adNow(15003);
+    expect(ad.scenes[2].uses).toContain('u_talvo1');
+    expect(ad.scenes[2].approved).toBe(false);
+    put.mockRestore();
+  });
+  test('the logo only goes in; Cancel sends nothing', async () => {
+    const put = jest.spyOn(api, 'adsSceneFromUpload');
+    await openAd(15003);
+    fireEvent.change(within(tray()).getByRole('combobox', { name: 'Use talvo_logo.png on a scene' }), { target: { value: '1' } });
+    const menu = await screen.findByRole('dialog', { name: 'Your picture on scene 1' });
+    expect(within(menu).queryByRole('button', { name: 'Use as the whole picture' })).toBeNull();
+    expect(within(menu).getByRole('radio', { name: 'Logo' }).getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(within(menu).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: /Your picture on scene/ })).toBeNull();
+    expect(put).not.toHaveBeenCalled();
+    put.mockRestore();
+  });
+  test('a screen close-up takes the picture whole at once, with no menu', async () => {
+    const put = jest.spyOn(api, 'adsSceneFromUpload');
+    await openAd(15003);
+    fireEvent.change(within(tray()).getByRole('combobox', { name: 'Use talvo_speaker.jpg on a scene' }), { target: { value: '7' } });
+    await waitFor(() => expect(put).toHaveBeenCalledWith(15003, 7, 'u_talvo1', { mode: 'replace' }));
+    expect(screen.queryByRole('dialog', { name: /Your picture on scene/ })).toBeNull();
+    put.mockRestore();
+  });
+});

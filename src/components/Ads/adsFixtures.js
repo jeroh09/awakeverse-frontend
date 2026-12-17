@@ -1602,7 +1602,7 @@ const boardRoutes = {
     reckon(ad);
     return later({ ad });
   },
-  scenePicture: (id, n, uploadId) => {
+  scenePicture: (id, n, uploadId, opts = {}) => {
     const ad = find(id);
     const bad = boardGuard(ad);
     if (bad) return bad;
@@ -1610,7 +1610,21 @@ const boardRoutes = {
     if (!sc) return noScene();
     if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn. Wait for them, or stop them.');
     const up = ad.uploads.find((u) => u.id === uploadId);
-    if (up && up.status === 'checking') return fail(409, 'busy', 'That picture is being checked now.');
+    if (up && up.status === 'checking') return fail(409, 'not_ready', 'That picture is being checked now.');
+    // The drop contract (17 Dec): insert puts it into the drawn picture; replace uses it whole.
+    if (opts.mode && !['insert', 'replace'].includes(opts.mode)) return fail(400, 'bad_mode', 'Choose how to use the picture.');
+    if (opts.as && !['screen', 'product', 'thing', 'logo', 'character', 'look'].includes(opts.as)) return fail(400, 'bad_as', 'Choose how it goes in.');
+    const drawn = sc.picture && sc.picture.status === 'ready' && !!sc.picture.url;
+    const mode = opts.mode || (drawn && sc.kind === 'montage' ? 'insert' : 'replace');
+    if (mode === 'insert') {
+      if (!up || !['ready', 'painted'].includes(up.status) || up.role === 'auto') return fail(409, 'not_ready', 'That picture isn’t checked yet.');
+      if (!drawn) return fail(409, 'no_picture', 'Draw it first, or use your picture as the whole picture.');
+      if (up.needs_paint) { up.status = 'painted'; up.painted = true; up.needs_paint = false; up.note = 'People in this picture were repainted in a painterly style, so the video model can use it.'; }
+      sc.uses = [...new Set([...(sc.uses || []), up.id])];
+      startDraw(ad, [sc.n], 'Your picture was put in.');
+      ad.job.message = `Putting your picture into scene ${sc.n}`;
+      return later({ ad });
+    }
     if (!up || !['ready', 'painted'].includes(up.status) || up.role === 'logo' || up.role === 'auto') return fail(409, 'not_ready', 'That picture can’t be used for a scene: it isn’t checked, or it’s a logo.');
     if (up.needs_paint) {   // 202: its people are repainted painterly first, then it lands on scene n
       up.status = 'checking'; up.place_on = Number(n); up.note = null;
