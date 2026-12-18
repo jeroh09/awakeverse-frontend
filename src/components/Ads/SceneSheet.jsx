@@ -23,6 +23,7 @@ import { adsApproveScene, adsError, adsFixScene, adsRedrawScene, adsReshoot, ads
 import { filmed as isFilmed, filmingBegun } from './adsStages';
 import { KIND, ScenePicture, drawingNow, running } from './SceneParts';
 import { APPROVE_FIRST, CHANGED_SAYS, ChangeScene, changedNow, takeReady } from './SceneChange';
+import { EndTools, endDrawing } from './EndParts';
 import useAdChange from './useAdChange';
 
 const MAX_NOTE = 600;
@@ -213,6 +214,7 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false,
                 )}
               </div>
               <p className="ads-dim ads-sb-small">Fix changes only what your note says. Draw again starts fresh.</p>
+              <EndTools ad={ad} sc={sc} setAd={setAd} disabled={stop} />
               {own.length > 0 && (
                 <div className="ads-sb-mine">
                   <button type="button" className="ads-link" aria-expanded={mine} onClick={() => setMine((m) => !m)} disabled={stop}>
@@ -240,7 +242,8 @@ export default function SceneSheet({ ad, n, setAd, onClose, onAsk, take = false,
               <div className="ads-sb-shfoot">
                 <button type="button" className="ads-link" onClick={() => onAsk(n)}>Ask the assistant about this scene</button>
                 <button type="button" className={`ads-button${sc.approved ? '' : ' ads-sb-approve'}`} onClick={approve}
-                        disabled={locked || !!busy || !ready || p.status !== 'ready'}>
+                        disabled={locked || !!busy || !ready || p.status !== 'ready' || (!sc.approved && endDrawing(sc))}
+                        title={!sc.approved && endDrawing(sc) ? 'Its end picture is still being drawn' : undefined}>
                   {busy === 'ok' ? 'Saving…' : sc.approved ? 'Not yet' : 'Approve'}
                 </button>
               </div>

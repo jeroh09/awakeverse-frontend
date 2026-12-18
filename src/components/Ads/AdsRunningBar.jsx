@@ -25,7 +25,9 @@ export function runningLine(item) {
   const job = item.job || {};
   const verb = VERB[job.kind] || 'Making';
   let detail = null;
-  if (item.scenes && item.scenes.total) detail = `${item.scenes.done} of ${item.scenes.total} scene${item.scenes.total === 1 ? '' : 's'} shot`;
+  // The finishing touches and the joining say their own words (18 Dec: job.phase), as they are.
+  if (['finishing_touches', 'joining'].includes(job.phase) && job.message) detail = job.message;
+  else if (item.scenes && item.scenes.total) detail = `${item.scenes.done} of ${item.scenes.total} scene${item.scenes.total === 1 ? '' : 's'} shot`;
   else if (job.status === 'queued') detail = 'Waiting to start';
   else if (typeof job.progress === 'number' && job.progress > 0) detail = `${Math.round(Math.min(1, job.progress) * 100)}%`;
   return { verb, detail };

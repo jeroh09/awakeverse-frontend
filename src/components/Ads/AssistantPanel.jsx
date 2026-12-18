@@ -129,7 +129,9 @@ export function ChangeCard({ card, waiting = false, busy = false, note = null, o
     && (status === 'offered' || (status === 'applied' && card.script === ad.script));
   return (
     <div className={`ads-as-card tone-${KIND_TONE[card.kind] || 'pink'} is-${status}`}>
-      {card.where && <span className="ads-as-cw">{card.where}</span>}
+      {(card.where || card.end) && (
+        <span className="ads-as-cw">{card.end && !/\bend\b/i.test(card.where || '') ? [card.where, 'End picture'].filter(Boolean).join(' · ') : card.where}</span>
+      )}
       <span className="ads-as-cx">{card.what}</span>
       {card.cost && <span className="ads-as-cc">{card.cost}</span>}
       {editing ? (
@@ -182,8 +184,11 @@ function Message({ m, chat, ad, setAd }) {
   const typing = m.live && !m.text;
   return (
     <div className="ads-as-msg is-ai">
+      {m.live && m.working === 'pitching' && (
+        <span className="ads-as-working" role="status"><i className="ads-sb-spin" aria-hidden="true" />Pitching three ideas from yours…</span>
+      )}
       {typing
-        ? <span className="ads-as-typing" aria-label="The assistant is writing"><i /><i /><i /></span>
+        ? (m.working ? null : <span className="ads-as-typing" aria-label="The assistant is writing"><i /><i /><i /></span>)
         : <ChatText text={m.text} />}
       {(m.cards || []).map((c) => (
         <ChangeCard key={c.id} card={c} waiting={!!m.live} busy={chat.cardBusy === c.id} note={chat.cardNote[c.id]}

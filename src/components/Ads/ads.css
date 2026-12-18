@@ -1590,3 +1590,33 @@ button.ads-br-chip:hover { border-color: var(--ads-t3); }
 .ads-as-take { display: grid; gap: 6px; justify-items: start; padding-top: 6px; border-top: 1px solid var(--ads-bd); margin-top: 2px; }
 .ads-card-job { display: block; font-size: 11.5px; color: var(--ads-t2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 480px) { .ads-sb-filmacts { margin-left: 0; } .ads-sb-acts.is-filmed { flex-wrap: wrap; } }
+
+/* ── Start and end pictures (18 Dec). Classes start with ads-end- (and the card's pair). ── */
+.ads-sb-pair { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; background: #0E0E0E; }
+.ads-sb-half { position: relative; overflow: hidden; }
+.ads-sb-thumb .ads-sb-half img { object-fit: contain; background: #0E0E0E; }
+.ads-sb-half .ads-sb-veil { font-size: 11px; padding: 4px 9px; max-width: 92%; white-space: normal; text-align: center; }
+.ads-sb-arrow { align-self: center; font-style: normal; font-weight: 700; color: var(--ads-t2); padding: 0 2px; font-size: 13px; }
+.ads-sb-half.is-end::after { content: "End"; position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 10.5px; font-weight: 700;
+  background: rgba(18, 18, 18, .78); color: var(--ads-t2); border-radius: 999px; padding: 1px 8px; }
+.ads-end-flows { align-self: flex-start; font-size: 11.5px; font-weight: 600; color: var(--ads-ultra); }
+.ads-end-tools { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: var(--ads-s2); box-shadow: 0 0 0 1px var(--ads-bd); }
+.ads-end-tools .ads-sb-textarea { min-height: 56px; background: var(--ads-s1); font-size: 13px; }
+.ads-end-pic { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: start; }
+.ads-end-th { position: relative; display: block; aspect-ratio: 9 / 13; border-radius: 12px; overflow: hidden; background: var(--ads-s3); }
+.ads-end-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ads-end-th .ads-sb-veil { font-size: 10.5px; padding: 3px 7px; white-space: normal; text-align: center; max-width: 92%; }
+.ads-end-side { display: grid; gap: 6px; align-content: start; }
+.ads-end-side .ads-id-input { width: 100%; }
+.ads-sc-change .ads-end-tools { background: var(--ads-s1); }
+
+/* ── The assistant pitching from the user's own idea, and the idea door's own idea (18 Dec) ── */
+.ads-as-working { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--ads-t2); }
+.ads-id-fromyou { justify-self: start; font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 9px;
+  background: color-mix(in srgb, var(--ads-aqua) 22%, var(--ads-s2)); color: var(--ads-ink); }
+.ads-id-own { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; padding: 10px 14px; margin-bottom: 10px;
+  border-radius: 14px; font-size: 12.5px; background: color-mix(in srgb, var(--ads-aqua) 8%, var(--ads-s1)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ads-aqua) 35%, transparent); }
+.ads-id-own > span { flex: 1 1 260px; }
+.ads-id-ownbox { display: grid; gap: 8px; margin-top: 12px; padding: 12px; border-radius: 14px; background: var(--ads-s1); box-shadow: 0 0 0 1px var(--ads-bd); }
+.ads-id-ownlink { margin-top: 10px; justify-self: start; }
+.ads-id-fresh { display: inline-block; margin-bottom: 10px; font-weight: 600; }

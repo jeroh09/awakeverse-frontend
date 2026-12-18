@@ -56,6 +56,14 @@ const IconRedraw = IconRegenerate;
 
 const pad = n => String(n).padStart(2, '0');
 
+// The film's frame shape → a CSS aspect-ratio. 1:1 films must show square tiles (pf_square,
+// 18 Dec): the meta may say "1:1", "1/1", "1x1" or "square"; anything unknown stays 16 / 9.
+export function arValueOf(ar) {
+  const s = String(ar || '').toLowerCase().replace(/\s+/g, '').replace(/[x/]/, ':');
+  if (s === 'square') return '1 / 1';
+  return { '9:16': '9 / 16', '1:1': '1 / 1', '16:9': '16 / 9' }[s] || '16 / 9';
+}
+
 // PF_LIVE_CLIPS (2026-12-12): show a scene's clip on its tile while the film is still being shot, and
 // count the scenes shot in the dock. It only acts when clips do arrive early (the backend's
 // PF_LIVE_CLIPS); until one has, the dock makes no promise either way. false = this file as before.
@@ -577,6 +585,74 @@ function ContentBlockCard({ block, videoStyle, isAd = false }) {
         We stopped before making anything, so you haven’t been charged — edit the script
         in the {isAd ? <>Ad&nbsp;room</> : <>Writers&nbsp;Room</>} and build again whenever you’re ready.
       </p>
+    </div>
+  );
+}
+
+// ── A failed film (stageState === 'failed', 2026-12-18, pf_square) ────────────
+// Jobs 14541 and 14462 were refused and refunded, and the storyboard went blank with the
+// cast gone: it read as lost work. Now the card says why, in the job's own words and in full,
+// and what was on screen stays under it, dimmed. Styled like the adults-only card.
+// `failure` = useFilmJob's { scenes, message, refunded, length: { seconds, at1080 } | null }.
+// Buttons: Try again / Change the film. A length stop instead offers what fixes it: at 1080,
+// "Make it at 720" and "Shorten it"; otherwise only "Shorten it" (720 would not help there).
+// A button shows only when the container hands over its handler.
+function FailedFilmCard({ failure, isAd = false, onTryAgain, onChangeFilm, onMakeAt720, onShorten }) {
+  const noun = isAd ? 'advert' : 'film';
+  const title = failure.scenes ? 'We couldn’t draw the scenes' : `We couldn’t make the ${noun}`;
+  const len = failure.length;
+  const shorten = onShorten || onChangeFilm;
+  return (
+    <div className="film-blockcard film-blockcard--failed" role="alert">
+      <span className="film-blockcard-badge">Stopped</span>
+      <h3>{title}</h3>
+      <p className="film-blockcard-msg">{failure.message}</p>
+      {failure.refunded && <p className="film-blockcard-hint">Your credits have been returned.</p>}
+      <div className="film-failcard-acts">
+        {len ? (<>
+          {len.at1080 && onMakeAt720 && (
+            <button type="button" className="film-btn film-btn--primary" onClick={onMakeAt720}>Make it at 720</button>
+          )}
+          {shorten && (
+            <button type="button" className={`film-btn${len.at1080 && onMakeAt720 ? '' : ' film-btn--primary'}`}
+                    onClick={shorten}>Shorten it</button>
+          )}
+        </>) : (<>
+          {onTryAgain && (
+            <button type="button" className="film-btn film-btn--primary" onClick={onTryAgain}>Try again</button>
+          )}
+          {onChangeFilm && (
+            <button type="button" className="film-btn" onClick={onChangeFilm}>{`Change the ${noun}`}</button>
+          )}
+        </>)}
+      </div>
+    </div>
+  );
+}
+
+// What the failed job had on screen, dimmed and read-only: the cast's pictures and the
+// scenes drawn so far, in the film's own frame shape.
+function FailedKept({ castList, scenes, gridStyle }) {
+  const faces = castList.filter(([, info]) => info && (info.plate_url || info.text_only));
+  const drawn = scenes.filter(s => s && s.url);
+  if (!faces.length && !drawn.length) return null;
+  return (
+    <div className="film-failkept" aria-label="What was made before it stopped">
+      {faces.length > 0 && (
+        <div className="film-failkept-cast">
+          {faces.map(([name, info]) => (
+            <figure key={name} className="film-failkept-face">
+              {info.plate_url ? <img src={info.plate_url} alt={name} /> : <span className="film-failkept-txt">{name.slice(0, 1)}</span>}
+              <figcaption>{name}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      {drawn.length > 0 && (
+        <div className="film-grid film-grid--pf" style={gridStyle}>
+          {drawn.map(sc => <SceneCell key={`kept-${sc.index}`} scene={sc} making={null} beat={null} />)}
+        </div>
+      )}
     </div>
   );
 }
@@ -1350,6 +1426,14 @@ export default function Storyboard({
   onReviewCast = null,
   adRenderLocked = null,
   adSkipReview = false,              // photoreal advert: no cast to check → the dock button makes the advert
+  // FAILED FILM CARD (2026-12-18): useFilmJob's `failure` (null unless the job failed) and what
+  // its buttons do. Try again = start the same step again; Change the film = back to the room;
+  // a length stop: Make it at 720 / Shorten it (Shorten falls back to Change the film).
+  failure = null,
+  onTryAgain = null,
+  onChangeFilm = null,
+  onMakeAt720 = null,
+  onShorten = null,
 }) {
   const [watching, setWatching] = useState(false);
   // PICTURE-FIRST (step 1): the scene grid shows at the pause and while the film is made.
@@ -1426,7 +1510,7 @@ export default function Storyboard({
 
   // The film's frame shape drives the storyboard card proportion so the preview
   // tells the truth about the output (a 9:16 film shows tall cards, not 16:9).
-  const arValue = { '9:16': '9 / 16', '1:1': '1 / 1', '16:9': '16 / 9' }[aspectRatio] || '16 / 9';
+  const arValue = arValueOf(aspectRatio);
   const gridStyle = { '--film-card-ar': arValue };
 
   // Returns the redraw result ({…plate} | {error}) so the card can show an error
@@ -1493,7 +1577,8 @@ export default function Storyboard({
   const removeRecap = () => { setRecapOpen(false); onRecap && onRecap({ on: false }); };
 
   const sub =
-    sceneReview ? `${pfScenes.length} scenes · check before anything is shot`
+    (stageState === 'failed' && failure) ? (failure.scenes ? 'stopped before the scenes were drawn' : 'stopped before it was finished')
+    : sceneReview ? `${pfScenes.length} scenes · check before anything is shot`
     : pfLive ? (pfMaking === 'drawing' ? 'drawing the scenes…'
                 : liveAllIn ? (liveFinishing ? `finishing the film at ${liveFinishing}…` : 'putting the film together…')
                 : liveOn ? `${liveShot} of ${liveToShoot} scenes shot`
@@ -1516,7 +1601,8 @@ export default function Storyboard({
   // dock only shows the COST, and — when short — how many credits are missing.
   const lockedN = beats.filter(b => b.status === 'locked').length;
   const doneN = beats.length - lockedN;
-  const drawingCast = castPhase === 'cast_rendering' && stageState !== 'plate_review' && stageState !== 'blocked';
+  const failedStage = stageState === 'failed' && !!failure;
+  const drawingCast = castPhase === 'cast_rendering' && stageState !== 'plate_review' && stageState !== 'blocked' && !failedStage;
   const placesN = places ? Object.keys(places).length : 0;
   const fmt = (n) => Number(n).toLocaleString();
   const short = costAffordable === false;
@@ -1540,6 +1626,7 @@ export default function Storyboard({
 
   const stage =
     stageState === 'blocked' ? { label: 'Can’t be made as written', tone: 'warn' }
+    : failedStage ? { label: 'Stopped', tone: 'warn' }
     : editBusy ? { label: 'Changing a shot', tone: 'busy' }
     : drawingCast ? { label: 'Drawing the cast', tone: 'live' }
     : sceneReview ? { label: 'Scene review', tone: 'live' }
@@ -1578,7 +1665,9 @@ export default function Storyboard({
   ) : null;
 
   let dock = null;
-  if (adPlanOn && !drawingCast && !editBusy) {
+  if (failedStage) {
+    dock = null;   // the failed card carries its own buttons
+  } else if (adPlanOn && !drawingCast && !editBusy) {
     dock = (<>
       {lead(`${adPlan.length} shot${adPlan.length === 1 ? '' : 's'} planned · ${ad.filmSeconds || '?'}s + ${ad.endCard || '?'}s end card`,
             adRenderLocked || (adSkipReview ? 'Photoreal: people are described in words, so there is no cast to check'
@@ -1897,6 +1986,12 @@ export default function Storyboard({
             failed, so no other branch should get a chance to claim the stage. */}
         {stageState === 'blocked' && contentBlock ? (
           <ContentBlockCard block={contentBlock} videoStyle={videoStyle} isAd={!!ad} />
+        ) : failedStage ? (
+          <>
+            <FailedFilmCard failure={failure} isAd={!!ad} onTryAgain={onTryAgain} onChangeFilm={onChangeFilm}
+                            onMakeAt720={onMakeAt720} onShorten={onShorten} />
+            <FailedKept castList={castList} scenes={pfScenes} gridStyle={gridStyle} />
+          </>
         ) : drawingCast ? (
           <CastBuilding castList={castList} />
         ) : stageState === 'plate_review' ? (

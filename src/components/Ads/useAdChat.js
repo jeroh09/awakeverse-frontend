@@ -75,6 +75,8 @@ export default function useAdChat(id, { onAd = () => {}, enabled = true } = {}) 
       if (!live.current || !ev) return;
       switch (ev.type) {
         case 'ad': if (ev.ad) onAdRef.current(ev.ad); break;
+        // {"type":"working","what":"pitching"} every ~8 s while three ideas are pitched from the user's own (18 Dec)
+        case 'working': patchMsg(reply.id, { working: ev.what || 'working' }); break;
         case 'provider_start': patchMsg(reply.id, { text: '' }); break;
         case 'token': setMessages((list) => list.map((m) => (m.id === reply.id ? { ...m, text: m.text + (ev.response || '') } : m))); break;
         case 'cards': setMessages((list) => list.map((m) => (m.id === reply.id ? { ...m, cards: [...m.cards, ...(ev.cards || [])] } : m))); break;
@@ -83,7 +85,7 @@ export default function useAdChat(id, { onAd = () => {}, enabled = true } = {}) 
         case 'done':
           finished = true;
           setMessages((list) => list.map((m) => {
-            if (m.id === reply.id) return { ...m, id: ev.message_id || m.id, text: ev.response != null ? ev.response : m.text, live: false };
+            if (m.id === reply.id) return { ...m, id: ev.message_id || m.id, text: ev.response != null ? ev.response : m.text, live: false, working: null };
             if (m.id === mine.id) return { ...m, pending: false };
             return m;
           }));

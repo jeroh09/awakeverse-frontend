@@ -20,6 +20,8 @@
 // A filmed scene can still change (scene-change contract, 17 Dec): its card has Change (the sheet's
 // Change this scene), a changed scene says so on its picture, and its new take is offered once its
 // new picture is approved (Approve first, on the card, when it isn't).
+// Start and end pictures (18 Dec): in the story, flowing and freeform cuts a moment with its own end
+// shows start → end side by side, and one that flows on says "→ flows into scene N+1".
 
 import React, { useCallback, useState } from 'react';
 import AdsSheet from './AdsSheet';
@@ -34,6 +36,7 @@ import CutPanel, { JoinToggle, OverLine, ShotSeconds, TimingStrip, setTiming } f
 import { BarMenu } from './CommandBar';
 import useAdChange from './useAdChange';
 import { CHANGED_SAYS, canChange, changedNow, takeReady } from './SceneChange';
+import { EndPicture, FlowsInto, endDrawing, endMissing, ownEnd } from './EndParts';
 
 // The board's stale line names the scenes whose words changed (script-edit contract, 17 Dec).
 export function staleWhat(ad) {
@@ -53,6 +56,8 @@ function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, on
   const drawing = drawingNow(ad);
   const clip = sc.clip || {};
   const changed = done && changedNow(sc);
+  const pair = !locked && ownEnd(sc) && !!sc.end;
+  const endBusy = endDrawing(sc);
   return (
     <div className="ads-sb-cell">
       <JoinToggle ad={ad} i={i} locked={locked} busy={timeBusy} onSet={onTime} />
@@ -61,7 +66,14 @@ function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, on
            onDragLeave={onDropPicture ? () => setOver(false) : undefined}
            onDrop={onDropPicture ? (e) => { const uid = e.dataTransfer.getData(TRAY_DRAG); setOver(false); if (uid) { e.preventDefault(); onDropPicture(uid, sc.n); } } : undefined}>
         <button type="button" className="ads-sb-thumb" onClick={() => onOpen(sc.n)} aria-label={`Open scene ${sc.n}`}>
-          {(done || clip.status === 'ready') && p.status !== 'drawing' ? <SceneClip sc={sc} /> : <ScenePicture sc={sc} />}
+          {(done || clip.status === 'ready') && p.status !== 'drawing' ? <SceneClip sc={sc} />
+            : pair ? (
+              <span className="ads-sb-pair">
+                <span className="ads-sb-half"><ScenePicture sc={sc} /></span>
+                <i className="ads-sb-arrow" aria-hidden="true">→</i>
+                <span className="ads-sb-half is-end"><EndPicture sc={sc} /></span>
+              </span>
+            ) : <ScenePicture sc={sc} />}
           <span className="ads-sb-n">{sc.n}</span>
           <span className={`ads-sb-kind tone-${kind.tone}`}>{kind.label}</span>
           {sc.approved && <span className="ads-sb-seal" aria-label="Approved"><b aria-hidden="true">✓</b><span aria-hidden="true">Approved</span></span>}
@@ -74,6 +86,8 @@ function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, on
             <p className="ads-sb-what" title={sc.what}>{sc.what}</p>
             <ShotSeconds ad={ad} sc={sc} locked={locked} busy={timeBusy} onSet={onTime} />
           </div>
+          {!locked && <FlowsInto sc={sc} />}
+          {pair && sc.end_picture.status === 'failed' && sc.end_picture.note && <span className="ads-sb-note">{sc.end_picture.note}</span>}
           {sc.line && sc.line.text && (
             <div className="ads-sb-line"><b>{sc.line.name || sc.line.speaker}</b>{sc.line.text}</div>
           )}
@@ -101,7 +115,8 @@ function SceneCard({ ad, sc, i, locked, busy, timeBusy = false, note, onOpen, on
           ) : (
             <div className="ads-sb-acts">
               {ready && !sc.approved && (
-                <button type="button" className="ads-sb-act is-ok" disabled={busy} onClick={() => onApprove(sc.n)}>Approve</button>
+                <button type="button" className="ads-sb-act is-ok" disabled={busy || endBusy} onClick={() => onApprove(sc.n)}
+                        title={endBusy ? 'Its end picture is still being drawn' : undefined}>Approve</button>
               )}
               {ready && sc.approved && (
                 <button type="button" className="ads-sb-act" disabled={busy} onClick={() => onUnapprove(sc.n)}>Not yet</button>
@@ -207,8 +222,8 @@ export default function SceneBoard({ ad, setAd, onTold = () => {}, onAsk = () =>
   const scenes = ad.scenes || [];
   const locked = filmingBegun(ad);
   const drawing = drawingNow(ad);
-  const undrawn = scenes.filter((sc) => !sc.picture || sc.picture.status === 'waiting' || (sc.picture.status === 'failed' && !sc.picture.url));
-  const drawnNow = drawing ? scenes.filter((sc) => sc.picture && sc.picture.status === 'drawing').length : 0;
+  const undrawn = scenes.filter((sc) => !sc.picture || sc.picture.status === 'waiting' || (sc.picture.status === 'failed' && !sc.picture.url) || endMissing(sc));
+  const drawnNow = drawing ? scenes.filter((sc) => sc.picture && sc.picture.status === 'drawing').length + scenes.filter(endDrawing).length : 0;
   const stopping = drawing && ad.job.status === 'processing' && /stopping/i.test(ad.job.message || '');
 
   const plan = () => run('plan', async () => {

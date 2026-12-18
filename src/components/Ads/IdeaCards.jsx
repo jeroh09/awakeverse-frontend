@@ -43,6 +43,7 @@ export default function IdeaCards({ concepts, chosen, busy, locked, onUse, onRed
             {redoing ? <div className="ads-id-ib"><div className="ads-id-skelin" /><p className="ads-dim">A new idea is on its way…</p></div> : (
               <div className="ads-id-ib">
                 {isChosen ? <span className="ads-id-got">Chosen</span> : <span className="ads-id-n">Idea {i + 1}</span>}
+                {c.from_idea && <span className="ads-id-fromyou">From your idea</span>}
                 <h3>{c.title}</h3>
                 <span className="ads-id-hook" title="What we see and hear in the first two seconds">{c.hook}</span>
                 <p>{c.story}</p>

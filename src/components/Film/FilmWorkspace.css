@@ -1934,3 +1934,21 @@
 .film-scene-vid.is-on{opacity:1;pointer-events:auto;z-index:4;}
 .film-thumb .film-scene-play{z-index:3;}
 .film-scene-pill.is-shot{color:#a7f3d0;background:rgba(16,185,129,.16);}
+/* ═══ A failed film (2026-12-18, pf_square) ══════════════════════════════════
+   The card is the adults-only card's (.film-blockcard) in red: the job stopped, and why.
+   Under it, what was made before it stopped stays on screen, dimmed and read-only, so a
+   refused job never looks like lost work. Scene tiles keep the film's frame (1:1 → square). */
+.film-blockcard--failed{border-color:rgba(239,68,68,.42);background:rgba(70,16,20,.28);}
+.film-blockcard--failed .film-blockcard-badge{color:#fca5a5;background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.42);}
+.film-blockcard--failed .film-blockcard-msg{white-space:pre-wrap;overflow-wrap:anywhere;}
+.film-blockcard--failed .film-blockcard-hint{margin:0 0 14px;}
+.film-failcard-acts{display:flex;flex-wrap:wrap;gap:8px;}
+.film-failcard-acts:empty{display:none;}
+.film-failkept{margin:14px 0 0;opacity:.5;filter:saturate(.6);pointer-events:none;user-select:none;}
+.film-failkept-cast{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:0 2px 14px;}
+.film-failkept-face{margin:0;width:72px;text-align:center;}
+.film-failkept-face img,.film-failkept-txt{display:block;width:72px;height:72px;border-radius:12px;object-fit:cover;
+  background:var(--film-surface);border:1px solid var(--film-bd-med);}
+.film-failkept-txt{display:grid;place-items:center;font-weight:700;font-size:22px;color:var(--film-t2);}
+.film-failkept-face figcaption{margin-top:5px;font-size:11px;color:var(--film-t2);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;}

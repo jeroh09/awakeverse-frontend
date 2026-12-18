@@ -69,7 +69,7 @@ const base = (over) => ({
   ...over,
 });
 const scene = (n, kind, what, pic, over = {}) => ({
-  n, kind, what, action: what, seconds: 2.5, join: 'cut', seconds_fixed: false, line: null,
+  n, kind, what, action: what, seconds: 2.5, join: 'cut', seconds_fixed: false, line: null, end: '', end_picture: null, ends_on: null,
   picture: { status: 'ready', url: pic, small_url: pic, note: null, versions: 1 },
   approved: false, clip: { status: 'waiting', url: null, reason: null }, ...over,
 });
@@ -128,10 +128,12 @@ const sampleAds = () => [
       word('GOOD MORNING', 'screen_shot', 'photo', [7], 'On the speaker’s display.'),
       word('Shop now · talvo.com', 'end_card', 'brief', [], 'Drawn exactly.')],
     scenes: [
-      scene(1, 'montage', 'Street at dusk, TALVO above the door', scenePic(1, 1), { seconds: 3, approved: true, line: { speaker: 'narrator', name: 'Narrator', text: 'Mornings start here.' } }),
-      scene(2, 'montage', 'Inside: an open floor, four speakers on stands', scenePic(2, 1), { seconds: 2, approved: true }),
+      scene(1, 'montage', 'Street at dusk, TALVO above the door', scenePic(1, 1), { seconds: 3, approved: true, line: { speaker: 'narrator', name: 'Narrator', text: 'Mornings start here.' },
+        end: 'The door swings open and warm light spills onto the street', ends_on: 'own', end_picture: endPic(1, 1) }),
+      scene(2, 'montage', 'Inside: an open floor, four speakers on stands', scenePic(2, 1), { seconds: 2, approved: true, end: 'The camera drifts to the speaker on the left', ends_on: 'next' }),
       scene(3, 'montage', 'A hand touches the speaker’s glowing display', scenePic(3, 1), { seconds: 1.5, join: 'flow', approved: true }),
-      scene(4, 'montage', 'Paying: a phone held to the card reader', scenePic(4, 1), { seconds: 2, approved: true }),
+      scene(4, 'montage', 'Paying: a phone held to the card reader', scenePic(4, 1), { seconds: 2, approved: true,
+        end: 'The reader flashes green', ends_on: 'own', end_picture: { status: 'waiting', url: null, small_url: null, note: null, versions: 0 } }),
       scene(5, 'montage', 'The TALVO bag handed across the counter', scenePic(5, 1), { seconds: 2.5, approved: true, line: { speaker: 'shop_assistant', name: 'Shop assistant', text: 'Enjoy your mornings.' } }),
       scene(6, 'montage', 'At home: the speaker on a shelf, morning light', scenePic(6, 1), { seconds: 3, seconds_fixed: true, picture: { status: 'ready', url: scenePic(6, 2), small_url: scenePic(6, 2), note: null, versions: 2, history: [scenePic(6, 1)] } }),
       scene(7, 'screen', 'Close-up: TALVO, GOOD MORNING on the display', scenePic(7, 1), { seconds: 5,
@@ -808,6 +810,20 @@ const talkRoutes = {
     // The idea door before an idea is chosen: the Ad room's own chat. It fills the brief from the
     // message (sent first, as `ad`), then asks for what is missing. No cards yet.
     if (ad.door === 'idea' && ad.idea && ad.idea.chosen == null) {
+      const mine = /^\s*(?:my (?:own )?idea|i have an idea|here'?s my idea)\s*[:,-]?\s*(.+)$/i.exec(String(message || ''));
+      if (mine && !ad.idea.missing.length) {   // 18 Dec: the user's own idea replaces the three
+        for (let k = 0; k < 2; k += 1) { say({ type: 'working', what: 'pitching' }); await wait(settings.streamMs * 4); }
+        pitchOwn(ad, mine[1].trim());
+        say({ type: 'ad', ad });
+        const text = 'Here are three ideas built from yours. They’re on the Ideas step.';
+        say({ type: 'token', response: text });
+        const c = chatOf(id);
+        const m1 = msgOf('user', String(message).trim(), { at: new Date().toISOString() });
+        const m2 = msgOf('assistant', text, { at: new Date().toISOString() });
+        c.messages.push(m1, m2);
+        say({ type: 'done', message_id: m2.id, response: text, suggestions: c.suggestions });
+        return { stopped: false };
+      }
       readBrief(ad.idea.brief, message);
       ideaOf(ad.idea);
       say({ type: 'ad', ad });
@@ -1161,6 +1177,17 @@ const CONCEPT_POOL = (name) => [
     appears: 'end_card_only', lens: 'Heist', tone: 'Playful, big', sound: 'A heist score', why: 'A big story for a small moment.' },
 ];
 let poolAt = 3;
+function pitchOwn(ad, text) {
+  const name = ad.idea.brief.name || 'the app';
+  const short = text.length > 60 ? `${text.slice(0, 57)}…` : text;
+  ad.idea.own_idea = { text, at: new Date().toISOString(), pitched: true };
+  ad.idea.concepts = [
+    { ...nextConcept(name), title: 'Your idea, as told', hook: short, from_idea: true, why: 'Your idea, kept close: the hook is yours.' },
+    { ...nextConcept(name), title: 'Your idea, made funny', from_idea: true, why: 'Your idea with a comic turn.' },
+    { ...nextConcept(name), title: 'Your idea, in one shot', from_idea: true, why: 'Your idea as one unbroken moment.' },
+  ];
+  if (!ad.idea.locked) ad.idea.chosen = null;
+}
 const nextConcept = (name) => { const pool = CONCEPT_POOL(name); const c = pool[poolAt % pool.length]; poolAt += 1; return c; };
 function sampleIdea() {
   return ideaOf({
@@ -1219,7 +1246,7 @@ const ideaRoutes = {
     ad.idea.lenses = { keys: keys.slice(), custom: String(custom || '').trim().slice(0, 80) };
     return touched(ad);
   },
-  concepts: (id, { note, replace } = {}) => {
+  concepts: (id, { note, replace, own_idea: ownIdea } = {}) => {
     const ad = find(id);
     const bad = ideaGuard(ad);
     if (bad) return bad;
@@ -1228,6 +1255,11 @@ const ideaRoutes = {
       return fail(409, 'brief_incomplete', 'The brief needs what you’re advertising, who it’s for and the one thing to remember first.', { missing: ad.idea.missing });
     }
     const name = ad.idea.brief.name || 'the app';
+    if (typeof ownIdea === 'string') {   // 18 Dec: pitch from the user's own idea, or "" to drop it
+      if (ownIdea.trim()) pitchOwn(ad, ownIdea.trim());
+      else { ad.idea.own_idea = null; ad.idea.concepts = [nextConcept(name), nextConcept(name), nextConcept(name)]; if (!ad.idea.locked) ad.idea.chosen = null; }
+      return touched(ad);
+    }
     if (Number.isInteger(replace) && ad.idea.concepts[replace]) {
       ad.idea.concepts[replace] = { ...nextConcept(name), ...(note ? { why: `Following your note: ${note}` } : {}) };
     } else {
@@ -1277,6 +1309,7 @@ const ideaRoutes = {
 // ── the scene board (contract sections 7 and 8) ──
 const SCENE_COLOURS = [['#FF9A6B', '#6B4AA0'], ['#FFC43D', '#3A1A16'], ['#2EC4B6', '#14576F'], ['#FF4F8B', '#2A1650'],
   ['#6E8BFF', '#141B2E'], ['#F6B07A', '#A85A2A'], ['#FFE9A8', '#3E9E6A']];
+const endPic = (n, v) => { const url = poster('#2A1650', '#FFC43D', v > 1 ? `END ${n} · ${v}` : `END ${n}`); return { status: 'ready', url, small_url: url, note: null, versions: v }; };
 const scenePic = (n, v) => { const [a, b] = SCENE_COLOURS[(n + v * 3) % SCENE_COLOURS.length]; return poster(a, b, v > 1 ? `SCENE ${n} · ${v}` : `SCENE ${n}`); };
 let jobN = 40;
 const running = (ad) => !!(ad.job && ['queued', 'processing'].includes(ad.job.status));
@@ -1299,6 +1332,7 @@ function reckon(ad) {
     if (running(ad)) blockers.push('Pictures are being drawn.');
     if (noPicture) blockers.push(`${noPicture} scene${noPicture > 1 ? 's' : ''} still need${noPicture > 1 ? '' : 's'} a picture.`);
     if (notApproved) blockers.push(`${notApproved} scene${notApproved > 1 ? 's are' : ' is'} not approved yet.`);
+    S.filter((sc) => sc.end_picture && sc.end_picture.status === 'drawing').forEach((sc) => blockers.push(`Scene ${sc.n} is still drawing its end picture.`));
   }
   const speakers = new Set(S.filter((sc) => sc.line).map((sc) => sc.line.speaker)).size;
   // the cuts contract of 16 Dec: what the shots add up to, the most the film may run, and notes
@@ -1388,12 +1422,26 @@ function setShot(ad, n, { seconds, join } = {}) {
 }
 const creditsFor = (ad) => reckon(ad).shoot_seconds * 12;
 // Draw the pictures one at a time, as the server does; a stopped job leaves the rest.
-function runDraw(ad, list, job, note = null) {
+const ENDING = ['story', 'flowing', 'freeform'];
+const hasOwnEnd = (ad, sc) => ENDING.includes(ad.cut_style) && sc.ends_on === 'own' && !!sc.end_picture;
+const endMissingFx = (ad, sc) => hasOwnEnd(ad, sc) && sc.end_picture.status !== 'ready';
+// The end picture (18 Dec): drawn after its start in the same job, or alone with which: "end".
+function drawEnd(sc, note = null) {
+  const e = sc.end_picture;
+  if (e.url) e.history = [...(e.history || []), e.url];
+  const v = (e.versions || 0) + 1;
+  sc.end_picture = { ...endPic(sc.n, v), history: e.history, note };
+}
+function runDraw(ad, list, job, note = null, { endOnly = false } = {}) {
   let i = 0;
   const step = () => {
     if (ad.job !== job || job.status !== 'processing') return;
     const sc = ad.scenes.find((x) => x.n === list[i]);
-    if (sc) {
+    if (sc && endOnly) {
+      drawEnd(sc, note);
+    } else if (sc && sc.picture.status === 'ready' && !sc.picture.drawingNow && endMissingFx(ad, sc)) {
+      drawEnd(sc);   // a start already drawn: only its missing end
+    } else if (sc) {
       if (/fail/i.test(sc.what) && !sc.picture.tried) {
         sc.picture.status = 'failed'; sc.picture.note = 'This picture couldn’t be drawn. Draw it again, or change the scene in the chat.'; sc.picture.tried = true;
       } else {
@@ -1401,7 +1449,9 @@ function runDraw(ad, list, job, note = null) {
         sc.picture.versions = (sc.picture.versions || 0) + 1;
         sc.picture.url = scenePic(sc.n, sc.picture.versions); sc.picture.small_url = sc.picture.url;
         sc.picture.status = 'ready'; sc.picture.note = note;
+        if (hasOwnEnd(ad, sc)) drawEnd(sc);   // a new start gets its end drawn again in the same job
       }
+      delete sc.picture.drawingNow;
     }
     i += 1;
     job.progress = i / list.length;
@@ -1416,7 +1466,12 @@ function runDraw(ad, list, job, note = null) {
   setTimeout(step, settings.drawMs);
 }
 function startDraw(ad, list, note = null) {
-  list.forEach((n) => { const sc = ad.scenes.find((x) => x.n === n); sc.picture.status = 'drawing'; sc.approved = false; });
+  list.forEach((n) => {
+    const sc = ad.scenes.find((x) => x.n === n);
+    if (sc.picture.status === 'ready' && endMissingFx(ad, sc)) { sc.end_picture.status = 'drawing'; sc.approved = false; return; }
+    sc.picture.status = 'drawing'; sc.picture.drawingNow = true; sc.approved = false;
+    if (hasOwnEnd(ad, sc)) sc.end_picture.status = 'drawing';
+  });
   const job = { id: ++jobN, kind: 'draw', status: 'processing', progress: 0, message: list.length > 1 ? 'Drawing your scenes' : `Drawing scene ${list[0]}`, error: null };
   ad.job = job;
   if (ad.stage === 'scenes_planned') ad.stage = 'drawing';
@@ -1559,6 +1614,15 @@ function runReshoot(ad, job, call) {
     startFinish(ad);
   }, settings.filmMs);
 }
+function endDrawRoute(ad, sc, note) {
+  if (!hasOwnEnd(ad, sc)) return fail(409, 'no_end', 'This moment has no end picture of its own.');
+  sc.end_picture.status = 'drawing'; sc.approved = false;
+  const job = { id: ++jobN, kind: 'draw', status: 'processing', progress: 0, message: `Drawing the end of scene ${sc.n}`, error: null };
+  ad.job = job;
+  reckon(ad);
+  runDraw(ad, [sc.n], job, note, { endOnly: true });
+  return later({ ad });
+}
 const boardGuard = (ad) => notStudio(ad) || (filmingBegun(ad) ? fail(409, 'locked', 'The scenes are fixed once filming has begun.') : null);
 // A filmed advert's scenes can change again (17 Dec), but not while it is filmed or finished.
 const changeGuard = (ad) => notStudio(ad) || (['shooting', 'finishing'].includes(ad.stage)
@@ -1573,7 +1637,7 @@ const boardRoutes = {
     if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn already.');
     if (ad.scenes_stale) return fail(409, 'stale', 'The script changed since the scenes were planned. Plan them again first.');
     if (Array.isArray(scenes) && scenes.some((n) => !sceneOf(ad, n))) return fail(400, 'bad_scenes', 'One of those scenes isn’t in this advert.');
-    const list = Array.isArray(scenes) && scenes.length ? scenes.map(Number) : ad.scenes.filter((sc) => sc.picture.status !== 'ready').map((sc) => sc.n);
+    const list = Array.isArray(scenes) && scenes.length ? scenes.map(Number) : ad.scenes.filter((sc) => sc.picture.status !== 'ready' || endMissingFx(ad, sc)).map((sc) => sc.n);
     if (!list.length) return fail(409, 'nothing_to_draw', 'Every scene already has its picture.');
     startDraw(ad, list);
     return later({ ad });
@@ -1585,6 +1649,7 @@ const boardRoutes = {
     const sc = sceneOf(ad, n);
     if (!sc) return noScene();
     if (sc.picture.status !== 'ready') return fail(409, 'not_ready', 'This scene has no picture to approve yet.');
+    if (sc.end_picture && sc.end_picture.status === 'drawing') return fail(409, 'not_ready', 'This scene is still drawing its end picture.');
     sc.approved = true; reckon(ad);
     return later({ ad });
   },
@@ -1597,7 +1662,7 @@ const boardRoutes = {
     sc.approved = false; reckon(ad);
     return later({ ad });
   },
-  fix: (id, n, note) => {
+  fix: (id, n, note, opts = {}) => {
     const ad = find(id);
     const bad = changeGuard(ad);
     if (bad) return bad;
@@ -1605,17 +1670,19 @@ const boardRoutes = {
     if (!sc) return noScene();
     if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn. Wait for them, or stop them.');
     if (!String(note || '').trim()) return fail(400, 'bad_note', 'Say what should change.');
+    if (opts.which === 'end') return endDrawRoute(ad, sc, `Corrected: ${String(note).trim()}`);
     if (sc.picture.status !== 'ready') return fail(409, 'not_ready', 'This scene has no picture to fix yet.');
     startDraw(ad, [sc.n], `Fixed: ${String(note).trim()}`);
     return later({ ad });
   },
-  redraw: (id, n, note) => {
+  redraw: (id, n, note, opts = {}) => {
     const ad = find(id);
     const bad = changeGuard(ad);
     if (bad) return bad;
     const sc = sceneOf(ad, n);
     if (!sc) return noScene();
     if (running(ad)) return fail(409, 'busy', 'Pictures are being drawn. Wait for them, or stop them.');
+    if (opts.which === 'end') return endDrawRoute(ad, sc, note ? `Drawn again: ${String(note).trim()}` : null);
     startDraw(ad, [sc.n], note ? `Drawn again: ${String(note).trim()}` : 'Drawn again.');
     return later({ ad });
   },
@@ -1631,6 +1698,8 @@ const boardRoutes = {
     sc.picture.url = hist[hist.length - 1]; sc.picture.small_url = sc.picture.url;
     sc.picture.history = hist.slice(0, -1); sc.picture.versions = Math.max(1, (sc.picture.versions || 1) - 1);
     sc.picture.status = 'ready'; sc.picture.note = 'Back to the earlier picture.'; sc.approved = false;
+    const eh = (sc.end_picture && sc.end_picture.history) || [];   // the end drawn with it comes back too (18 Dec)
+    if (eh.length) sc.end_picture = { ...sc.end_picture, url: eh[eh.length - 1], small_url: eh[eh.length - 1], history: eh.slice(0, -1), status: 'ready', versions: Math.max(1, (sc.end_picture.versions || 1) - 1) };
     reckon(ad);
     return later({ ad });
   },
@@ -1682,6 +1751,27 @@ const boardRoutes = {
     sc.approved = false;
     if (ad.stage === 'scenes_planned' && ad.scenes.every((x) => x.picture.status === 'ready')) ad.stage = 'scene_review';
     reckon(ad);
+    return later({ ad });
+  },
+  sceneEnd: (id, n, end) => {
+    const ad = find(id);
+    const bad = changeGuard(ad);
+    if (bad) return bad;
+    const sc = sceneOf(ad, n);
+    if (!sc) return noScene();
+    if (!ENDING.includes(ad.cut_style) || (ad.look === 'photoreal' && ad.people === 'full')) {
+      return fail(409, 'no_ends', 'Start and end pictures are for the story, flowing and freeform cuts.');
+    }
+    if (sc.kind !== 'montage') return fail(400, 'bad_end', 'A label or screen shot is one still picture: it has no end of its own.');
+    const v = String(end || '').trim().slice(0, 600);
+    sc.end = v;
+    if (!v) { sc.ends_on = null; sc.end_picture = null; }
+    else {
+      const next = sceneOf(ad, sc.n + 1);
+      sc.ends_on = next && next.join === 'flow' ? 'next' : 'own';
+      if (sc.ends_on === 'own' && !sc.end_picture) sc.end_picture = { status: 'waiting', url: null, small_url: null, note: null, versions: 0 };
+    }
+    ad.updated_at = new Date().toISOString();
     return later({ ad });
   },
   sceneAction: (id, n, action) => {
@@ -1806,7 +1896,7 @@ const routes = {
         const filming = ['shoot', 'reshoot'].includes(a.job.kind) && clips.length;
         return { id: a.id, title: a.title, stage: a.stage, ratio: a.ratio, look: a.look,
                  thumbnail_url: card(a).thumbnail_url || null,
-                 job: { id: a.job.id, kind: a.job.kind, status: a.job.status, progress: a.job.progress, message: a.job.message },
+                 job: { id: a.job.id, kind: a.job.kind, status: a.job.status, progress: a.job.progress, message: a.job.message, phase: a.job.phase || null },
                  scenes: filming ? { done: clips.filter((c) => c === 'ready').length, total: clips.length } : null };
       });
     return later({ ads: now, poll_ms: now.length ? 5000 : 20000 });

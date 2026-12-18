@@ -48,6 +48,8 @@ export default function IdeaTalk({ ad, setAd, chat, onTold }) {
   const [scriptNote, setScriptNote] = useState('');
   const [scriptDirty, setScriptDirty] = useState(false);   // the script is open by hand and not saved
   const [asking, setAsking] = useState(null); // the idea waiting for "fix the length and frame?"
+  const [ownOpen, setOwnOpen] = useState(false);   // the "I have my own idea" box
+  const [ownText, setOwnText] = useState('');
   const [catalogue, setCatalogue] = useState(null);
   const top = useRef(null);
   const avail = useAdsAvailable();
@@ -65,6 +67,20 @@ export default function IdeaTalk({ ad, setAd, chat, onTold }) {
   const max = (catalogue && catalogue.max) || 3;
   const script = ad.script || '';
   const waiting = !!busy;
+  // The user's own idea (18 Dec): ideas pitched from it in the chat arrive as the advert; when the
+  // three ideas change that way while another step shows, offer the way to them.
+  const own = idea.own_idea && idea.own_idea.text ? idea.own_idea : null;
+  const conceptsKey = concepts.map((c) => `${c.title}|${c.from_idea ? 1 : 0}`).join('·');
+  const seenKey = useRef(conceptsKey);
+  const pitchingHere = useRef(false);
+  const [fresh, setFresh] = useState(false);
+  const viewNow = useRef(view);
+  viewNow.current = view;
+  useEffect(() => {
+    if (seenKey.current !== conceptsKey && !pitchingHere.current && concepts.length && viewNow.current !== 2) setFresh(true);
+    seenKey.current = conceptsKey;
+  }, [conceptsKey, concepts.length]);
+  useEffect(() => { if (view === 2) setFresh(false); }, [view]);
 
   const run = async (tag, fn) => {
     if (busy && tag !== 'save') return null;
@@ -89,8 +105,10 @@ export default function IdeaTalk({ ad, setAd, chat, onTold }) {
 
   const pitch = async (opts = {}) => {
     const redo = Number.isInteger(opts.replace);
+    pitchingHere.current = true;
     const r = await run(redo ? `redo:${opts.replace}` : 'pitch', () => adsConcepts(ad.id, opts));
-    if (r && !redo) { setNote(''); goto(2); }
+    pitchingHere.current = false;
+    if (r && !redo) { setNote(''); if (typeof opts.own_idea === 'string') { setOwnText(''); setOwnOpen(false); } goto(2); }
   };
   const choose = async (i) => {
     setAsking(null);
@@ -173,8 +191,19 @@ export default function IdeaTalk({ ad, setAd, chat, onTold }) {
         )}
         {view === 0 && <IdeaBrief ad={ad} run={run} busy={busy} lengths={lengths} ratios={ratios} />}
         {view === 1 && <IdeaLook ad={ad} catalogue={catalogue} run={run} busy={busy} />}
+        {fresh && view !== 2 && (
+          <button type="button" className="ads-link ads-id-fresh" onClick={() => goto(2)}>New ideas from yours →</button>
+        )}
         {view === 2 && (
           <div className="ads-id-step">
+            {own && concepts.some((c) => c.from_idea) && busy !== 'pitch' && (
+              <div className="ads-id-own" role="note">
+                <span><b>Built from your idea:</b> {own.text}</span>
+                {!locked && (
+                  <button type="button" className="ads-link" disabled={waiting} onClick={() => pitch({ own_idea: '' })}>Use fresh ideas instead</button>
+                )}
+              </div>
+            )}
             {concepts.length === 0 && busy !== 'pitch'
               ? <p className="ads-dim">No ideas yet. Go back to Look and press “Pitch me three ideas”.</p>
               : <IdeaCards concepts={concepts} chosen={chosen} busy={busy} locked={locked}
@@ -189,6 +218,24 @@ export default function IdeaTalk({ ad, setAd, chat, onTold }) {
                   Pitch three new ones
                 </button>
               </div>
+            )}
+            {!locked && missing.length === 0 && (
+              ownOpen ? (
+                <div className="ads-id-ownbox">
+                  <label className="ads-sb-label" htmlFor="ads-id-own">Your own idea</label>
+                  <textarea id="ads-id-own" className="ads-sb-textarea" rows={3} maxLength={2000} value={ownText}
+                            placeholder="e.g. a plant texts its owner like a needy friend, and the app answers for them"
+                            onChange={(e) => setOwnText(e.target.value)} />
+                  <div className="ads-line">
+                    <button type="button" className="ads-button is-go is-sm" disabled={waiting || !ownText.trim()} onClick={() => pitch({ own_idea: ownText.trim() })}>
+                      {busy === 'pitch' ? 'Pitching…' : 'Pitch three from my idea'}
+                    </button>
+                    <button type="button" className="ads-link" onClick={() => setOwnOpen(false)} disabled={waiting}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" className="ads-link ads-id-ownlink" onClick={() => setOwnOpen(true)} disabled={waiting}>I have my own idea</button>
+              )
             )}
           </div>
         )}

@@ -109,8 +109,10 @@ export const adsSaveBrief = (id, brief) => pick(() => api.put(`/ads/${id}/brief`
 export const adsBriefAssist = (id, text) => pick(() => api.post(`/ads/${id}/brief/assist`, { text }, { timeout: LLM_TIMEOUT }).then(data), 'briefAssist', id, text);
 export const adsSaveLenses = (id, { keys = [], custom = '' } = {}) => pick(() => api.put(`/ads/${id}/lenses`, { keys, custom }, { timeout: QUEUE_TIMEOUT }).then(data), 'saveLenses', id, { keys, custom });
 // three ideas; { replace: i } redoes one; { note } steers. 409 brief_incomplete with `missing`.
-export const adsConcepts = (id, { note, replace } = {}) => pick(() => api.post(`/ads/${id}/concepts`,
-  { ...(note ? { note } : {}), ...(Number.isInteger(replace) ? { replace } : {}) }, { timeout: IDEA_TIMEOUT }).then(data), 'concepts', id, { note, replace });
+// own_idea (18 Dec): the user's own idea to pitch from; "" drops it and pitches fresh ideas.
+export const adsConcepts = (id, { note, replace, own_idea: ownIdea } = {}) => pick(() => api.post(`/ads/${id}/concepts`,
+  { ...(note ? { note } : {}), ...(Number.isInteger(replace) ? { replace } : {}), ...(typeof ownIdea === 'string' ? { own_idea: ownIdea } : {}) },
+  { timeout: IDEA_TIMEOUT }).then(data), 'concepts', id, { note, replace, ...(typeof ownIdea === 'string' ? { own_idea: ownIdea } : {}) });
 // choosing an idea fixes the length and frame for good
 export const adsChoose = (id, index) => pick(() => api.post(`/ads/${id}/choose`, { index }, { timeout: QUEUE_TIMEOUT }).then(data), 'choose', id, index);
 // → { ad, commentary }; the script lands in ad.script and is kept as two chat turns. 409 no_concept.
@@ -215,8 +217,13 @@ export const adsDrawScenes = (id, scenes) => pick(() => api.post(`/ads/${id}/sce
 export const adsApproveScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/approve`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'approve', id, n);
 export const adsUnapproveScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/unapprove`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'unapprove', id, n);
 // an edit of the scene's own picture that changes only what the note says; 400 bad_note
-export const adsFixScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scenes/${n}/fix`, { note }, { timeout: QUEUE_TIMEOUT }).then(data), 'fix', id, n, note);
-export const adsRedrawScene = (id, n, note) => pick(() => api.post(`/ads/${id}/scenes/${n}/redraw`, note ? { note } : {}, { timeout: QUEUE_TIMEOUT }).then(data), 'redraw', id, n, note);
+// which: "end" works on the scene's end picture (start and end pictures, 18 Dec): 409 no_end when it has none of its own.
+const whichOf = (opts) => (opts && opts.which === 'end' ? { which: 'end' } : {});
+export const adsFixScene = (id, n, note, opts = {}) => pick(() => api.post(`/ads/${id}/scenes/${n}/fix`, { note, ...whichOf(opts) }, { timeout: QUEUE_TIMEOUT }).then(data), 'fix', id, n, note, whichOf(opts));
+export const adsRedrawScene = (id, n, note, opts = {}) => pick(() => api.post(`/ads/${id}/scenes/${n}/redraw`, { ...(note ? { note } : {}), ...whichOf(opts) }, { timeout: QUEUE_TIMEOUT }).then(data), 'redraw', id, n, note, whichOf(opts));
+// How a moment ends, in words (200; draws nothing). "" clears it. 409 no_ends in fast or a photoreal
+// Seedance advert; 400 bad_end for a label or screen shot.
+export const adsSceneEnd = (id, n, end) => pick(() => api.patch(`/ads/${id}/scenes/${n}/end`, { end }, { timeout: QUEUE_TIMEOUT }).then(data), 'sceneEnd', id, n, end);
 export const adsUndoScene = (id, n) => pick(() => api.post(`/ads/${id}/scenes/${n}/undo`, null, { timeout: QUEUE_TIMEOUT }).then(data), 'undo', id, n);
 // Change what happens in a scene (scene-change contract, 17 Dec): 200 with the advert; 400 bad_action when empty;
 // at most 600 characters. On a filmed advert it marks scene.clip.changed (film a new take to see it).

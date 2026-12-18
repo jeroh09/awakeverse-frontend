@@ -13,6 +13,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { adsApproveScene, adsError, adsFixScene, adsRedrawScene, adsReshoot, adsSceneAction, adsUndoScene } from './adsApi';
 import { running } from './SceneParts';
 import useAdChange from './useAdChange';
+import { EndTools } from './EndParts';
 
 export const MAX_NOTE = 600;
 export const changedNow = (sc) => !!(sc && sc.clip && sc.clip.changed);
@@ -106,6 +107,7 @@ export function ChangeScene({ ad, sc, setAd, open: startOpen = false }) {
                 )}
                 <span className="ads-dim ads-sb-small">Free. The advert stays as it is until the new take.</span>
               </div>
+              {way === 'fix' && <EndTools ad={ad} sc={sc} setAd={setAd} disabled={stop} />}
             </>
           )}
         </>

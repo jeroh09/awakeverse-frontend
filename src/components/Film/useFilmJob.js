@@ -134,6 +134,42 @@ export function pictureFirstKept(kept, jobId, manifest, status) {
     scenes: v.scenes, lineRisks: v.lineRisks, shooting: null, error: null };
 }
 
+// FAILED FILM CARD (2026-12-18, pf_square): a job that turns `failed` must say why and keep
+// what was on screen. Jobs 14541 and 14462 ("Draw the scenes" refused in half a second and
+// refunded) showed an empty storyboard with the cast gone: the reason was only in the header.
+//   keepOnFailure(seen, kept) → the record's view for a failed job: its scenes, or the last
+//     scenes seen for this job when the failed answer has fewer pictures; nothing is being made.
+//   failureOf(...) → what the storyboard's card says, or null when the job has not failed.
+//     scenes   true while the scenes were still being drawn ("We couldn't draw the scenes"),
+//              false once they were drawn or for a film with no picture-first record
+//     message  the job's error_message in full (else the record's error)
+//     refunded the server failed the job, which refunds it in full (content_jobs ledger);
+//              false when the page itself gave up (timeout, job gone), where we can't say
+//     length   a length stop ("…up to N seconds…"): { seconds, at1080 } — at 1080 the film
+//              can be made at 720 instead; otherwise it can only be shortened
+const drawnCount = (scenes) => (Array.isArray(scenes) ? scenes.filter(s => s && s.url).length : 0);
+
+export function keepOnFailure(seen, kept) {
+  if (!seen && !kept) return null;
+  const base = seen || kept;
+  const scenes = (kept && drawnCount(kept.scenes) > drawnCount(seen && seen.scenes)) ? kept.scenes
+    : ((seen && seen.scenes) || []);
+  return { ...base, inReview: false, making: null, shooting: null, scenes,
+    error: (seen && seen.error) || (kept && kept.error) || null };
+}
+
+export function failureOf({ status, error, record = null, kept = null, refunded = true }) {
+  if (status !== 'failed') return null;
+  const message = String(error || (record && record.error) || '').trim()
+    || 'The film stopped before it was made.';
+  const views = [record, kept].filter(Boolean);
+  const pastScenes = views.some(v => v.inReview || v.making === 'shooting' || v.making === 'working'
+    || allDrawn(v.scenes) || v.stage === 'pictures');
+  const m = message.match(/up to\s+(\d+)\s+seconds/i);
+  const length = m ? { seconds: Number(m[1]), at1080: /\bat 1080\b/i.test(message) } : null;
+  return { scenes: views.length > 0 && !pastScenes, message, refunded: !!refunded, length };
+}
+
 // manifest → storyboard cells. The backend pushes { plan:[shot skeletons],
 // beats:[rendered-so-far w/ clip_url], live, total } the MOMENT the director
 // finishes — so we build the card grid from `plan` immediately (shot info, no
@@ -317,6 +353,9 @@ export default function useFilmJob() {
   }, []);
   const release = useCallback(() => { lockRef.current = null; }, []);
   const startedRef = useRef(0);
+  // FAILED FILM CARD: true when this page gave up on the job (timeout, job gone, request
+  // refused) rather than the server failing it — the card then makes no refund promise
+  const localFailRef = useRef(false);
   const expectedRef = useRef(0);
 
   const stop = useCallback(() => {
@@ -329,11 +368,12 @@ export default function useFilmJob() {
     startedRef.current = Date.now();
     const tick = async () => {
       if (Date.now() - startedRef.current > POLL_TIMEOUT_MS) {
-        stop(); release(); setStatus('failed'); setError('This is taking too long — please try again.');
+        stop(); release(); localFailRef.current = true; setStatus('failed'); setError('This is taking too long — please try again.');
         return;
       }
       try {
         const job = await filmGetJob(id);
+        localFailRef.current = false;
         setStatus(job.status || 'processing');
         setRawProgress(typeof job.progress === 'number' ? job.progress : 0);
         if (job.beats_manifest) {
@@ -368,7 +408,7 @@ export default function useFilmJob() {
         }
       } catch (e) {
         const s = e && e.response && e.response.status;
-        if (s === 404) { stop(); release(); setStatus('failed'); setError('That job is no longer available.'); }
+        if (s === 404) { stop(); release(); localFailRef.current = true; setStatus('failed'); setError('That job is no longer available.'); }
         // any other single failed poll: keep trying until timeout
       }
     };
@@ -392,7 +432,7 @@ export default function useFilmJob() {
       const b = creditsBlock(e);
       release();
       if (b) { setStatus('idle'); setBlocked(b); return null; }
-      setStatus('failed'); setError(friendlyError(e)); return null;
+      localFailRef.current = true; setStatus('failed'); setError(friendlyError(e)); return null;
     }
   }, [poll, claim, release]);
 
@@ -416,7 +456,7 @@ export default function useFilmJob() {
       release();
       const b = creditsBlock(e);
       if (b) { setStatus('idle'); setBlocked(b); return null; }
-      setStatus('failed'); setError(friendlyError(e)); return null;
+      localFailRef.current = true; setStatus('failed'); setError(friendlyError(e)); return null;
     }
   }, [poll, claim, release]);
 
@@ -539,6 +579,8 @@ export default function useFilmJob() {
     // a film opened mid-render / mid-edit stays locked until its poll lands
     lockRef.current = (s === 'processing' || s === 'queued') ? 'Working on this film' : null;
     if (s === 'complete') setNotice(noticeFrom(render.error_message));
+    localFailRef.current = false;
+    if (s === 'failed') setError(render.error_message || null);   // FAILED FILM CARD: opened again, still says why
     if (PICTURE_FIRST_UI_ON && s === 'awaiting_review') setNotice(noticeFrom(render.error_message));
     if (render.output_url) setOutputUrl(render.output_url);
     if (render.beats_manifest) {
@@ -685,6 +727,7 @@ export default function useFilmJob() {
     stop(); lockRef.current = null;
     setJobId(null); setStatus('idle'); setManifest(null); setRawProgress(0);
     setOutputUrl(null); setError(null); setBlocked(null); setEditBusy(null); setSceneBusy(null); setNotice(null); expectedRef.current = 0;
+    localFailRef.current = false; castKeptRef.current = null;
   }, [stop]);
 
   const cells = toCells(manifest, expectedRef.current);
@@ -698,10 +741,14 @@ export default function useFilmJob() {
   const pfKeptRef = useRef(null);
   useEffect(() => {
     const seen = pictureFirstOf(manifest, status);
-    if (seen && jobId != null) pfKeptRef.current = { jobId, view: seen };
+    // FAILED FILM CARD: a failed answer never replaces the last good view of the same job
+    const keepOld = status === 'failed' && pfKeptRef.current && pfKeptRef.current.jobId === jobId;
+    if (seen && jobId != null && !keepOld) pfKeptRef.current = { jobId, view: seen };
     else if (jobId == null) pfKeptRef.current = null;
   }, [manifest, status, jobId]);
-  const pictureFirst = pfSeen || pictureFirstKept(pfKeptRef.current, jobId, manifest, status);
+  const pfKeptView = (pfKeptRef.current && pfKeptRef.current.jobId === jobId) ? pfKeptRef.current.view : null;
+  const pictureFirst = status === 'failed' ? keepOnFailure(pfSeen, pfKeptView)
+    : (pfSeen || pictureFirstKept(pfKeptRef.current, jobId, manifest, status));
   const stage = status === 'awaiting_review'
       ? ((pictureFirst && pictureFirst.inReview) ? 'scene_review' : 'plate_review')
     : status === 'complete' ? 'edit'
@@ -709,7 +756,17 @@ export default function useFilmJob() {
     : status === 'failed' ? 'failed' : 'idle';
   // "Plates are building" pill: a plan job still processing, not yet paused.
   const planningPlates = isPlanPhase && status === 'processing';
-  const reviewCharacters = (manifest && manifest.review && manifest.review.characters) || null;
+  const seenCharacters = (manifest && manifest.review && manifest.review.characters) || null;
+  // FAILED FILM CARD: the cast pictures of this job are kept; a failed answer that has lost
+  // them shows the last ones seen instead of an empty cast
+  const castKeptRef = useRef(null);
+  useEffect(() => {
+    if (jobId == null) { castKeptRef.current = null; return; }
+    if (seenCharacters && Object.keys(seenCharacters).length) castKeptRef.current = { jobId, characters: seenCharacters };
+  }, [seenCharacters, jobId]);
+  const castKept = (castKeptRef.current && castKeptRef.current.jobId === jobId) ? castKeptRef.current.characters : null;
+  const reviewCharacters = (status === 'failed' && !(seenCharacters && Object.keys(seenCharacters).length) && castKept)
+    || seenCharacters;
   const reviewLocations = (manifest && manifest.review && manifest.review.locations) || null;
   const locationsStatus = (manifest && manifest.review && manifest.review.locations_status) || null;
   // The single honest "the FILM render spine is up" signal. The approved render
@@ -732,6 +789,10 @@ export default function useFilmJob() {
   const jobTitle = (manifest && manifest.source && manifest.source.title) || null;
   const adFinish = (manifest && manifest.ad_finish) || null;
   const adFilmUrl = (manifest && manifest.ad_film_url) || null;
+  // FAILED FILM CARD: what the storyboard's card says (null unless the job failed; a
+  // photoreal block has its own card)
+  const failure = contentBlock ? null
+    : failureOf({ status, error, record: pfSeen, kept: pfKeptView, refunded: !localFailRef.current });
 
   return { jobId, status, stage, cells, progress, outputUrl, error, title: jobTitle, editBusy,
     notice, clearNotice: () => setNotice(null),
@@ -743,6 +804,8 @@ export default function useFilmJob() {
     // PICTURE-FIRST: the record's view (null for every other film), the job's own
     // progress fraction, and the "no" at a pause
     pictureFirst, rawProgress, cancelReview, sceneBusy, correctScene, sceneAsk,
+    // FAILED FILM CARD: why the job failed, for the storyboard's card (null otherwise)
+    failure,
     // true while any job on this film is running — callers check it BEFORE side
     // effects (spinners, "applied" ticks), the lock itself refuses the call anyway
     isLocked: () => !!lockRef.current };
